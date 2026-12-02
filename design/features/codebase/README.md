@@ -61,12 +61,26 @@ rewriting the whole core, and the person would gain nothing from it.
 6. **Q6.** First come the flaky tests and the possible lost-words bug (`writing.spec.ts:157`), each as its own fix ticket,
    ahead of the new shell. A flaky test is a bug (the person, 2026-11-24).
 
-## First steps
+## First steps, on the main flow
 
-1. Fix tickets for the flaky tests and the lost-words bug, on `fix/…` branches in Main.
-2. The core cleanup, in Q5's order: one ticket at a time, each behaving the same before and after (no new round needed).
-3. The new shell from [the frame](../frame/README.md). Its "what must be true" items are written first, and it is built
-   once the person marks it accepted. The Bible app is the first app to move into it (the order is #65's).
+Each step travels [the main flow](../../../docs/agents/how-work-is-done.md#the-main-flow). The lead designs and cuts
+tickets. A Sonnet builder builds each ticket in Main. Every ticket gets `/code-review` and the `reviewer` agent. The
+person approves each merge.
+
+1. **The fixes (Q6):** the on-ramp `/diagnosing-bugs`, as [the bug-fix pause](../../../docs/turnaround.md#the-bug-fix-pause)
+   allows. Each fix is its own `fix/…` branch in Main, with its own test. These are bug fixes that keep how the app
+   behaves, so they need no new round.
+2. **The core cleanup (Q5):** the Upkeep step. `/improve-codebase-architecture` runs on one module at a time, in Q5's
+   order. The candidate the person picks enters at step 1 (grill), then goes through spec, tickets, build, review and a
+   pull request. Each change behaves the same before and after. Code the new shell replaces is deleted, not improved
+   ([turnaround step 5](../../../docs/turnaround.md#step-5-deep-modules)).
+3. **The new shell (Q3):** [the frame](../frame/README.md) enters at step 3 (spec). Its *what must be true* items and
+   seams come first, then its tickets. It is built once the person marks it accepted. The Bible app is the first app to
+   move into it, after its own grill and prototype (the order is #65's).
+
+The issue asked for `/improve-codebase-architecture` on the whole codebase. That skill isn't installed in this
+session, so the survey above used `/codebase-design`'s terms instead (module, interface, depth, seam), with the scope
+as the measure. The skill's module-by-module candidates come in step 2.
 
 ## Out of scope
 
