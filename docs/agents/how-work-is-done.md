@@ -6,6 +6,29 @@ prototype). Read this
 before designing, cutting tickets, building or reviewing. The agents' own rules are in `.claude/agents/`; how a build,
 its review and its merge fit together is [agent-workflow.md](../agent-workflow.md).
 
+## The main flow
+
+Matt Pocock's main flow (`ask-matt`), as this repo runs it (the person, 2026-12-02). Every piece of work travels it;
+the sections below hold this repo's detail for each step. A skill marked user-invoked (`disable-model-invocation:
+true`) is read from its `SKILL.md` and followed when the person asks for that step.
+
+| Step | Skill | Here |
+|---|---|---|
+| On-ramp: an effort too big and foggy for one session | `/wayfinder` | The map on GitHub decides; each feature it clears enters at step 1 |
+| On-ramp: a hard bug | `/diagnosing-bugs` | Only as [the bug-fix pause](../turnaround.md#the-bug-fix-pause) allows |
+| 1. Grill | `/grill-with-docs` (`grilling` + `domain-modeling`) | [Designing a feature](#designing-a-feature), step 1. Glossary changes need the person's go-ahead; decisions go where [domain.md](domain.md) says, never `docs/adr/` |
+| 2. Prototype | `/prototype` | Design clone; the person plays it; steps 1–2 repeat until the folder is accepted |
+| 3. Spec | `/to-spec`, with `/codebase-design` | The folder's *what must be true* items, plus the seams its tests cross, named in `codebase-design`'s words (module, interface, seam, depth) |
+| 4. Tickets | `/to-tickets` | Tracer bullets with blocking edges, in the folder's `## Tickets` ([Tickets](#tickets)) |
+| 5. Build | `/implement`, driving `/tdd` | One builder per ticket, fresh context, Main clone |
+| 6. Review | `/code-review` | Every ticket: **Standards** (`CODING_STANDARDS.md`, `DESIGN_STANDARDS.md`, the rules in `AGENTS.md`) and **Spec** (the ticket's items); then the `reviewer` agent sees each new test fail |
+| 7. Pull request | `/pr` | States the merge danger (one-way or two-way door); merged with the person's go-ahead |
+| 8. Retro | `/retro` | After each feature, in the session it looks back on; the person runs it |
+| Upkeep | `/improve-codebase-architecture` | After each feature merges, on the code that feature changed; a candidate the person picks enters at step 1. Code the redesign may replace waits ([turnaround step 5](../turnaround.md#step-5-deep-modules)) |
+
+**Context hygiene:** steps 1, 3 and 4 of one feature build on one unbroken context window where they fit; each ticket
+starts fresh.
+
 ## Who does what
 
 - **The person** approves product decisions, held questions, merges, pushes, tags, releases and installs, and tries
@@ -14,7 +37,8 @@ its review and its merge fit together is [agent-workflow.md](../agent-workflow.m
   one at a time, has each one reviewed, and writes the handoffs. The lead does not build a ticket itself.
 - **The builder** (a Claude Sonnet subagent) builds one ticket in the Main clone and reports. It never invents behavior
   an item leaves open: it stops, and the lead brings the question to the person.
-- **One reviewer per ticket** (Sonnet) checks the diff and runs its new tests (see `.claude/agents/reviewer.md`).
+- **Every ticket is reviewed** by `/code-review` (Standards and Spec), then by one `reviewer` agent (Sonnet) that runs
+  its new tests and sees each one fail with the change undone (see `.claude/agents/reviewer.md`).
 - **Mechanical checks** (every item has a test, packaging, counts, installing) go to Haiku. **Release and updater
   verification** goes to Windows Codex.
 - No overseer runs in a loop. Several tasks may run at once (a design in Design while a ticket builds in Main), each

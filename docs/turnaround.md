@@ -458,14 +458,9 @@ step 2 measured.
 
 ## The loop from then on
 
-`/grilling` (with the docs; the glossary grows only with the person's go-ahead), then:
-
-- a small change: `/implement`;
-- a large one: a prototype the person plays, its "what must be true" list, then `/to-tickets`, then one ticket per
-  session.
-
-Then `/code-review`, `/pr` with its merge danger, merge, the release gate, `/retro`, and the lesson becomes a check where
-it can.
+[The main flow](agents/how-work-is-done.md#the-main-flow) (the person, 2026-12-02): Matt Pocock's, from grilling to
+`/retro`, with `/code-review` on every ticket and `/improve-codebase-architecture` after each feature. A lesson becomes a
+check where it can.
 
 **Human review is mandatory for one-way doors**: any change to how the study folder is written, any move of the
 person's files, any release. Two-way doors with a small blast radius (UI layout, internal refactors behind green tests)

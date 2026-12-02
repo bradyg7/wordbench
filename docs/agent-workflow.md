@@ -14,7 +14,7 @@ A checklist line that needs the real app (desk.mjs, `npm run measure`, "the read
 
 ## Review before merge
 
-After each builder reports, the main session starts one `reviewer` on the diff against the folder's list. The reviewer runs the new tests and the quick checks, shows each new test failing with the change undone, and returns a numbered list: lines unbuilt or stand-ins, ticks without evidence, tests that never failed, commands without a test, a rule from `AGENTS.md` or `CODING_STANDARDS.md` broken. The list goes back to the same builder (SendMessage, so it keeps its context), until it is empty.
+After each builder reports, the main session runs `/code-review` (Standards and Spec), then starts one `reviewer` on the diff against the folder's list. The reviewer runs the new tests and the quick checks, shows each new test failing with the change undone, and returns a numbered list: lines unbuilt or stand-ins, ticks without evidence, tests that never failed, commands without a test, a rule from `AGENTS.md` or `CODING_STANDARDS.md` broken. The list goes back to the same builder (SendMessage, so it keeps its context), until it is empty.
 
 ## Merge
 
