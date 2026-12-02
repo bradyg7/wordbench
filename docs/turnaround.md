@@ -476,6 +476,9 @@ can be sampled instead.
   goes public now (moved up from step 6), with no license yet; CI uses GitHub's runners, a self-hosted runner is
   dropped, and the Mac build stays on GitHub at release tags. Licensing, selling and skills wait for step 6.
 - 2026-11-30: bug fixes are paused, flaky tests included ([below](#the-bug-fix-pause)).
+- 2026-12-02 (map issue #62): what Wordbench takes in is in principles §1, "What Wordbench takes in", and every
+  feature is sorted in [scope.md](../design/features/principles/scope.md). A map issue, "Rebuild or clean up the
+  codebase", comes after #62 and before planning code for the first feature; the language question moves into it.
 
 ### The bug-fix pause
 

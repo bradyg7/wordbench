@@ -33,19 +33,104 @@ details. It holds four things, in this order:
 
 One person's whole workbench: what used to fill an office (the Bible written in, the notebooks, the dictionaries and
 concordances) in one app with unlimited room, where everything is connected, searchable and traceable, so nobody has to
-remember which page, which book or what a color meant. It holds sources and the person's own work, never commentary or
-answers: people explore truth for themselves.
+remember which page, which book or what a color meant. It holds sources and the person's own work, never answers: people
+explore truth for themselves. (Commentary is *not now*, no longer *never*: map issue #62, below.)
 
-- **One person, one computer** today. **Sync between a person's devices is required later**, and a teacher sharing a
-  folder may come later: nothing in the foundation may make either impossible.
+- **One person, one computer** today. Sync between a person's devices, and a teacher sharing a folder, may come later
+  (sorted *only keep possible* in #62, never at the cost of working offline): nothing in the foundation may make either
+  impossible.
 - **One Bible: the KJV.** YLT is archived.
 - **One Notebook**, organized by folders.
 - **Reference works are curated by the person** (public domain or freely licensed, long-lasting). People do not add
-  their own yet. No commentaries, ever.
+  their own yet. No commentary now (#62 below).
 - **Each person keeps their own legend** for what their marks mean, and it must be easy for anyone, including the
   least technical, to make, change and read.
 
 The words for all of it, and what each one means, are in [the glossary](../../../GLOSSARY.md).
+
+### What Wordbench takes in (the person, 2026-12-02, map issue #62)
+
+**Why it exists.** The Bible text is the centre. Its purpose is understanding the text, so the person can obey and love
+Jesus and love their neighbour. Every feature grows from the text and is grounded in it, and the person should be more
+enthralled with the scriptures than with their phone.
+
+**Mission** (a draft the person accepted for now, to be reworded in their own time):
+
+1. A workbench for searching the scriptures daily, whether those things are so (Acts 17:11).
+2. Its aim is understanding (Prov 4:7): loving God and neighbour (Matt 22:37–39), keeping His commandments
+   (John 14:15), being a doer of the word (Jas 1:22).
+3. The text comes first, and everything is proved by it (1 Thess 5:21; 2 Tim 2:15).
+4. No one's interpretation stands between the reader and the text (its verse is the person's to choose).
+5. Learning is kept and connected, and past conclusions are searched and tried again (Lam 3:40).
+
+> **Acts 17:11 (KJV)** These were more noble than those in Thessalonica, in that they received the word with all readiness of mind, and searched the scriptures daily, whether those things were so.
+>
+> **Proverbs 4:7 (KJV)** Wisdom is the principal thing; therefore get wisdom: and with all thy getting get understanding.
+>
+> **Matthew 22:37–39 (KJV)** 37 Jesus said unto him,  Thou shalt love the Lord thy God with all thy heart, and with all thy soul, and with all thy mind. 38 This is the first and great commandment. 39 And the second is like unto it, Thou shalt love thy neighbour as thyself.
+>
+> **John 14:15 (KJV)** If ye love me, keep my commandments.
+>
+> **James 1:22 (KJV)** But be ye doers of the word, and not hearers only, deceiving your own selves.
+>
+> **1 Thessalonians 5:21 (KJV)** Prove all things; hold fast that which is good.
+>
+> **2 Timothy 2:15 (KJV)** Study to shew thyself approved unto God, a workman that needeth not to be ashamed, rightly dividing the word of truth.
+>
+> **Lamentations 3:40 (KJV)** Let us search and try our ways, and turn again to the LORD.
+
+**Who decides what.** The person's own study decides *what* Wordbench does; a newcomer decides *how easy* it is. Depth
+is as reachable for someone opening it the first time as for a lifelong student.
+
+**The four core activities**, often in one sitting:
+
+1. **Read and annotate** without interruption; organize later, and reorganizing (changing a Legend style) is simple.
+2. **Follow a rabbit trail** from any word or verse to its original word, definitions and other places, then return
+   to the exact spot.
+3. **Write studies and convictions** connected to the text, found from a verse, a word or a page, and tried again.
+4. **Turn studies into documents** to share the word outwardly.
+
+The **Notebook** serves Bible study and faith: studies and a knowledge base of the person's **convictions** (see the
+glossary's *conviction* and *doctrine*). It is not a general-purpose Notion.
+
+**Never:** AI inside the app; a social network; pressure or rewards (streaks); an account or the internet for core
+study. **Offline always**: every source ships with the app or downloads once and then works offline.
+
+**AI.** No AI inside Wordbench. The app stays easy for an outside AI to use through `wb` and plain files, as at most a
+very good search engine; it never replaces reading. Changing this needs its own grilling. A read-aloud voice that
+reads the KJV word for word is not interpretation and is allowed.
+
+**Commentary: not now** (was *never*). If it is ever added, it is free to every user, labelled as one person's view,
+kept apart from the text, and designed in its own grilling.
+
+**Sources and bias.**
+- Each source is shown as it presents itself, and says who made it: name, place, date, and only labels the author
+  claimed. A label someone else used appears only as a quote credited to whoever used it. Wordbench never claims to
+  know which voices are missing.
+- Nothing is ranked or hidden by popularity, belief, or the person's own past conclusions.
+- The person weighs history against scripture; Wordbench never gives the verdict. Church history is *only keep
+  possible*, with its own research issue.
+- **Every source is verified before it is accepted**, automatically: an agent compares every entry with a public scan
+  of the original printing, settles each difference against the scan image, and reports the counts; the person only
+  accepts or rejects. A source with no public scan is not added. Where the copy came from and how it was checked are
+  kept with it. ShareAlike data is fine in its own data files, credited.
+- Every translation shows the manuscripts it was made from.
+
+**Against a personal echo chamber.** The text comes first; past work is labelled as the person's, with dates;
+convictions can be reopened and keep their history; nothing is hidden for disagreeing. Rechecking is encouraged without
+suggestions: a conviction shows the verses it rests on and when it was last checked, and can be restudied in one step;
+reminders come only if the person sets them.
+
+**The study grows from what the person makes**, not from hidden learning: earlier work resurfaces through exact
+connections; reusable study methods (page templates first) are how the study builds up like skills.
+
+**What earns a feature its place.** Core only if it serves one of the four activities in the person's own study now,
+and a newcomer can use it without being taught; serving them but not used yet is *later*; breaking a *never* is *no*.
+What supports the app (updates, help, settings, feedback, the site) is core when needed to install, learn, keep current
+or report a problem. A new kind of thing (questions, convictions) is tried as a page from a template before it becomes
+its own feature. Features are sorted by what they do, never by the current shell.
+
+**Every feature, sorted:** [scope.md](scope.md).
 
 ### How it is built (the person, 2026-11-24)
 

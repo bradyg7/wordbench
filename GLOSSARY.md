@@ -347,7 +347,9 @@ app names). Tests use a scratch copy.
 The books the person curates beside the Bible: Strong's (with its interlinear, part of it, not a book of its own),
 BDB and Webster's 1913 (not yet in the app without a script). Only works that define and do not steer doctrine,
 public domain or freely licensed and long-lasting, as Strong's has stayed true to the KJV for centuries; no
-commentaries or devotional material, ever, nothing that crowds out reading the Word; people do not add their own yet.
+devotional material, ever, and no commentary now (if ever, free, labelled as one person's view and apart from the
+text: map issue #62), nothing that crowds out reading the Word; each one verified against a scan of its original
+printing before it is accepted (#62); people do not add their own yet.
 Any entry can be saved, annotated, and so referenced in a page. Kept (the person, 2026-11-25); whether they are one
 book or a shelf is open in books.
 *In code:* the Bible database and `dictionary.db`.
