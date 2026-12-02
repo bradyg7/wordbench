@@ -201,8 +201,8 @@ closing is safe because the trail reopens. R11 is overturned: several of the sam
 (what you see while dragging is what you get), R6 (one gesture, one meaning), R8 (never broken), R9 and R10 stand;
 R5's spring and R7's glass are the look's, carried to the build.
 
-**Built later** (what must be true is written then, after [#69](https://github.com/bradyg7/wordbench/issues/69)
-decides whether the code is cleaned up or rebuilt): dragging smooth everywhere, text that reflows once per move, tabs
+**Built later** (what must be true is written for the new shell; [#69](https://github.com/bradyg7/wordbench/issues/69)
+decided to build the window fresh, [the codebase](../codebase/README.md)): dragging smooth everywhere, text that reflows once per move, tabs
 without lag, a grip plain to a newcomer, touch as good as the mouse. The phone's frame is designed with the phone app.
 
 ## 3. Every standing decision, by area
@@ -364,8 +364,8 @@ questions, left open for each app's design.
 2. **The Bible app** (the person's first choice; the order is #65's): reader and search's exploring folders redrawn under the
    frame, with marks, following a word and the margin; its interaction table and frames from the demo.
 3. Then the Library map's priority order, one app at a time: Words, Notebook, Search, Legend, Reading plans, Settings.
-4. Building starts with the shell (the frame, #63) and the Bible app, ticket by ticket; whether the code is cleaned up
-   or rebuilt first is [#69](https://github.com/bradyg7/wordbench/issues/69)'s.
+4. Building starts with the shell (the frame, #63) and the Bible app, ticket by ticket; #69 decided: rebuild in part
+   (the core and `wb` cleaned up in place, the window built fresh, Rust kept; [the codebase](../codebase/README.md)).
 
 ## Rounds
 
