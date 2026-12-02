@@ -9,6 +9,9 @@ Every row has a place ([#61](https://github.com/bradyg7/wordbench/issues/61), 20
 [the map](https://github.com/bradyg7/wordbench/issues/45), fog (the map's *Not yet specified*), out of scope (code and
 fixes go to Main; steps 5 and 6), still parked, or done. A new row gets its place when it is written.
 
+**Bug fixes are paused** (the person, 2026-11-30). A row placed as a fix in Main, or ahead of new features, waits too:
+[the pause and its exceptions](turnaround.md#the-bug-fix-pause).
+
 | Date | Item | Source | Kind | Place (#61) |
 |---|---|---|---|---|
 | 2026-11-23 | Rename `design/LIBRARY.md` to `GLOSSARY.md`, or keep the pointer (it works as is) | turnaround draft, decision 4 | done: ticket C rebuilt `GLOSSARY.md` and deleted the map (2026-11-24) | done |

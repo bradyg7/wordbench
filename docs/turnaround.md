@@ -19,6 +19,7 @@ done. The point is to finish one process.
 - **Anything off the plan goes to [the parking lot](turnaround-parked.md):** a new idea, a bug that is not in a step, a
   design thought or a "while we're here". It gets a dated line, and nothing more is done with it. **The one exception:**
   a finding that could lose the person's written work is told to the person at once. The person decides what happens.
+- **Bug fixes are paused** (the person, 2026-11-30): [the pause and its exceptions](#the-bug-fix-pause).
 - **The step that is under way** is marked **▶** below. When a step is finished, tick it, date it and move the marker.
 
 ## The idea in one paragraph
@@ -479,3 +480,20 @@ can be sampled instead.
 - 2026-11-24 (vision grilling): how the app is built is written in principles §1, "How it is built". The repository
   goes public now (moved up from step 6), with no license yet; CI uses GitHub's runners, a self-hosted runner is
   dropped, and the Mac build stays on GitHub at release tags. Licensing, selling and skills wait for step 6.
+- 2026-11-30: bug fixes are paused, flaky tests included ([below](#the-bug-fix-pause)).
+
+### The bug-fix pause
+
+The person, 2026-11-30. The map's decisions and the redesign may replace the code a fix would change, so a fix made now
+may be thrown away. While the pause holds, it comes before any rule or parking-lot place that sends a bug or a flaky
+test to Main, or puts its fix ahead of new features.
+
+- **Bugs are still written down** in the parking lot, with what happened and how to see it again. They feed the
+  redesign's *what must be true* items.
+- **Exceptions.** The person is told at once, and decides whether to fix it now:
+  1. in the version in use, it could lose or damage the person's work, or show scripture wrongly;
+  2. it blocks study the person needs now, and there is no reasonable workaround;
+  3. it blocks the redesign or a merge it needs.
+- **The pause ends area by area.** Once the design decisions a bug depends on are settled, the person marks it
+  *designed away*, *carry into the rebuild* or *still needs its own fix*. A bug marked *still needs its own fix* goes
+  back to the usual rules.

@@ -60,6 +60,7 @@ The best Bible software, and the best built: strong, clean and understood. These
 - **Tests prove use.** Every "what must be true" item is proven by a test that drives the real app, or `wb` where
   there is no window; a unit test may sit beside it, never in its place. The builder breaks the feature once and shows
   the test fails. A flaky test is a bug: it gets a fix ticket ahead of new features, never a retry until it passes.
+  (Fixes are paused from 2026-11-30, with exceptions: [the bug-fix pause](../../../docs/turnaround.md#the-bug-fix-pause).)
 - **Understood by the person.** Every merge to `main` carries a short note in its commit message: how it works, why
   this way, which practice it follows. Not in code comments. The person's learning track runs with `/teach` in
   `C:\Users\brady\github\wordbench-learning` (not a clone), reading Main's code by path; each place where our code
