@@ -103,6 +103,13 @@ The one bar in the app where the person types either a **command** ("go Prov 7")
 ("zeal"), which **search**. Its overhaul is designed as its own area. *Avoid:* search box, command palette. Decided by
 the person, 2026-11-25.
 
+### Conviction
+A belief the person holds firmly, as led by the Spirit of God, in line with scripture: a personal doctrine. It may
+apply a **doctrine** to the person's own life, or rest on scripture less directly. It rests on verses where it can,
+keeps its history as it changes, and shows when it was last checked. It is held only as firmly as scripture and the
+person's relationship with Jesus support. Its form (a page, a tag or its own feature) is settled in its own feature's
+grilling. *Avoid:* opinion (a belief held without testing). Decided by the person, 2026-12-02 (map issue #62).
+
 ## D
 
 ### Design clone
@@ -117,6 +124,10 @@ code, starts from an up-to-date `main`, and designs at most the next feature (th
 ### Destination
 What reaching the end of a **map** looks like: the decision, spec or change it is finding its way to. It is named first
 and fixes what is in scope.
+
+### Doctrine
+What scripture teaches, proved from the text (2 Tim 3:16). A doctrine stated by a church or writer is shown as theirs,
+credited to them, and never as scripture. Decided by the person, 2026-12-02 (map issue #62).
 
 ### Document
 A finished, well-made file (Word, PDF or the like) put together from what the person studied, to share and use: a
