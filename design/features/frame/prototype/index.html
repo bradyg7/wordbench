@@ -1,0 +1,709 @@
+<!doctype html>
+<!-- PROTOTYPE 2 for map issue #63 (the frame): a grid of panes built by dragging. Throwaway: no tests, no persistence,
+     nothing here is built into the app. Open this file in a browser. Scripture comes from data.js (data.mjs, via `wb`).
+     Prototype 1 (three shapes) is shapes.html. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Frame prototype 2</title>
+<style>
+:root{--paper:#F4F6F1;--ink:#20261F;--accent:#5E7D63;--line:#ddd;--soft:#666;--accent-soft:#e4eee7;--bg:#eef0ea;--card:#fff;--ease:cubic-bezier(.2,.85,.25,1)}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:14px/1.45 "Segoe UI",Inter,system-ui,sans-serif;overflow:hidden}
+body.dragging,body.dragging *{cursor:grabbing!important;user-select:none}
+#app{position:fixed;inset:0 0 46px 0;display:flex}
+#app.bottom{flex-direction:column-reverse}
+/* The strip */
+.strip{flex:0 0 44px;display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 0;border-right:1px solid var(--line);background:var(--bg)}
+#app.bottom .strip{flex-direction:row;justify-content:center;padding:0 6px;border-right:0;border-top:1px solid var(--line)}
+.strip .grow{flex:1}
+.ib{position:relative;width:32px;height:32px;border:0;border-radius:8px;background:transparent;color:var(--soft);display:grid;place-items:center;cursor:pointer;padding:0}
+.ib:hover{background:var(--accent-soft);color:var(--ink)}
+.ib.on{color:var(--accent)}
+.ib.later{opacity:.5}
+.ib svg{width:19px;height:19px;stroke:currentColor;fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+/* The grid */
+#grid{position:relative;flex:1;min-width:0;min-height:0}
+.pane{position:absolute;display:flex;flex-direction:column;background:var(--paper);border:1px solid var(--line);border-radius:9px;overflow:hidden;transition:left .26s var(--ease),top .26s var(--ease),width .26s var(--ease),height .26s var(--ease),box-shadow .15s}
+.pane.new{animation:pop .26s var(--ease)}
+@keyframes pop{from{opacity:0;transform:scale(.97)}}
+.pane.focus{border-color:color-mix(in srgb,var(--accent) 45%,var(--line))}
+.pane.joining{box-shadow:inset 0 0 0 9999px color-mix(in srgb,var(--accent) 7%,transparent)}
+.pane.lifted{opacity:0;transform:scale(.92);pointer-events:none;transition:opacity .15s,transform .15s}
+*{scrollbar-width:none}
+*::-webkit-scrollbar{display:none}
+.grip,.lab,.div,.sb{touch-action:none}
+.more{flex:0 0 auto;border:0;background:var(--accent-soft);color:var(--ink);border-radius:6px;font:inherit;font-size:11.5px;padding:1px 6px;cursor:pointer;margin:0 2px}
+.more[hidden]{display:none}
+.menu{max-height:55vh;overflow-y:auto}
+.row2{display:flex;align-items:center;gap:4px;padding:0}
+.row2 > span{flex:1;padding:6px 10px;border-radius:6px;cursor:pointer}
+.row2 > span:hover{background:var(--accent-soft)}
+.row2 .ib{width:26px;height:26px}
+.head .ib{width:22px;height:22px;float:right;margin:-3px -4px 0 0}
+.head .ib svg{width:14px;height:14px}
+.pane.full{z-index:20;box-shadow:0 20px 60px rgba(0,0,0,.25)}
+.pane.ring{animation:ring .7s}
+@keyframes ring{40%{box-shadow:0 0 0 4px var(--accent)}}
+.ghost{position:absolute;border-radius:9px;background:color-mix(in srgb,var(--accent) 12%,transparent);transition:left .26s var(--ease),top .26s var(--ease),width .26s var(--ease),height .26s var(--ease)}
+.div{position:absolute;z-index:5}
+.div.h{cursor:col-resize}.div.v{cursor:row-resize}
+.div::after{content:"";position:absolute;inset:0;margin:auto;border-radius:2px;background:transparent;transition:background .15s}
+.div.h::after{width:2px;height:36px}.div.v::after{height:2px;width:36px}
+.div:hover::after{background:var(--accent)}
+/* A pane's one slim row */
+.row{flex:0 0 28px;display:flex;align-items:center;gap:1px;padding:0 4px 0 2px;border-bottom:1px solid var(--line);min-width:0}
+.grip{flex:0 0 18px;height:22px;display:grid;place-items:center;color:var(--soft);cursor:grab;border-radius:5px}
+.grip:hover{background:var(--accent-soft);color:var(--ink)}
+.grip svg{width:12px;height:16px;fill:currentColor}
+.labels{flex:1;min-width:0;display:flex;align-items:stretch;gap:2px;overflow:hidden;height:100%}
+.lab{flex:0 1 auto;min-width:36px;max-width:180px;padding:0 8px;display:flex;align-items:center;color:var(--soft);cursor:grab;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:12.5px;border-bottom:2px solid transparent;transition:transform .2s var(--ease)}
+.lab span{overflow:hidden;text-overflow:ellipsis}
+.lab:hover{color:var(--ink)}
+.lab.front{color:var(--ink);border-bottom-color:var(--accent)}
+.lab.ghostlab{color:transparent;background:color-mix(in srgb,var(--accent) 14%,transparent);border-radius:5px;min-width:60px}
+.row .ib{width:24px;height:24px;border-radius:6px}
+.row .ib svg{width:15px;height:15px}
+.row .ib[disabled]{opacity:.28;pointer-events:none}
+.labels{overflow-x:auto;scrollbar-width:none;mask-image:linear-gradient(90deg,transparent 0,#000 10px,#000 calc(100% - 14px),transparent 100%)}
+.labels::-webkit-scrollbar{display:none}
+.lab{flex:0 0 auto;gap:4px}
+.lab .x{display:grid;place-items:center;width:16px;height:16px;border-radius:4px;color:var(--soft);visibility:hidden;font-size:13px;line-height:1}
+.lab:hover .x{visibility:visible}
+.lab .x:hover{background:var(--accent-soft);color:var(--ink)}
+/* The stage keeps the size the pane is going to, so text reflows once, not on every frame of a move. */
+.stage{position:relative;flex:0 0 auto;min-height:0;overflow:hidden}
+.thing{position:absolute;inset:0;overflow:auto;padding:14px 20px 30px;visibility:hidden;scrollbar-width:none}
+.thing::-webkit-scrollbar{display:none}
+.thing.front{visibility:visible}
+/* A thin scroll thumb that shares the pane's space: shown only while scrolling or near the right edge. */
+.sb{position:absolute;right:2px;width:5px;border-radius:3px;background:color-mix(in srgb,var(--ink) 32%,transparent);opacity:0;transition:opacity .25s,width .15s;z-index:2;cursor:default}
+.stage.scrolling .sb,.stage.near .sb{opacity:1}
+.stage.near .sb{width:7px}
+.confirm{position:fixed;z-index:55;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px;box-shadow:0 10px 30px rgba(0,0,0,.16);font-size:13px}
+.confirm .btns{display:flex;gap:6px;margin-top:8px}
+.confirm button{font:inherit;border:1px solid var(--line);background:var(--paper);color:var(--ink);border-radius:7px;padding:4px 10px;cursor:pointer}
+.confirm button.go{background:var(--accent);color:#fff;border-color:var(--accent)}
+.confirm label{display:flex;gap:6px;align-items:center;margin-top:8px;color:var(--soft);font-size:12px}
+.menu div{display:flex;align-items:center;gap:8px}
+.menu svg{width:15px;height:15px;stroke:currentColor;fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;flex:0 0 15px;color:var(--soft)}
+.menu .row2{display:flex;align-items:center;gap:4px;padding:0}
+.menu .row2 > span{flex:1;padding:6px 10px;border-radius:6px;cursor:pointer}
+.menu .row2 > span:hover{background:var(--accent-soft)}
+.menu .row2 .ib{width:26px;height:26px}
+.menu .row2 .ib svg{color:var(--soft)}
+.dragtag.no{background:#8a3b3b}
+/* Content */
+.scripture{font:17px/1.75 Georgia,"Source Serif 4",serif;max-width:40em}
+.vn{font:600 11px/1 "Segoe UI",sans-serif;color:var(--accent);vertical-align:super;margin-right:3px}
+.verse.lit{background:var(--accent-soft);border-radius:4px;transition:background 1.5s}
+.w.s{cursor:pointer;border-radius:3px}
+.w.s:hover{background:var(--accent-soft)}
+.w.open{text-decoration:underline;text-decoration-color:var(--accent);text-decoration-thickness:2px;text-underline-offset:4px}
+.pick{font:600 15px "Segoe UI",sans-serif;border:0;background:transparent;color:var(--ink);padding:2px 0;margin:0 0 8px;cursor:pointer}
+h2{font-size:17px;margin:0 0 6px}
+.lemma{font:26px Georgia,serif}
+.meta{color:var(--soft);font-size:12.5px}
+.books{display:flex;flex-wrap:wrap;gap:4px 12px;margin:8px 0 10px;font-size:12.5px;color:var(--soft)}
+.place{margin:7px 0;font:15px/1.6 Georgia,serif}
+.place a,.lnk{color:var(--accent);cursor:pointer;font-weight:600;text-decoration:none;font-family:"Segoe UI",sans-serif;font-size:13px;margin-right:6px}
+.place a:hover,.lnk:hover{text-decoration:underline}
+.place b{font-weight:700}
+.thing{container-type:inline-size}
+@container (max-width:430px){.nb .side{display:none}}
+.nb{display:flex;position:absolute;inset:0}
+.nb .side{flex:0 0 160px;border-right:1px solid var(--line);padding:10px 6px;overflow:auto}
+.nb .side div{padding:4px 8px;border-radius:6px;cursor:pointer;font-size:13px}
+.nb .side div:hover{background:var(--accent-soft)}
+.nb .side div.on{background:var(--accent-soft);font-weight:600}
+.nb .page{flex:1;padding:16px 24px;overflow:auto}
+.nb [contenteditable]{outline:none;border-radius:5px}
+.stub{color:var(--soft);padding-top:30px;text-align:center}
+/* Menus, pictures, tips */
+.menu{position:fixed;z-index:50;background:var(--card);border:1px solid var(--line);border-radius:9px;padding:4px;box-shadow:0 10px 30px rgba(0,0,0,.16);min-width:170px}
+.menu div{padding:6px 10px;border-radius:6px;cursor:pointer;font-size:13px}
+.menu div:hover{background:var(--accent-soft)}
+.menu .head{color:var(--soft);font-size:11.5px;cursor:default;padding:4px 10px}
+.menu .head:hover{background:none}
+.pic{position:fixed;z-index:50;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px;box-shadow:0 10px 30px rgba(0,0,0,.16)}
+.pic .box{position:relative}
+.pic .p{position:absolute;border:1px solid var(--line);border-radius:4px;background:var(--paper);overflow:hidden}
+.pic .p.me{background:var(--accent-soft)}
+.pic .z{position:absolute;cursor:pointer}
+.pic .z:hover{background:var(--accent)}
+.pic .z.mid:hover{background:color-mix(in srgb,var(--accent) 35%,transparent)}
+.pic .cap{font-size:11.5px;color:var(--soft);margin-top:6px;min-height:16px}
+.layouts{position:absolute;left:50%;top:6px;transform:translateX(-50%);z-index:30;display:flex;gap:8px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px;box-shadow:0 10px 30px rgba(0,0,0,.16);animation:drop .2s var(--ease)}
+@keyframes drop{from{opacity:0;transform:translate(-50%,-8px)}}
+.layouts .lo{width:64px;height:42px;display:flex;gap:2px;padding:2px;border-radius:6px;border:1px solid var(--line)}
+.layouts .lo.hot{border-color:var(--accent);background:var(--accent-soft)}
+.layouts .lo i{display:block;background:var(--line);border-radius:2px}
+.layouts .lo.hot i:first-child{background:var(--accent)}
+.dragtag{position:fixed;z-index:60;pointer-events:none;background:var(--ink);color:var(--paper);font-size:12px;padding:3px 9px;border-radius:7px;opacity:.9;white-space:nowrap}
+.tip{position:fixed;z-index:70;background:var(--ink);color:var(--paper);padding:3px 8px;border-radius:6px;font-size:12px;pointer-events:none;white-space:nowrap}
+.toast{position:fixed;left:50%;top:12px;transform:translateX(-50%);z-index:80;background:var(--ink);color:var(--paper);padding:6px 12px;border-radius:8px;font-size:13px}
+/* Switcher (the prototype's own controls, not the app) */
+.switch{position:fixed;left:0;right:0;bottom:0;height:46px;z-index:90;display:flex;gap:6px;align-items:center;justify-content:center;background:#1c1f1d;color:#cfd6d0;font-size:12px;white-space:nowrap;overflow-x:auto;padding:0 8px}
+.switch button,.switch select{border:0;background:transparent;color:#cfd6d0;padding:5px 9px;border-radius:7px;cursor:pointer;font:inherit}
+.switch select{background:#2a2e2b}
+.switch button.on{background:#4a5a50;color:#fff}
+.switch .gap{width:1px;height:18px;background:#444}
+#state{position:fixed;right:10px;bottom:54px;z-index:90;width:330px;max-height:55vh;overflow:auto;background:#1c1f1d;color:#dfe6e0;font:11px/1.5 Consolas,monospace;padding:10px 12px;border-radius:10px;white-space:pre-wrap;display:none}
+</style>
+</head>
+<body>
+<div id="app"><nav class="strip" id="strip"></nav><div id="grid"></div></div>
+<div class="switch" id="switch"></div>
+<div id="state"></div>
+<script src="data.js"></script>
+<script>
+const D = window.DATA;
+const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const svg = p => `<svg viewBox="0 0 24 24">${p}</svg>`;
+const ICON = {
+  bible: '<path d="M4 5c3-1.5 5.5-1.5 8 0v14c-2.5-1.5-5-1.5-8 0z"/><path d="M12 5c2.5-1.5 5-1.5 8 0v14c-3-1.5-5.5-1.5-8 0"/>',
+  notebook: '<rect x="5" y="3.5" width="14" height="17" rx="2"/><path d="M9 8h6M9 12h6M9 16h4"/>',
+  search: '<circle cx="11" cy="11" r="6"/><path d="m20 20-4.5-4.5"/>',
+  words: '<path d="M4 18 8.5 6 13 18M5.7 14h5.6"/><path d="M15 11.5c1-1.2 4.5-1.4 4.5 1.4V18M19.5 14.6c-3-.3-4.7.4-4.7 1.9 0 2 3.6 2 4.7-.4"/>',
+  legend: '<rect x="4" y="5" width="6" height="6" rx="1.5"/><rect x="14" y="5" width="6" height="6" rx="1.5"/><rect x="4" y="14" width="6" height="6" rx="1.5"/><path d="M14 17h6"/>',
+  plans: '<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4M8.5 14.5l2 2 4-4"/>',
+  setups: '<rect x="3.5" y="4" width="7" height="16" rx="1.5"/><rect x="13.5" y="4" width="7" height="7" rx="1.5"/><rect x="13.5" y="13" width="7" height="7" rx="1.5"/>',
+  trail: '<circle cx="6" cy="18" r="2"/><circle cx="18" cy="6" r="2"/><path d="M8 18h5a3 3 0 0 0 0-6h-2a3 3 0 0 1 0-6h5"/>',
+  settings: '<circle cx="12" cy="12" r="3"/><path d="M12 3v2.5M12 18.5V21M3 12h2.5M18.5 12H21M5.6 5.6l1.8 1.8M16.6 16.6l1.8 1.8M5.6 18.4l1.8-1.8M16.6 7.4l1.8-1.8"/>',
+  back: '<path d="M15 6l-6 6 6 6"/>', fwd: '<path d="M9 6l6 6-6 6"/>', close: '<path d="M6 6l12 12M18 6 6 18"/>',
+  from: '<path d="M17 17 7 7M7 15V7h8"/>',
+  full: '<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>', unfull: '<path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/>',
+  send: '<rect x="3.5" y="5" width="17" height="14" rx="2"/><path d="M12 5v14M12 12h8.5"/><rect x="13.3" y="6.8" width="5.4" height="3.8" rx=".6" fill="currentColor" stroke="none"/>',
+};
+const GRIP = '<svg viewBox="0 0 12 16"><circle cx="3.5" cy="3" r="1.4"/><circle cx="8.5" cy="3" r="1.4"/><circle cx="3.5" cy="8" r="1.4"/><circle cx="8.5" cy="8" r="1.4"/><circle cx="3.5" cy="13" r="1.4"/><circle cx="8.5" cy="13" r="1.4"/></svg>';
+const APPS = [['bible', 'Bible'], ['notebook', 'Notebook'], ['search', 'Search'], ['words', 'Words'], ['legend', 'Legend'], ['plans', 'Reading plans']];
+const PAGES = {
+  study: { title: 'A study on the Word', paras: ['A sample page standing in for a study being written. Click into this paragraph and type, to feel writing beside the text.', 'Verse links: a click opens beside; a right-click asks where.'], refs: ['John 1:14', 'Genesis 1:3', 'Proverbs 4:7'], pages: ['list'] },
+  list: { title: 'Words to study', paras: ['A sample list page. Original words, linked:'], entries: ['G3056', 'G5457', 'H216'], pages: ['study'] },
+  questions: { title: 'Questions', paras: ['A sample page of questions asked while reading.'], refs: ['John 1:5'], pages: [] },
+};
+const THEMES = { Sage: ['#F4F6F1', '#20261F', '#5E7D63'], Plum: ['#F9F6F8', '#241C24', '#6B3F6E'], 'Clay rose': ['#FAF4F3', '#2A1F1F', '#A44B5A'], Heather: ['#F7F6FA', '#1F1D29', '#6A5AA3'], Harbor: ['#F6F8FB', '#121A2A', '#1E3A6B'], Lapis: ['#F6F7FC', '#151A2E', '#2849A8'], Juniper: ['#F2F6F4', '#18221E', '#2F6B57'], Terracotta: ['#FAF5F0', '#2B211C', '#B5562F'], Slate: ['#F5F7F9', '#1B2330', '#3B5B7A'], Graphite: ['#F6F6F6', '#1A1A1A', '#3F3F46'], Cedar: ['#F7F3EE', '#231E19', '#7A4E2D'], Linen: ['#FAF8F4', '#22201C', '#8A6A4F'] };
+
+// ---------------- state ----------------
+const q = new URLSearchParams(location.search);
+const S = { strip: q.get('strip') || 'left', theme: q.get('theme') || 'Sage', dark: q.get('dark') === '1', showState: false, links: 'tab', askClose: true };
+let T = {}, P = {}, tree = null, seq = 0, focus = null, full = null, closed = [], besideOf = {};
+const GAP = 6, MIN = 180;
+
+function newThing(app, loc, from) { const id = 't' + (++seq); T[id] = { id, app, hist: [loc], i: 0, from }; return id; }
+function newPane(tabs) { const id = 'p' + (++seq); P[id] = { id, tabs: [...tabs], front: tabs[tabs.length - 1] }; return id; }
+const cur = id => T[id].hist[T[id].i];
+function label(id) {
+  const l = cur(id);
+  if (l.kind === 'chapter') return l.key;
+  if (l.kind === 'verse') return l.ref;
+  if (l.kind === 'entry') return `${l.s} ${D.strong[l.s].lemma}`;
+  if (l.kind === 'page') return PAGES[l.p].title;
+  if (l.kind === 'az') return 'Words';
+  if (l.kind === 'trail') return 'Trail';
+  return (APPS.find(a => a[0] === l.name) || [, 'Settings'])[1];
+}
+const paneOf = tid => Object.values(P).find(p => p.tabs.includes(tid));
+const readers = () => Object.values(T).filter(t => t.app === 'bible' && paneOf(t.id));
+
+function start() {
+  T = {}; P = {}; seq = 0; closed = []; besideOf = {}; full = null;
+  $('#grid').innerHTML = '';
+  const r = newThing('bible', { kind: 'chapter', key: 'John 1' }, null);
+  const p = newPane([r]); tree = { k: 'pane', id: p }; focus = p;
+  renderAll();
+}
+
+// ---------------- the layout tree ----------------
+function rm(node, pid) {
+  if (node.k === 'pane') return node.id === pid ? null : node;
+  const kids = [], sizes = [];
+  node.kids.forEach((c, i) => { const r = rm(c, pid); if (r) { kids.push(r); sizes.push(node.sizes[i]); } });
+  if (!kids.length) return null; if (kids.length === 1) return kids[0];
+  const t = sizes.reduce((a, b) => a + b, 0); return { k: 'split', dir: node.dir, kids, sizes: sizes.map(s => s / t) };
+}
+function ins(node, target, side, nn) {
+  const dir = side === 'left' || side === 'right' ? 'h' : 'v', first = side === 'left' || side === 'top';
+  if (target === '#root') {
+    if (node.k === 'split' && node.dir === dir) { const s = 1 / (node.kids.length + 1); const sizes = node.sizes.map(x => x * (1 - s)); return { ...node, kids: first ? [nn, ...node.kids] : [...node.kids, nn], sizes: first ? [s, ...sizes] : [...sizes, s] }; }
+    return { k: 'split', dir, kids: first ? [nn, node] : [node, nn], sizes: first ? [.35, .65] : [.65, .35] };
+  }
+  if (node.k === 'pane') return node.id !== target ? node : { k: 'split', dir, kids: first ? [nn, node] : [node, nn], sizes: [.5, .5] };
+  const idx = node.kids.findIndex(c => c.k === 'pane' && c.id === target);
+  if (idx >= 0 && node.dir === dir) {
+    // The new one takes an even share; every neighbour gives a little, so none is squeezed.
+    const n = node.kids.length, s = 1 / (n + 1), kids = [...node.kids], sizes = node.sizes.map(x => x * (1 - s));
+    kids.splice(first ? idx : idx + 1, 0, nn); sizes.splice(first ? idx : idx + 1, 0, s); return { ...node, kids, sizes };
+  }
+  return { ...node, kids: node.kids.map(c => ins(c, target, side, nn)) };
+}
+const panesIn = n => n.k === 'pane' ? [n.id] : n.kids.flatMap(panesIn);
+function measure(node, r, out = { panes: {}, divs: [] }) {
+  if (node.k === 'pane') { out.panes[node.id] = r; return out; }
+  const hz = node.dir === 'h', len = (hz ? r.w : r.h) - GAP * (node.kids.length - 1); let at = hz ? r.x : r.y;
+  node.kids.forEach((c, i) => {
+    const sz = len * node.sizes[i];
+    measure(c, hz ? { x: at, y: r.y, w: sz, h: r.h } : { x: r.x, y: at, w: r.w, h: sz }, out);
+    at += sz;
+    if (i < node.kids.length - 1) { out.divs.push({ node, i, len, hz, rect: hz ? { x: at, y: r.y, w: GAP, h: r.h } : { x: r.x, y: at, w: r.w, h: GAP } }); at += GAP; }
+  });
+  return out;
+}
+function area() { const g = $('#grid'); return { x: GAP, y: GAP, w: g.clientWidth - 2 * GAP, h: g.clientHeight - 2 * GAP }; }
+
+// ---------------- render (only what changed) ----------------
+function placePanes(t = tree, ghost = null) {
+  const m = measure(t, area());
+  for (const [pid, r] of Object.entries(m.panes)) {
+    if (pid === '#ghost') { ghost.style.cssText = `left:${r.x}px;top:${r.y}px;width:${r.w}px;height:${r.h}px`; continue; }
+    const el = paneEl(pid); if (full === pid) continue;
+    el.style.left = r.x + 'px'; el.style.top = r.y + 'px'; el.style.width = r.w + 'px'; el.style.height = r.h + 'px'; sizeStage(el, r);
+  }
+  if (full) { const el = paneEl(full), a = area(); Object.assign(el.style, { left: a.x + 'px', top: a.y + 'px', width: a.w + 'px', height: a.h + 'px' }); sizeStage(el, a); }
+  $$('.div').forEach(d => d.remove());
+  if (!ghost) for (const d of m.divs) {
+    const el = document.createElement('div'); el.className = 'div ' + (d.hz ? 'h' : 'v');
+    Object.assign(el.style, { left: d.rect.x + 'px', top: d.rect.y + 'px', width: d.rect.w + 'px', height: d.rect.h + 'px' });
+    el.onpointerdown = e => resizeStart(e, d); $('#grid').append(el);
+  }
+  return m;
+}
+function sizeStage(el, r) { const s = el.querySelector('.stage'); const w = Math.round(r.w - 2), h = Math.round(r.h - 31); if (s.dataset.size !== w + 'x' + h) { s.style.width = w + 'px'; s.style.height = h + 'px'; s.dataset.size = w + 'x' + h; requestAnimationFrame(() => thumb(s)); setTimeout(() => overflow(el.dataset.p), 300); } }
+function paneEl(pid) {
+  let el = $(`.pane[data-p="${pid}"]`);
+  if (!el) {
+    el = document.createElement('section'); el.className = 'pane new'; el.dataset.p = pid; el.innerHTML = '<div class="row"></div><div class="stage"><div class="sb"></div></div>'; $('#grid').append(el); setTimeout(() => el.classList.remove('new'), 300);
+    const st = el.querySelector('.stage'); let timer;
+    st.addEventListener('scroll', () => { thumb(st); st.classList.add('scrolling'); clearTimeout(timer); timer = setTimeout(() => st.classList.remove('scrolling'), 700); }, true);
+    st.addEventListener('mousemove', e => { const r = st.getBoundingClientRect(); st.classList.toggle('near', r.right - e.clientX < 16); });
+    st.addEventListener('mouseleave', () => st.classList.remove('near'));
+    st.querySelector('.sb').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); const th = scroller(st.querySelector('.thing.front')); if (!th) return; const y0 = e.clientY, s0 = th.scrollTop, k = th.scrollHeight / st.clientHeight;
+      const mv = ev => { th.scrollTop = s0 + (ev.clientY - y0) * k; }; const up = () => { removeEventListener('pointermove', mv); removeEventListener('pointerup', up); }; addEventListener('pointermove', mv); addEventListener('pointerup', up); });
+  }
+  return el;
+}
+// The part of a thing that scrolls: the thing itself, or (in the Notebook) its page.
+const scroller = th => th && (th.querySelector('.page') || th);
+function thumb(st) {
+  const th = scroller(st.querySelector('.thing.front')), sb = st.querySelector('.sb'); if (!th || !sb) return;
+  const H = st.clientHeight, sh = th.scrollHeight; if (sh <= H + 1) { sb.style.display = 'none'; return; }
+  sb.style.display = ''; const h = Math.max(30, H * H / sh); sb.style.height = h + 'px'; sb.style.top = (th.scrollTop / (sh - H)) * (H - h) + 'px';
+}
+function renderRow(pid) {
+  const p = P[pid], el = paneEl(pid), t = T[p.front];
+  const onlyReader = t.app === 'bible' && readers().length === 1;
+  const lone = id => T[id].app === 'bible' && readers().length === 1;
+  const labels = p.tabs.length > 1 ? p.tabs.map(id => `<div class="lab${id === p.front ? ' front' : ''}" data-lab="${id}" data-tip="${esc(label(id))}"><span>${esc(label(id))}</span>${lone(id) ? '' : `<b class="x" data-close="${id}" data-tip="Close this one">×</b>`}</div>`).join('') : '';
+  el.querySelector('.row').innerHTML = `<div class="grip" data-grip="${pid}" data-tip="Drag to move">${GRIP}</div><div class="labels">${labels}</div><button class="more" data-more="${pid}" hidden data-tip="Every tab in this pane">${p.tabs.length} ▾</button>
+    <button class="ib" data-back="${t.id}" ${t.i ? '' : 'disabled'} data-tip="Back (right-click: open that beside)">${svg(ICON.back)}</button>
+    <button class="ib" data-fwd="${t.id}" ${t.i < t.hist.length - 1 ? '' : 'disabled'} data-tip="Forward (right-click: open that beside)">${svg(ICON.fwd)}</button>
+    ${t.from && T[t.from] && paneOf(t.from) ? `<button class="ib" data-from="${t.from}" data-tip="Came from ${esc(label(t.from))}">${svg(ICON.from)}</button>` : ''}
+    <button class="ib" data-send="${pid}" data-tip="Send to a place">${svg(ICON.send)}</button>
+    <button class="ib" data-full="${pid}" data-tip="${full === pid ? 'Back (Esc)' : 'Full screen (Ctrl+Enter)'}">${svg(full === pid ? ICON.unfull : ICON.full)}</button>
+    ${onlyReader && p.tabs.length === 1 ? '' : `<button class="ib" data-closepane="${pid}" data-tip="${p.tabs.length > 1 ? 'Close all ' + p.tabs.length : 'Close'} (Ctrl+Shift+T reopens)">${svg(ICON.close)}</button>`}`;
+  el.classList.toggle('focus', focus === pid); el.classList.toggle('full', full === pid);
+  const fr = el.querySelector('.lab.front'); if (fr) fr.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  requestAnimationFrame(() => overflow(pid));
+}
+// When the labels do not all fit, a count shows every tab as a list, so none seems lost.
+function overflow(pid) {
+  const el = $(`.pane[data-p="${pid}"]`); if (!el) return; const l = el.querySelector('.labels'), m = el.querySelector('.more');
+  if (m) m.hidden = !(l.scrollWidth > l.clientWidth + 2);
+}
+function renderStage(pid) {
+  const p = P[pid], stage = paneEl(pid).querySelector('.stage');
+  for (const tid of p.tabs) {
+    let el = $(`.thing[data-t="${tid}"]`);
+    if (!el) { el = document.createElement('div'); el.className = 'thing'; el.dataset.t = tid; fill(tid, el); }
+    if (el.parentElement !== stage) { const sc = el.scrollTop; stage.append(el); el.scrollTop = sc; }
+    el.classList.toggle('front', tid === p.front);
+  }
+  $$('.thing', stage).forEach(el => { if (!p.tabs.includes(el.dataset.t)) { if (!paneOf(el.dataset.t)) el.remove(); } });
+  requestAnimationFrame(() => thumb(stage));
+}
+function fill(tid, el = $(`.thing[data-t="${tid}"]`)) {
+  const l = cur(tid); el.innerHTML = body(tid); el.scrollTop = l.scroll || 0;
+  if (l.at) { const v = el.querySelector(`[data-v="${l.at}"]`); if (v && !l.scroll) { el.scrollTop = v.offsetTop - 40; v.classList.add('lit'); setTimeout(() => v.classList.remove('lit'), 1600); } }
+}
+function underline() {
+  const fronts = new Set(Object.values(P).map(p => cur(p.front)).filter(l => l.kind === 'entry').map(l => l.s));
+  $$('.w.s').forEach(w => w.classList.toggle('open', fronts.has(w.dataset.s)));
+}
+function renderAll() {
+  for (const pid of Object.keys(P)) if (!panesIn(tree).includes(pid)) { $(`.pane[data-p="${pid}"]`)?.remove(); delete P[pid]; }
+  for (const pid of panesIn(tree)) { renderRow(pid); renderStage(pid); }
+  Object.values(T).filter(t => paneOf(t.id) && cur(t.id).kind === 'trail').forEach(t => fill(t.id));
+  placePanes(); underline(); renderStrip(); renderState();
+}
+function renderStrip() {
+  const open = new Set(Object.values(T).filter(t => paneOf(t.id)).map(t => t.app));
+  $('#app').className = S.strip === 'bottom' ? 'bottom' : '';
+  $('#strip').innerHTML = APPS.map(([k, n]) => `<button class="ib${open.has(k) ? ' on' : ''}" data-app="${k}" data-tip="${n} (right-click: a new one)">${svg(ICON[k])}</button>`).join('') +
+    `<span class="grow"></span><button class="ib later" data-setups="1" data-tip="Saved setups (later, #71)">${svg(ICON.setups)}</button>
+     <button class="ib" data-trail="1" data-tip="The trail: reopen what you closed">${svg(ICON.trail)}</button>
+     <button class="ib${open.has('settings') ? ' on' : ''}" data-app="settings" data-tip="Settings">${svg(ICON.settings)}</button>`;
+}
+function renderState() {
+  const st = $('#state'); st.style.display = S.showState ? 'block' : 'none'; if (!S.showState) return;
+  const tx = n => n.k === 'pane' ? `[${P[n.id].tabs.map(t => (t === P[n.id].front ? '*' : '') + label(t)).join(', ')}]` : `${n.dir === 'h' ? 'side by side' : 'above/below'}(${n.kids.map(tx).join(' | ')})`;
+  st.textContent = `grid: ${tx(tree)}\n\nfull screen: ${full ? label(P[full].front) : 'no'}\nclosed (reopen with Ctrl+Shift+T): ${closed.map(c => label(c.tid)).join(', ') || 'none'}\n\neach open thing, its own steps:\n` +
+    Object.values(T).filter(t => paneOf(t.id)).map(t => `${label(t.id)}${t.from && T[t.from] ? '  ↖ ' + label(t.from) : ''}\n  ` + t.hist.map((l, k) => (k === t.i ? '[' : '') + (l.key || l.ref || l.s || l.p || l.name || 'A–Z') + (k === t.i ? ']' : '')).join(' → ')).join('\n');
+}
+
+// ---------------- content ----------------
+function body(tid) {
+  const l = cur(tid);
+  if (l.kind === 'chapter') {
+    const ch = D.chapters[l.key];
+    return `<select class="pick" data-pick="${tid}">${Object.keys(D.chapters).map(k => `<option ${k === l.key ? 'selected' : ''}>${k}</option>`).join('')}</select>
+      <div class="scripture">${ch.verses.map(v => `<span class="verse" data-v="${v.v}"><span class="vn">${v.v}</span>` + v.words.map(([w, s]) => {
+        const t = esc(w.replace('¶', '').replace(/^\s+(?=\S)/, v.words[0][0] === w ? '' : ' '));
+        return s ? `<span class="w s" data-s="${s}">${t}</span>` : t;
+      }).join('') + '</span>').join(' ')}</div>`;
+  }
+  if (l.kind === 'entry') {
+    const e = D.strong[l.s];
+    const places = e.places.map(p => {
+      let t = p.t, m = p.m; if (t.startsWith('¶')) { const cut = t.length - t.replace(/^¶\s*/, '').length; t = t.slice(cut); m = m.map(([a, b]) => [a - cut, b - cut]); }
+      let out = '', at = 0; for (const [a, b] of m) { out += esc(t.slice(at, a)) + '<b>' + esc(t.slice(a, b)) + '</b>'; at = b; } out += esc(t.slice(at));
+      return `<p class="place"><a data-ref="${esc(p.r)}">${esc(p.r)}</a>${out}</p>`;
+    }).join('');
+    return `<div class="lemma">${esc(e.lemma)}</div><div class="meta">${esc(e.translit)} · ${esc(e.pron)} · ${l.s} · ${e.count} times in ${e.verses} verses</div>
+      <p>${esc((e.definition || '').replace(/\[\[|\]\]/g, ''))}</p>
+      <p class="meta">Translated: ${e.renderings.map(r => `${esc(r.w)} (${r.n})`).join(', ')}</p>
+      <div class="books">${e.byBook.map(([b, n]) => `<span>${esc(b)} ${n}</span>`).join('')}</div>
+      ${places}${e.more ? `<p class="meta">The first ${e.places.length} of ${e.count}, in Bible order; the app goes on as you scroll.</p>` : ''}`;
+  }
+  if (l.kind === 'verse') return `<h2>${esc(l.ref)}</h2><div class="scripture">${esc((D.verses[l.ref] || '').replace(/^¶\s*/, ''))}</div>`;
+  if (l.kind === 'page') {
+    const p = PAGES[l.p];
+    return `<div class="nb"><div class="side">${Object.entries(PAGES).map(([k, v]) => `<div data-gopage="${k}" class="${k === l.p ? 'on' : ''}">${esc(v.title)}</div>`).join('')}</div>
+      <div class="page"><h2>${esc(p.title)}</h2>${p.paras.map(t => `<p contenteditable>${esc(t)}</p>`).join('')}
+      ${(p.refs || []).map(r => `<p><a class="lnk" data-ref="${esc(r)}">${esc(r)}</a></p>`).join('')}
+      ${(p.entries || []).map(s => `<p><a class="lnk" data-s="${s}">${s} ${esc(D.strong[s].lemma)}</a></p>`).join('')}
+      ${(p.pages || []).map(k => `<p>Page: <a class="lnk" data-page="${k}">${esc(PAGES[k].title)}</a></p>`).join('')}</div></div>`;
+  }
+  if (l.kind === 'az') {
+    const pick = Object.keys(D.strong).filter(s => s[0] === 'G').sort((a, b) => D.strong[a].translit.localeCompare(D.strong[b].translit));
+    return `<h2>Words: Greek A to Z (from John 1)</h2><p class="meta">Picking one here goes there in place (← comes back).</p>` +
+      pick.map(s => `<div style="margin:2px 0"><span class="lnk" data-goentry="${s}">${esc(D.strong[s].translit)}</span><span class="meta">${s} ${esc(D.strong[s].lemma)}</span></div>`).join('');
+  }
+  if (l.kind === 'trail') return `<h2>Trail</h2><p class="meta">What you closed, newest first. Click to reopen where it was, or send it to a place. The whole trail (every step) comes later.</p>${trailRows() || '<p class="meta">Nothing closed yet.</p>'}`;
+  return `<div class="stub">${esc(label(tid))} is not in this prototype.<br>It opens here to show where an app lands.</div>`;
+}
+function verseLoc(ref) {
+  const m = ref.match(/^(.*) (\d+):(\d+)$/), key = `${m[1]} ${m[2]}`;
+  return D.chapters[key] ? { kind: 'chapter', key, at: +m[3] } : { kind: 'verse', ref };
+}
+
+// ---------------- actions ----------------
+function saveScroll(tid) { const el = $(`.thing[data-t="${tid}"]`); if (el) cur(tid).scroll = el.scrollTop; }
+function go(tid, loc) { saveScroll(tid); const t = T[tid]; t.hist = t.hist.slice(0, t.i + 1); t.hist.push(loc); t.i++; fill(tid); renderRow(paneOf(tid).id); underline(); renderState(); }
+function step(tid, d) { saveScroll(tid); const t = T[tid]; t.i = Math.max(0, Math.min(t.hist.length - 1, t.i + d)); fill(tid); renderRow(paneOf(tid).id); underline(); renderState(); }
+function setFocus(pid) { if (focus === pid) return; const old = focus; focus = pid; if (P[old]) renderRow(old); renderRow(pid); }
+// Following something: a new one, every time, in the pane beside the source (made once, then reused).
+// A link in a page or an entry: by default a new tab in the same pane (the setting can change it).
+function openLink(fromTid, app, loc) {
+  const how = S.links; if (how === 'place') return go(fromTid, loc);
+  return openBeside(fromTid, app, loc, how === 'beside' ? 'beside' : 'tab');
+}
+function openBeside(fromTid, app, loc, where = 'beside') {
+  if (full) exitFull();
+  const src = paneOf(fromTid)?.id || focus;
+  if (where === 'here') return go(fromTid, loc);
+  const tid = newThing(app, loc, fromTid);
+  if (where === 'tab') { const p = P[src], k = p.tabs.indexOf(fromTid); p.tabs.splice(k + 1, 0, tid); p.front = tid; renderStage(src); renderRow(src); underline(); renderState(); return; }
+  let target = where === 'beside' ? besideOf[src] : null;
+  if (!target || !P[target] || !panesIn(tree).includes(target)) {
+    target = newPane([tid]); tree = ins(tree, src, 'right', { k: 'pane', id: target }); besideOf[src] = target;
+  } else { P[target].tabs.push(tid); P[target].front = tid; }
+  setFocus(target); renderAll();
+}
+function openApp(name, fresh) {
+  if (full) exitFull();
+  const have = Object.values(T).filter(t => t.app === name && paneOf(t.id));
+  if (have.length && !fresh) { const t = have[have.length - 1], p = paneOf(t.id); p.front = t.id; setFocus(p.id); renderStage(p.id); renderRow(p.id); ring(p.id); underline(); return; }
+  const loc = name === 'bible' ? { kind: 'chapter', key: 'John 1' } : name === 'notebook' ? { kind: 'page', p: 'study' } : name === 'words' ? { kind: 'az' } : { kind: 'app', name };
+  const tid = newThing(name, loc, null), pid = newPane([tid]);
+  tree = ins(tree, focus && panesIn(tree).includes(focus) ? focus : panesIn(tree)[0], 'right', { k: 'pane', id: pid }); setFocus(pid); renderAll();
+}
+function closeThing(tid) {
+  const p = paneOf(tid); if (!p) return;
+  if (T[tid].app === 'bible' && readers().length === 1) return toast('One reader always stays open.');
+  saveScroll(tid); closed.push({ tid, pane: p.id }); p.tabs = p.tabs.filter(x => x !== tid);
+  if (!p.tabs.length) { tree = rm(tree, p.id); if (full === p.id) full = null; if (focus === p.id) focus = panesIn(tree)[0]; }
+  else p.front = p.tabs[p.tabs.length - 1];
+  $(`.thing[data-t="${tid}"]`)?.remove(); renderAll();
+}
+function reopen(k = closed.length - 1, target, side) {
+  const c = closed.splice(k, 1)[0]; if (!c) return toast('Nothing closed yet.');
+  if (target && side !== 'mid') { const pid = newPane([c.tid]); tree = ins(tree, target, side, { k: 'pane', id: pid }); setFocus(pid); }
+  else if (target) { P[target].tabs.push(c.tid); P[target].front = c.tid; setFocus(target); }
+  else if (P[c.pane] && panesIn(tree).includes(c.pane)) { P[c.pane].tabs.push(c.tid); P[c.pane].front = c.tid; setFocus(c.pane); }
+  else { const pid = newPane([c.tid]); tree = ins(tree, focus, 'right', { k: 'pane', id: pid }); setFocus(pid); }
+  renderAll(); if (!target) toast(`Reopened ${label(c.tid)}, where you left it`);
+}
+function closePane(pid, btn) {
+  const p = P[pid]; if (p.tabs.length === 1) return closeThing(p.tabs[0]);
+  const doit = () => { [...p.tabs].reverse().forEach(t => { if (!(T[t].app === 'bible' && readers().length === 1)) closeThing(t); }); };
+  if (!S.askClose) return doit();
+  closeMenus(); const c = document.createElement('div'); c.className = 'confirm';
+  c.innerHTML = `Close all ${p.tabs.length} tabs?<div class="btns"><button class="go" data-ok>Close all</button><button data-no>Cancel</button></div><label><input type="checkbox" data-never> Don't ask again (Settings)</label>`;
+  document.body.append(c); const r = btn.getBoundingClientRect(); c.style.left = Math.min(r.left - 120, innerWidth - 230) + 'px'; c.style.top = r.bottom + 6 + 'px';
+  c.querySelector('[data-ok]').onclick = () => { if (c.querySelector('[data-never]').checked) { S.askClose = false; drawSwitch(); } c.remove(); doit(); };
+  c.querySelector('[data-no]').onclick = () => c.remove();
+}
+function exitFull() { const f = full; full = null; if (P[f]) renderRow(f); placePanes(); }
+function ring(pid) { const el = paneEl(pid); el.classList.remove('ring'); void el.offsetWidth; el.classList.add('ring'); }
+function toast(msg) { const t = document.createElement('div'); t.className = 'toast'; t.textContent = msg; document.body.append(t); setTimeout(() => t.remove(), 1800); }
+// Move things (one tab, or a whole pane) to a place: an edge of a pane, its middle, or an edge of the window.
+function moveTo(tids, fromPid, target, side, layoutName) {
+  const src = P[fromPid];
+  if (target === fromPid && side === 'mid') return;
+  if (target === fromPid && src.tabs.length === tids.length) return;
+  tids.forEach(saveScroll);
+  src.tabs = src.tabs.filter(x => !tids.includes(x));
+  let t = tree;
+  if (!src.tabs.length) t = rm(t, fromPid); else src.front = src.tabs[src.tabs.length - 1];
+  let dest;
+  if (layoutName) { dest = newPane(tids); t = applyLayout(layoutName, dest, t); }
+  else if (side === 'mid') { dest = target; P[dest].tabs.push(...tids); P[dest].front = tids[tids.length - 1]; }
+  else { dest = newPane(tids); t = ins(t, target, side, { k: 'pane', id: dest }); }
+  tree = t; focus = dest; renderAll();
+}
+const LAYOUTS = { halves: [1, 1], thirds: [1, 1, 1], wide: [2, 1], quarters: 'q' };
+function applyLayout(name, first, t) {
+  const ids = [first, ...panesIn(t)], spec = LAYOUTS[name];
+  if (spec === 'q') {
+    const col = xs => xs.length === 1 ? { k: 'pane', id: xs[0] } : { k: 'split', dir: 'v', kids: xs.map(id => ({ k: 'pane', id })), sizes: xs.map(() => 1 / xs.length) };
+    const left = [ids[0], ids[2]].filter(Boolean), right = [ids[1], ...ids.slice(3)].filter(Boolean);
+    return right.length ? { k: 'split', dir: 'h', kids: [col(left), col(right)], sizes: [.5, .5] } : col(left);
+  }
+  const n = spec.length, tot = spec.reduce((a, b) => a + b, 0);
+  const slots = ids.slice(0, n - 1).map(id => ({ k: 'pane', id })); const last = ids.slice(n - 1);
+  if (last.length) slots.push(last.length === 1 ? { k: 'pane', id: last[0] } : { k: 'split', dir: 'v', kids: last.map(id => ({ k: 'pane', id })), sizes: last.map(() => 1 / last.length) });
+  const sizes = spec.slice(0, slots.length); const st = sizes.reduce((a, b) => a + b, 0);
+  return slots.length === 1 ? slots[0] : { k: 'split', dir: 'h', kids: slots, sizes: sizes.map(s => s / st) };
+}
+
+// ---------------- dragging ----------------
+let drag = null;
+function dragStart(e, tids, fromPid, name) {
+  if (e.button !== 0) return;
+  const sx = e.clientX, sy = e.clientY;
+  const mv = ev => {
+    if (!drag) { if (Math.hypot(ev.clientX - sx, ev.clientY - sy) < 6) return; beginDrag(tids, fromPid, name); }
+    dragMove(ev);
+  };
+  const up = ev => { removeEventListener('pointermove', mv); removeEventListener('pointerup', up); if (drag) dragEnd(ev); };
+  addEventListener('pointermove', mv); addEventListener('pointerup', up);
+}
+function beginDrag(tids, fromPid, name) {
+  const whole = P[fromPid].tabs.length === tids.length;
+  drag = { tids, fromPid, whole, name, base: measure(tree, area()), drop: null, tag: document.createElement('div'), ghost: null };
+  drag.tag.className = 'dragtag'; drag.tag.textContent = name; document.body.append(drag.tag); document.body.classList.add('dragging');
+  // A pane picked up by its grip becomes just its name under the pointer; the others close the gap at once.
+  if (whole) { paneEl(fromPid).classList.add('lifted'); const t = rm(tree, fromPid); if (t) { drag.base = measure(t, area()); placePanes(t, null); $$('.div').forEach(d => d.remove()); } }
+}
+function hit(x, y) {
+  const g = $('#grid').getBoundingClientRect(), gx = x - g.left, gy = y - g.top, E = 18;
+  if (gy < E && gy > -4) return { layouts: true };
+  if (gx < E) return { target: '#root', side: 'left' }; if (gx > g.width - E) return { target: '#root', side: 'right' };
+  if (gy > g.height - E) return { target: '#root', side: 'bottom' };
+  for (const [pid, r] of Object.entries(drag.base.panes)) {
+    if (gx < r.x || gx > r.x + r.w || gy < r.y || gy > r.y + r.h) continue;
+    const fx = (gx - r.x) / r.w, fy = (gy - r.y) / r.h;
+    if (gy - r.y < 30) return { target: pid, side: 'mid' };
+    const d = { left: fx, right: 1 - fx, top: fy, bottom: 1 - fy }; const [side, v] = Object.entries(d).sort((a, b) => a[1] - b[1])[0];
+    return v < .28 ? { target: pid, side } : { target: pid, side: 'mid' };
+  }
+  return null;
+}
+function dragMove(ev) {
+  drag.tag.style.left = ev.clientX + 12 + 'px'; drag.tag.style.top = ev.clientY + 10 + 'px';
+  let h = hit(ev.clientX, ev.clientY);
+  if (h && h.target === drag.fromPid && drag.whole) h = null;
+  // Layouts across the top, like Windows' Snap: the one under the pointer lights.
+  let lay = $('.layouts');
+  if (h?.layouts) {
+    if (!lay) { lay = document.createElement('div'); lay.className = 'layouts'; lay.innerHTML = Object.entries({ halves: '<i style="flex:1"></i><i style="flex:1"></i>', thirds: '<i style="flex:1"></i><i style="flex:1"></i><i style="flex:1"></i>', wide: '<i style="flex:2"></i><i style="flex:1"></i>', quarters: '<i style="flex:1"></i><span style="flex:1;display:flex;flex-direction:column;gap:2px"><i style="flex:1"></i><i style="flex:1"></i></span>' }).map(([k, v]) => `<div class="lo" data-lo="${k}">${v}</div>`).join(''); $('#grid').append(lay); }
+    const el = document.elementFromPoint(ev.clientX, ev.clientY)?.closest?.('.lo'); $$('.lo').forEach(x => x.classList.toggle('hot', x === el));
+    h = el ? { layout: el.dataset.lo } : { layouts: true };
+  } else if (lay && !document.elementFromPoint(ev.clientX, ev.clientY)?.closest?.('.layouts')) lay.remove();
+  else if (lay) { const el = document.elementFromPoint(ev.clientX, ev.clientY)?.closest?.('.lo'); $$('.lo').forEach(x => x.classList.toggle('hot', x === el)); h = el ? { layout: el.dataset.lo } : { layouts: true }; }
+  const key = JSON.stringify(h); if (key === drag.key) return; drag.key = key; drag.drop = h;
+  // The others make room live: a soft space opens where it will land (no outline).
+  $$('.pane.joining').forEach(p => p.classList.remove('joining')); $$('.ghostlab').forEach(x => x.remove());
+  let t = drag.whole ? rm(tree, drag.fromPid) : tree;
+  if (h && h.target && h.side !== 'mid') {
+    const tryT = ins(t, h.target, h.side, { k: 'pane', id: '#ghost' }), m = measure(tryT, area());
+    // Never squeeze: a place that would make any pane too small is not offered.
+    if (Object.values(m.panes).some(r => r.w < 170 || r.h < 120)) { h = null; drag.drop = null; drag.tag.classList.add('no'); drag.tag.textContent = 'No room here'; }
+    else { drag.tag.classList.remove('no'); drag.tag.textContent = drag.name; }
+  } else { drag.tag.classList.remove('no'); drag.tag.textContent = drag.name; }
+  if (h && h.target && h.side !== 'mid') {
+    t = ins(t, h.target, h.side, { k: 'pane', id: '#ghost' });
+    if (!drag.ghost) { drag.ghost = document.createElement('div'); drag.ghost.className = 'ghost'; $('#grid').append(drag.ghost); const r = drag.base.panes[h.target === '#root' ? panesIn(tree)[0] : h.target]; if (r) drag.ghost.style.cssText = `left:${r.x + r.w / 2}px;top:${r.y + r.h / 2}px;width:0;height:0`; }
+  } else if (drag.ghost) { drag.ghost.remove(); drag.ghost = null; }
+  if (h && h.side === 'mid') { const el = paneEl(h.target); el.classList.add('joining'); const g = document.createElement('div'); g.className = 'lab ghostlab'; g.textContent = '.'; el.querySelector('.labels').append(g); }
+  placePanes(t, drag.ghost);
+}
+function dragEnd() {
+  const d = drag; drag = null; d.tag.remove(); d.ghost?.remove(); $('.layouts')?.remove(); document.body.classList.remove('dragging');
+  $$('.pane.joining').forEach(p => p.classList.remove('joining')); $$('.ghostlab').forEach(x => x.remove()); paneEl(d.fromPid).classList.remove('lifted');
+  const h = d.drop;
+  if (h?.layout) moveTo(d.tids, d.fromPid, null, null, h.layout);
+  else if (h?.target) moveTo(d.tids, d.fromPid, h.target, h.side);
+  else placePanes();
+}
+function resizeStart(e, d) {
+  e.preventDefault(); const s0 = [...d.node.sizes], p0 = d.hz ? e.clientX : e.clientY;
+  const mv = ev => { const df = ((d.hz ? ev.clientX : ev.clientY) - p0) / d.len, mn = MIN / d.len;
+    const a = Math.max(mn, Math.min(s0[d.i] + s0[d.i + 1] - mn, s0[d.i] + df)); d.node.sizes[d.i] = a; d.node.sizes[d.i + 1] = s0[d.i] + s0[d.i + 1] - a;
+    $$('.pane').forEach(p => p.style.transition = 'none'); placePanes(); };
+  const up = () => { removeEventListener('pointermove', mv); removeEventListener('pointerup', up); $$('.pane').forEach(p => p.style.transition = ''); placePanes(); };
+  addEventListener('pointermove', mv); addEventListener('pointerup', up);
+}
+
+// ---------------- Send to: a picture of your own grid ----------------
+function sendPicture(pid, btn, onPick) {
+  closeMenus(); const W = 260, H = 160, a = area(), m = measure(tree, a), sx = W / a.w, sy = H / a.h;
+  const box = document.createElement('div'); box.className = 'pic';
+  let html = `<div class="box" style="width:${W}px;height:${H}px">`;
+  for (const [id, r] of Object.entries(m.panes)) {
+    const x = (r.x - a.x) * sx, y = (r.y - a.y) * sy, w = r.w * sx, h = r.h * sy, e = Math.min(14, w / 4, h / 4);
+    html += `<div class="p${id === pid ? ' me' : ''}" style="left:${x}px;top:${y}px;width:${w}px;height:${h}px"></div>`;
+    const name = esc(label(P[id].front));
+    const zones = [['left', x, y + e, e, h - 2 * e, `Left of ${name}`], ['right', x + w - e, y + e, e, h - 2 * e, `Right of ${name}`], ['top', x + e, y, w - 2 * e, e, `Above ${name}`], ['bottom', x + e, y + h - e, w - 2 * e, e, `Below ${name}`], ['mid', x + e, y + e, w - 2 * e, h - 2 * e, `With ${name}, as another one in its pane`]];
+    for (const [side, zx, zy, zw, zh, cap] of zones) if (!(id === pid && (side === 'mid' || P[pid].tabs.length === 1))) html += `<div class="z${side === 'mid' ? ' mid' : ''}" data-zt="${id}" data-zs="${side}" data-cap="${cap}" style="left:${zx}px;top:${zy}px;width:${zw}px;height:${zh}px;border-radius:3px"></div>`;
+  }
+  html += `</div><div class="cap">Click a place: an edge of a pane, or its middle</div>`;
+  box.innerHTML = html; box.dataset.for = pid; box._pick = onPick || ((target, side) => moveTo([P[pid].front], pid, target, side)); document.body.append(box);
+  const r = btn.getBoundingClientRect(); box.style.left = Math.min(r.left, innerWidth - W - 30) + 'px'; box.style.top = Math.min(r.bottom + 6, innerHeight - H - 90) + 'px';
+}
+// A menu: each item an icon and one to three words.
+const MI = {
+  tab: '<rect x="3.5" y="7" width="17" height="12" rx="2"/><path d="M3.5 10h7V7"/><path d="M15 11v5M12.5 13.5h5"/>',
+  beside: '<rect x="3.5" y="5" width="17" height="14" rx="2"/><path d="M12 5v14"/><path d="M16.2 10v4M14.2 12h4"/>',
+  here: '<rect x="3.5" y="5" width="17" height="14" rx="2"/><path d="M8 12h8M13 9l3 3-3 3"/>',
+  pane: '<rect x="3.5" y="5" width="7" height="14" rx="1.5"/><rect x="13.5" y="5" width="7" height="14" rx="1.5"/>',
+  reader: ICON.bible, reopen: '<path d="M4 12a8 8 0 1 0 2.3-5.7"/><path d="M4 4v4h4"/>',
+};
+function menu(x, y, items, head) {
+  closeMenus(); const m = document.createElement('div'); m.className = 'menu';
+  m.innerHTML = (head ? `<div class="head">${esc(head)}</div>` : '') + items.map((it, k) => `<div data-mi="${k}">${svg(MI[it[2]] || '')}${esc(it[0])}</div>`).join('');
+  m._items = items; document.body.append(m); m.style.left = Math.min(x, innerWidth - 200) + 'px'; m.style.top = Math.max(4, Math.min(y, innerHeight - m.offsetHeight - 50)) + 'px';
+}
+const trailRows = () => closed.map((c, k) => [c, k]).reverse().map(([c, k]) => `<div class="row2"><span data-reopen="${k}" data-tip="Reopen where it was">${esc(label(c.tid))}</span><button class="ib" data-tsend="${k}" data-tip="Send to a place">${svg(ICON.send)}</button></div>`).join('');
+function trailList(btn) {
+  closeMenus(); if (!closed.length) return toast('Nothing closed yet. The whole trail (every step) comes later.');
+  const m = document.createElement('div'); m.className = 'menu';
+  m.innerHTML = `<div class="head">Closed<button class="ib" data-trailtab="1" data-tip="Open the trail as a tab">${svg(MI.tab)}</button></div>` + trailRows() + `<div class="head">The whole trail comes later</div>`;
+  document.body.append(m); const r = btn.getBoundingClientRect();
+  if (S.strip === 'left') { m.style.left = r.right + 6 + 'px'; m.style.top = Math.max(4, Math.min(r.top, innerHeight - m.offsetHeight - 50)) + 'px'; } else { m.style.left = r.left + 'px'; m.style.top = r.top - m.offsetHeight - 6 + 'px'; }
+}
+function closeMenus() { $$('.menu,.pic').forEach(m => m.remove()); }
+
+// ---------------- events ----------------
+document.addEventListener('pointerdown', e => {
+  const grip = e.target.closest('[data-grip]'), lab = e.target.closest('[data-lab]');
+  if (grip) { const p = P[grip.dataset.grip]; dragStart(e, [...p.tabs], p.id, p.tabs.length > 1 ? `${p.tabs.length} things` : label(p.front)); }
+  else if (lab) { const tid = lab.dataset.lab; dragStart(e, [tid], paneOf(tid).id, label(tid)); }
+  const pane = e.target.closest('.pane'); if (pane && !e.target.closest('.row .ib')) setFocus(pane.dataset.p);
+});
+document.addEventListener('click', e => {
+  if (e.target.closest('.menu [data-mi]')) { const el = e.target.closest('[data-mi]'); const fn = el.parentElement._items[+el.dataset.mi][1]; closeMenus(); return fn(); }
+  if (e.target.closest('.pic .z')) { const z = e.target.closest('.z'), pick = e.target.closest('.pic')._pick; closeMenus(); return pick(z.dataset.zt, z.dataset.zs); }
+  if (e.target.closest('[data-reopen]')) { const k = +e.target.closest('[data-reopen]').dataset.reopen; closeMenus(); return reopen(k); }
+  if (e.target.closest('[data-tsend]')) { const b = e.target.closest('[data-tsend]'), k = +b.dataset.tsend; e.stopPropagation(); return sendPicture(null, b, (target, side) => reopen(k, target, side)); }
+  if (!e.target.closest('.menu,.pic,.confirm')) { closeMenus(); $$('.confirm').forEach(c => c.remove()); }
+  if (e.target.closest('[data-trailtab]')) { closeMenus(); const tid = newThing('trail', { kind: 'trail' }, null), p = P[focus] || P[panesIn(tree)[0]]; p.tabs.push(tid); p.front = tid; return renderAll(); }
+  if (e.target.closest('[data-more]')) { const b = e.target.closest('[data-more]'), p = P[b.dataset.more], r = b.getBoundingClientRect(); e.stopPropagation();
+    return menu(r.left - 120, r.bottom + 4, p.tabs.map(t => [label(t), () => { p.front = t; renderStage(p.id); renderRow(p.id); underline(); }, t === p.front ? 'here' : '']), 'Every tab in this pane'); }
+  if (e.target.closest('[data-closepane]')) { const b = e.target.closest('[data-closepane]'); e.stopPropagation(); return closePane(b.dataset.closepane, b); }
+  if (e.target.closest('.lab .x')) { e.stopPropagation(); return closeThing(e.target.closest('.x').dataset.close); }
+  const el = e.target.closest('[data-app],[data-lab],[data-back],[data-fwd],[data-from],[data-send],[data-full],[data-close],[data-trail],[data-setups],[data-gopage],[data-goentry],[data-s],[data-ref],[data-page],[data-sw]');
+  if (!el) return; const d = el.dataset, tid = e.target.closest('.thing')?.dataset.t;
+  if (d.sw) return switcher(d.sw, el);
+  if (d.app) return openApp(d.app);
+  if (d.lab) { const p = paneOf(d.lab); p.front = d.lab; renderStage(p.id); renderRow(p.id); underline(); return; }
+  if (d.back) return step(d.back, -1);
+  if (d.fwd) return step(d.fwd, 1);
+  if (d.from) { const p = paneOf(d.from); p.front = d.from; renderStage(p.id); renderRow(p.id); setFocus(p.id); ring(p.id); underline(); return; }
+  if (d.send) { e.stopPropagation(); return sendPicture(d.send, el); }
+  if (d.full) { if (full === d.full) exitFull(); else { full = d.full; renderRow(full); placePanes(); } return; }
+  if (d.close) return closeThing(d.close);
+  if (d.trail) { e.stopPropagation(); return trailList(el); }
+  if (d.setups) return toast('Saved setups: their own issue (#71), later.');
+  // Going somewhere: in place, with back.
+  if (d.gopage) return go(tid, { kind: 'page', p: d.gopage });
+  if (d.goentry) return go(tid, { kind: 'entry', s: d.goentry });
+  // Following something. A word in the reader: a new one in the pane beside (the text is never replaced).
+  // A link in a page or an entry: a new tab in the same pane (or as the setting says).
+  const inReader = cur(tid).kind === 'chapter';
+  if (d.s) return inReader ? openBeside(tid, 'words', { kind: 'entry', s: d.s }) : openLink(tid, 'words', { kind: 'entry', s: d.s });
+  if (d.ref) return openLink(tid, 'bible', verseLoc(d.ref));
+  if (d.page) return openLink(tid, 'notebook', { kind: 'page', p: d.page });
+});
+document.addEventListener('contextmenu', e => {
+  const el = e.target.closest('[data-s],[data-ref],[data-page],[data-back],[data-fwd],[data-app]'); if (!el) return;
+  e.preventDefault(); const d = el.dataset, tid = e.target.closest('.thing')?.dataset.t, x = e.clientX, y = e.clientY;
+  if (d.app) return menu(x, y, [['New one', () => openApp(d.app, true), d.app === 'bible' ? 'reader' : 'pane']]);
+  if (d.back || d.fwd) { const id = d.back || d.fwd, t = T[id], k = t.i + (d.back ? -1 : 1); if (!t.hist[k]) return; const loc = { ...t.hist[k], scroll: 0 };
+    return menu(x, y, [['New tab', () => openBeside(id, t.app, loc, 'tab'), 'tab'], ['Beside', () => openBeside(id, t.app, loc), 'beside'], ['New pane', () => openBeside(id, t.app, loc, 'new'), 'pane']]); }
+  const [app, loc, name] = d.s ? ['words', { kind: 'entry', s: d.s }, `${d.s} ${D.strong[d.s].lemma}`] : d.ref ? ['bible', verseLoc(d.ref), d.ref] : ['notebook', { kind: 'page', p: d.page }, PAGES[d.page].title];
+  const inReader = cur(tid).kind === 'chapter';
+  const items = [['New tab', () => openBeside(tid, app, loc, 'tab'), 'tab'], ['Beside', () => openBeside(tid, app, loc), 'beside']];
+  if (app !== 'bible') items.push(['New pane', () => openBeside(tid, app, loc, 'new'), 'pane']);
+  if (!inReader) items.splice(1, 0, ['Here', () => openBeside(tid, app, loc, 'here'), 'here']);
+  if (app === 'bible') items.push(['New reader', () => openBeside(tid, 'bible', loc, 'new'), 'reader']);
+  menu(x, y, items, name);
+});
+document.addEventListener('change', e => { const t = e.target.dataset.pick; if (t) go(t, { kind: 'chapter', key: e.target.value }); });
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') { closeMenus(); if (full) exitFull(); }
+  if (e.key === 'Enter' && e.ctrlKey && focus) { if (full) exitFull(); else { full = focus; renderRow(full); placePanes(); } }
+  if ((e.key === 'T' || e.key === 't') && e.ctrlKey && e.shiftKey) { e.preventDefault(); reopen(); }
+});
+let tipEl; document.addEventListener('mouseover', e => {
+  const el = e.target.closest('[data-tip],[data-cap]'); tipEl?.remove(); tipEl = null; if (!el || drag) return;
+  if (el.dataset.cap) { const c = el.closest('.pic')?.querySelector('.cap'); if (c) c.textContent = el.dataset.cap; return; }
+  const r = el.getBoundingClientRect(); tipEl = document.createElement('div'); tipEl.className = 'tip'; tipEl.textContent = el.dataset.tip; document.body.append(tipEl);
+  const side = S.strip === 'left' && el.closest('.strip');
+  tipEl.style.left = (side ? r.right + 8 : Math.max(4, Math.min(r.left, innerWidth - tipEl.offsetWidth - 8))) + 'px';
+  tipEl.style.top = (side ? r.top + 6 : el.closest('.strip') ? r.top - 28 : r.bottom + 6) + 'px';
+});
+addEventListener('resize', () => placePanes());
+
+// ---------------- the prototype's own controls ----------------
+function theme() {
+  const [paper, ink, accent] = THEMES[S.theme], r = document.documentElement.style;
+  if (!S.dark) Object.entries({ '--paper': paper, '--ink': ink, '--accent': accent, '--line': `color-mix(in srgb,${ink} 13%,${paper})`, '--soft': `color-mix(in srgb,${ink} 58%,${paper})`, '--accent-soft': `color-mix(in srgb,${accent} 14%,${paper})`, '--bg': `color-mix(in srgb,${ink} 7%,${paper})`, '--card': '#fff' }).forEach(([k, v]) => r.setProperty(k, v));
+  else Object.entries({ '--paper': `color-mix(in srgb,${accent} 7%,#141619)`, '--ink': '#E8E6E0', '--accent': `color-mix(in srgb,${accent} 55%,#fff)`, '--line': '#2c2f34', '--soft': '#9a9ea6', '--accent-soft': `color-mix(in srgb,${accent} 28%,#141619)`, '--bg': '#0e0f11', '--card': '#1d2024' }).forEach(([k, v]) => r.setProperty(k, v));
+}
+function switcher(what, el) {
+  if (what === 'strip') S.strip = S.strip === 'left' ? 'bottom' : 'left';
+  if (what === 'dark') S.dark = !S.dark;
+  if (what === 'state') S.showState = !S.showState;
+  if (what === 'ask') S.askClose = !S.askClose;
+  if (what === 'over') return start();
+  drawSwitch(); theme(); renderStrip(); renderState(); requestAnimationFrame(() => placePanes());
+}
+function drawSwitch() {
+  $('#switch').innerHTML = `<span style="opacity:.7">Prototype 2 · not the app:</span>
+    <select data-theme>${Object.keys(THEMES).map(k => `<option ${k === S.theme ? 'selected' : ''}>${k}</option>`).join('')}</select>
+    <button data-sw="dark" class="${S.dark ? 'on' : ''}">Dark</button><span class="gap"></span>
+    <button data-sw="strip">Strip ${S.strip === 'left' ? 'left' : 'bottom'}</button><span class="gap"></span>
+    <span title="Settings the app would have">A link opens:</span><select data-links>${[['tab', 'a new tab here'], ['place', 'in place'], ['beside', 'beside']].map(([k, n]) => `<option value="${k}" ${S.links === k ? 'selected' : ''}>${n}</option>`).join('')}</select>
+    <button data-sw="ask" class="${S.askClose ? 'on' : ''}">Ask before close all</button><span class="gap"></span>
+    <button data-sw="state" class="${S.showState ? 'on' : ''}">State</button><button data-sw="over">Start over</button>
+    <a href="shapes.html" style="color:#8fa398;margin-left:8px">Prototype 1</a>`;
+  $('[data-theme]').onchange = e => { S.theme = e.target.value; theme(); };
+  $('[data-links]').onchange = e => { S.links = e.target.value; };
+}
+drawSwitch(); theme(); start();
+</script>
+</body>
+</html>

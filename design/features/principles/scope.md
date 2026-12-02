@@ -3,7 +3,8 @@
 Map issue [#62](https://github.com/bradyg7/wordbench/issues/62), decided by the person over five grilling rounds,
 2026-12-02. The rules behind the sorting are in [the principles](README.md#what-wordbench-takes-in-the-person-2026-12-02-map-issue-62).
 Features are sorted by **what they do**, never by where they sit in the current shell: desks, bubbles, panes, tabs, the
-side rail, the top bar and the app's identity are [#63](https://github.com/bradyg7/wordbench/issues/63)'s.
+side rail, the top bar and the app's identity are [#63](https://github.com/bradyg7/wordbench/issues/63)'s. #63 decided the frame on 2026-12-02 ([the frame](../frame/README.md)): the strip, panes and tabs, the trail;
+it added themes to core (row 83).
 
 **Buckets.** **Core**: in the app before it is called usable (not built at once; [#65](https://github.com/bradyg7/wordbench/issues/65)
 sets the order, Q83). **Later**: wanted, after core. **Only keep possible**: nothing in the foundation may make it
@@ -84,6 +85,7 @@ interrupts (Q66).
 | 69 | Updates inside the app | core | |
 | 70 | Feedback from any user reaching GitHub issues | core | How is [#67](https://github.com/bradyg7/wordbench/issues/67)'s |
 | 71 | Settings | core | |
+| 83 | Themes: several to choose from, light and dark ("what good is an app you don't like looking at?") | core | Added in [#63](https://github.com/bradyg7/wordbench/issues/63) (the person, 2026-12-02); the default is chosen with the look |
 | 72 | A `wb` command for every core action | core | How an outside AI uses the app |
 | 73 | An MCP server over `wb` | later | Outside the app, so the AI rule allows it |
 | 74 | Profiles on one computer, each with its own study folder | later | |

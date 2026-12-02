@@ -184,6 +184,11 @@ may yet find a better way to organize (the person, 2026-11-25).
 ### Frontier
 The issues on a **map** that can be taken now: open, unblocked and unclaimed.
 
+### Full screen
+One tab filling the window for a moment: everything else waits untouched behind it, and Esc puts it back exactly where
+it was. The one thing that ever covers other panes; clicking an app while in full screen ends it first (the person,
+2026-12-02, map issue #63). Present in a lesson is full screen. *Avoid:* full view, maximize.
+
 ### Full suite
 Every test: `cargo test`, the UI unit tests, the WebKit and Chromium tests and axe. It runs in CI on pull requests and
 on `main`, and never on this PC, with one exception: while Actions minutes are out, through `scripts/ci-local.ps1`
@@ -194,6 +199,10 @@ on `main`, and never on this PC, with one exception: while Actions minutes are o
 ### Grilling
 A session where the lead asks the person every open decision in rounds, each with a recommended answer, until nothing
 is left assumed. Every design, and every turnaround step, starts with one (`/grilling`).
+
+### Grip
+The handle at the start of a **pane**'s row, always shown, by which the pane is dragged to another place. A tab's own
+label drags that one tab (the person, 2026-12-02, map issue #63). *Avoid:* handle (in the window).
 
 ### Guide
 The app's help: a walk-through the first time it opens, and explanations of each feature, grown as the app is built
@@ -300,6 +309,14 @@ A named value kept in a page's front matter (`props:`), shown as a column in a l
 Obsidian use; making properties the person's own and easy to learn is designed after research (the person,
 2026-11-25). *Avoid:* field, attribute, detail. Decided by the person, 2026-11-22 (filters-v2, NB14).
 
+### Pane
+A part of the window holding one or more **tabs**, built by dragging: a tab dropped on a pane's left, right, top or
+bottom edge splits it, and dropped on its row joins its tabs. Panes never overlap and nothing floats; the reader is a
+pane like any other, and at least one reader always stays open. Each pane has one slim row: its **grip**, its tabs'
+labels, back and forward, where it came from, **send to**, **full screen** and close (the person, 2026-12-02, map
+issue #63). *Avoid:* desk, bubble, workspace, column (for a pane), float or floating window; a saved arrangement is
+[#71](https://github.com/bradyg7/wordbench/issues/71)'s word.
+
 ### Parking lot
 [docs/turnaround-parked.md](docs/turnaround-parked.md): where new ideas wait while the turnaround is followed in order.
 
@@ -378,6 +395,10 @@ over everything; today it is two, the Bible (`wb search`) and the person's own w
 saves, questions, margin notes, highlights). Not searched yet: underlines, documents, findings, lessons and
 reference-work text. Kept; the many commands that reach it today are overhauled (the person, 2026-11-25).
 
+### Send to
+Placing a tab by clicking a small picture of the person's own grid of **panes**: any pane's left, right, top or bottom
+edge, or its middle to join its tabs; it reaches every place dragging does (the person, 2026-12-02, map issue #63).
+
 ### Slash command
 A **command** typed in a **page**: `/` then its name, as in Notion (the person, 2026-11-25).
 
@@ -388,6 +409,11 @@ file on disk. If it fails, nothing is published.
 ### Spec
 One test file of the UI tests (`ui/tests/*.spec.ts`), usually one feature or behavior.
 
+### Strip
+The slim bar of apps on the window's edge (left by default on a computer or tablet; it can be moved), with its own
+space so it never covers the text: the Bible, the Notebook, Search, Words, the Legend, Reading plans, the **trail**
+and Settings (the person, 2026-12-02, map issue #63). *Avoid:* rail, dock, taskbar, tray, pill.
+
 ### Study folder
 The one folder on the computer that holds everything the person has made: pages, annotations, folders, saves, reading
 plans, feedback and settings, in this app's formats. Back it up and the whole study is backed up. The Bible and
@@ -397,6 +423,13 @@ study folder and the Bible database together, and a page's name; *in code:* `lib
 2026-11-25.
 
 ## T
+
+### Tab
+One open thing in a **pane**: a passage, an entry, a page, an app. It has its own back and forward and remembers where
+it came from. There is no limit to how many are open, and only the person closes them; a closed tab is reopened from
+the **trail**. A pane holding several tabs shows each as a plain text label (a Strong's number and word, a page's
+name), with a count that lists them all when they do not fit (the person, 2026-12-02, map issue #63).
+*Avoid:* bubble, chip, minimized tab, pill.
 
 ### Ticket
 A few *what must be true* items cut from a design, each buildable and testable on its own, built by one builder in one
@@ -410,8 +443,11 @@ Where deleted things wait until it is emptied, so a delete can be turned back (t
 
 ### Trail
 Back and forward through where the person has been, and only that: what makes a rabbit trail rewarding instead of a
-way to get lost. Kept; it may grow into the app's history, as its prototype shows, and its clunky menu is redesigned
-(the person, 2026-11-18 and 2026-11-25). *Avoid* it for questions to follow up: those are **questions**. *In code:* `history/`, `history.rs`.
+way to get lost. Kept, and its clunky menu is redesigned (the person, 2026-11-18 and 2026-11-25). The trail and the
+app's history are **one record and one word** (the person, 2026-12-02, map issue #63): every step kept in order, shown
+in core as each open thing's back and forward and its "came from" link; the later scrubber, branches and map are "the
+whole trail", a larger way to look through the same record. *Avoid* "history" in the window; *avoid* "trail" for
+questions to follow up: those are **questions**. *In code:* `history/`, `history.rs`, `wb history`.
 
 ## U
 
