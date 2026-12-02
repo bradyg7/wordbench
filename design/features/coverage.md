@@ -16,6 +16,8 @@ each was before.
 
 | Area | Buttons and parts | Design | State |
 |---|---|---|---|
+| The frame: how things share the window (the strip, panes and tabs, the grip, opening, send to, full screen, the trail's reopen, themes) | the grid of panes built by dragging; replaces the rail, top bar, minimize and identity's desks, bubbles and dock | [frame](frame/README.md) | decided as #63's answer (2026-12-02); what must be true after #69 |
+| The codebase: clean up or rebuild (the core and `wb` kept, the window rebuilt, Rust kept) | a decision about code; nothing the person sees | [codebase](codebase/README.md) | decided as #69's answer (2026-12-02) |
 | What every panel looks like | a tab's top, the way back, buttons, text roles, foot | panels (no folder exists; the dead link is removed 2026-11-16) | accepted |
 | Panes, tabs, minimizing, full screen | tab strips, minimize, Full screen, Present | [minimize](minimize/README.md) | accepted (round 7; Present exploring) |
 | The side rail | one icon per kind of pane, its menus, Show names | [minimize](minimize/README.md) | building (the rail; its menus exploring) |

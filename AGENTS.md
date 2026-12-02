@@ -10,14 +10,15 @@ forward. When a change alters expected behavior, document the contract and verif
 - **Designing or deciding:** [the principles](design/features/principles/README.md) (goals, the frame, every standing
   decision), then [the glossary](GLOSSARY.md): every word the app and this project use. A design that needs a new
   word, or a new meaning for one, changes the glossary first, with the person's go-ahead.
-- **Designing, cutting tickets, building or reviewing:** [how work is done](docs/agents/how-work-is-done.md) (who does
-  what, designing a feature, tickets, handoffs, approvals).
+- **Any work, from an idea to a release:** Matt Pocock's **main flow**, as this repo runs it:
+  [how work is done](docs/agents/how-work-is-done.md#the-main-flow) (each step's skill, who does what, tickets,
+  handoffs, approvals).
 - **Writing or reviewing code:** [CODING_STANDARDS.md](CODING_STANDARDS.md), and for anything the person sees
   [DESIGN_STANDARDS.md](DESIGN_STANDARDS.md).
 - **Touching study files, documents or the database:** [the study folder](docs/agents/study-folder.md).
 - **Running the app, tests or a release:** [commands, ports and releases](docs/agents/commands.md).
-- **Words:** [GLOSSARY.md](GLOSSARY.md), app and development words together; see `docs/agents/domain.md`. Work is
-  tracked in design folders, not GitHub Issues (`docs/agents/issue-tracker.md`).
+- **Words:** [GLOSSARY.md](GLOSSARY.md), app and development words together; see `docs/agents/domain.md`. Decisions are
+  GitHub issues on the map; building is tracked in design folders (`docs/agents/issue-tracker.md`).
 - **The turnaround** (2026-11-23): [docs/turnaround.md](docs/turnaround.md) is followed in order; new ideas go to
   [its parking lot](docs/turnaround-parked.md).
 
