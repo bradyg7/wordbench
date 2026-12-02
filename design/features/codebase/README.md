@@ -60,6 +60,10 @@ rewriting the whole core, and the person would gain nothing from it.
    4. Delete core code that served only retired parts of the window.
 6. **Q6.** First come the flaky tests and the possible lost-words bug (`writing.spec.ts:157`), each as its own fix ticket,
    ahead of the new shell. A flaky test is a bug (the person, 2026-11-24).
+   **Amended the same day.** Q6 missed [the bug-fix pause](../../../docs/turnaround.md#the-bug-fix-pause) (2026-11-30),
+   which comes first. The lost-words bug could lose the person's work (exception 1), and the person chose to fix it now.
+   The flaky tests are fixed only where they block a merge the redesign needs (exception 3). The rest stay in the
+   parking lot.
 
 ## First steps, on the main flow
 
@@ -67,8 +71,8 @@ Each step travels [the main flow](../../../docs/agents/how-work-is-done.md#the-m
 tickets. A Sonnet builder builds each ticket in Main. Every ticket gets `/code-review` and the `reviewer` agent. The
 person approves each merge.
 
-1. **The fixes (Q6):** the on-ramp `/diagnosing-bugs`, as [the bug-fix pause](../../../docs/turnaround.md#the-bug-fix-pause)
-   allows. Each fix is its own `fix/…` branch in Main, with its own test. These are bug fixes that keep how the app
+1. **The fixes (Q6, as amended):** the lost-words bug, and any flaky test that blocks a needed merge, through the on-ramp
+   `/diagnosing-bugs`. Each fix is its own `fix/…` branch in Main, with its own test. These are bug fixes that keep how the app
    behaves, so they need no new round.
 2. **The core cleanup (Q5):** the Upkeep step. `/improve-codebase-architecture` runs on one module at a time, in Q5's
    order. The candidate the person picks enters at step 1 (grill), then goes through spec, tickets, build, review and a
