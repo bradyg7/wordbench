@@ -142,7 +142,10 @@ test('page_of_400_blocks_types_menus_drags', async ({ page, browserName }, info)
     await taken(page, '__frames');
     await page.evaluate(() => (document.querySelector('.pane-notebook .nb-editor') as HTMLElement).scrollTo(0, 0));
     await page.mouse.click(5, 5);
-    const box = (await page.locator('.nb-block[data-n="3"]').boundingBox())!;
+    // the scroll can redraw block 3 just as it is measured, which gives no box (CI run 47030600871), so measure until it has one
+    let box = null as { width: number; height: number } | null;
+    await expect.poll(async () => (box = await page.locator('.nb-block[data-n="3"]').boundingBox())).not.toBeNull();
+    box = box!;
     await page.locator('.nb-block[data-n="9"]').hover();
     const t = Date.now();
     await page.locator('.nb-block[data-n="9"] > .nb-grip').dragTo(page.locator('.nb-block[data-n="3"]'), { force: true, targetPosition: { x: box.width * 0.5, y: box.height * 0.2 } });
