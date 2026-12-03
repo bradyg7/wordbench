@@ -2299,7 +2299,7 @@ ${results.length - bad.length} of ${results.length} checks passed`);
   await page.locator('.pane-documents .doc-row', { hasText: 'Verse by Verse - Phinehas.pdf' }).waitFor({ timeout: 10000 });
   await page.screenshot({ path: path.join(shots, '1440-documents.png') });
   const pyRow = page.locator('.pane-documents .doc-row', { hasText: 'Pulpit - Phinehas' });
-  check('a document the Python app makes (a lesson’s PowerPoint) offers no Update here, and says who makes it', await pyRow.count() === 1 && await pyRow.locator('.doc-update').count() === 0 && /Python app until phase 5/.test(await pyRow.innerText()));
+  check('a document this app does not make yet (a lesson’s PowerPoint) offers no Update here, and says so', await pyRow.count() === 1 && await pyRow.locator('.doc-update').count() === 0 && /does not make/.test(await pyRow.innerText()));
   // a new note at a verse in the thread puts both behind; Update brings one up to date in the same file
   execFileSync(wbExe, ['note', 'add', 'Num 25:11', 'checked from the desk'], { env });
   await sleep(1200); // the window reads the folder again at most once a second
@@ -2312,12 +2312,6 @@ ${results.length - bad.length} of ${results.length} checks passed`);
   await page.evaluate(() => window.__wb.run('thread Phinehas'));
   await page.waitForSelector('.pane-notebook .nb-docs .doc-row', { timeout: 15000 }).catch(() => {});
   check('the thread’s page lists its documents, with Make for it', await page.locator('.pane-notebook .nb-docs .doc-row').count() >= 2 && await page.locator('.pane-notebook .nb-docs .doc-make').count() === 1, String(await page.locator('.pane-notebook .nb-docs .doc-row').count()));
-  // Optional predecessor comparison when its checkout is explicitly selected.
-  if (env.WB_LEGACY_APP) {
-    let pyOpens = '';
-    try { pyOpens = execFileSync('python', ['-I', path.join(file('scripts/'), 'py-opens.py')], { env: { ...env, WB_STUDY_DIR: study }, cwd: file('') }).toString(); } catch (e) { pyOpens = String(e.stdout || e); }
-    check('the Python app still opens the study folder: what it reads is what this app counts (scripts/py-opens.py)', /^ok .*notes/m.test(pyOpens) && !/^DIFF/m.test(pyOpens), pyOpens.replace(/\n/g, ' | '));
-  }
 
   // the Shelf as a tree (R2)
   await shelfChecks({ page, check, env, wbExe, study, shots, sleep });

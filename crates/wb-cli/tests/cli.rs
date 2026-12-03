@@ -3548,7 +3548,7 @@ fn a_page_becomes_a_speaker_script_and_a_verse_deck_its_to_dos_left_out() {
     );
     assert!(wb
         .fails(&["craft", "deck", "--page", &top, "--structure", "pulpit"])
-        .contains("phase 5"));
+        .contains("is not made by this app yet."));
     wb.ok(&["inbox", "rm", &top]);
     assert_eq!(state(format!("page-{top}-verse")), "gone");
 }
@@ -4000,7 +4000,7 @@ fn a_thread_becomes_a_speaker_script_and_a_verse_deck_each_kept_as_one_file() {
     // Legacy structures still report which formats Rust supports.
     assert!(wb
         .fails(&["craft", "word", "--thread", "phinehas"])
-        .contains("Thread Dossier is still made by the Python app"));
+        .contains("This app does not make the Thread Dossier layout yet"));
     assert!(wb
         .fails(&[
             "craft",
@@ -8403,4 +8403,45 @@ fn a_days_page_reads_and_writes_as_before() {
             .join("\n")
     };
     assert_eq!(shape(&file(&other)), shape(&whole));
+}
+
+#[test]
+fn a_layout_this_app_does_not_make_says_so_without_naming_another_app() {
+    let Some(wb) = Wb::new() else { return };
+    wb.js(&["thread", "new", "Phinehas", "--at", "Num 25:10-13"]);
+    let said = wb.fails(&["craft", "word", "--thread", "phinehas"]);
+    assert!(
+        said.contains("This app does not make the Thread Dossier layout yet."),
+        "{said}"
+    );
+    assert!(
+        !said.contains("Python") && !said.contains("phase 5"),
+        "{said}"
+    );
+    let said = wb.fails(&[
+        "craft",
+        "deck",
+        "--thread",
+        "phinehas",
+        "--structure",
+        "pulpit",
+    ]);
+    assert!(
+        said.contains("This app does not make the Pulpit layout yet. Here: --structure"),
+        "{said}"
+    );
+    let said = wb.fails(&["docs", "plan", "--thread", "phinehas", "--to", "word"]);
+    assert!(
+        said.contains("This app does not make the Thread Dossier layout yet."),
+        "{said}"
+    );
+    // a page asked for a layout that is not made here
+    let page = wb.js(&["page", "new", "Plain"]);
+    let page = page["id"].as_str().unwrap();
+    let said = wb.fails(&["craft", "word", "--page", page, "--structure", "pulpit"]);
+    assert!(said.contains("is not made by this app yet."), "{said}");
+    assert!(
+        !said.contains("Python") && !said.contains("phase 5"),
+        "{said}"
+    );
 }

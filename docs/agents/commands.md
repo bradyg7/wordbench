@@ -21,8 +21,7 @@ powershell -File scripts\install-app.ps1    # the release build into %LOCALAPPDA
 ```
 
 Preserve established `wb` command contracts unless the change calls for a deliberate improvement. The comparisons with
-the Python app (`scripts/golden.py`, `scripts/doc-plans.py`, `scripts/py-opens.py`, `scripts/commands-cases.mjs`,
-`tests/golden/cases.json`) are history: run them only to learn how something used to behave, never as a test this app
+the Python app (`scripts/commands-cases.mjs`, `tests/golden/cases.json`) are history: run them only to learn how something used to behave, never as a test this app
 must pass.
 
 ## The real app and ports

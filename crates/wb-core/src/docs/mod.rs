@@ -468,7 +468,7 @@ fn read_source(
             Ok((blocks, title))
         }
         k => Err(NoPlan::NotHere(format!(
-            "Documents from a {k} are made and kept up to date by the Python app until phase 5."
+            "This app does not make documents from a {k} yet."
         ))),
     }
 }
@@ -493,7 +493,7 @@ fn plan_now(
         )
     {
         return Err(NoPlan::NotHere(format!(
-            "{} is made and kept up to date by the Python app until phase 5.",
+            "{} is not made by this app yet.",
             plan::structure_label(&to, &structure)
         )));
     }
@@ -1080,7 +1080,7 @@ fn build(
         v["checked"] = checked;
         if rec.get("pdf").is_some_and(|x| !x.is_null()) && to == "word" {
             v["pdf_not_updated"] =
-                json!("Its PDF was made by the Python app (WordCraft); it is not remade here.");
+                json!("Its PDF was made outside this app (WordCraft); it is not remade here.");
         }
         Ok(v)
     })();
@@ -1404,7 +1404,7 @@ fn page_structure(to: &str, structure: Option<&str>) -> Result<&'static str> {
     }
     match structure.filter(|x| !x.is_empty()) {
         Some(x) if x != key => Err(bad(format!(
-            "From a page, here: {} ({key}); {} comes with the rest of the structures in phase 5.",
+            "From a page, here: {} ({key}); {} is not made by this app yet.",
             plan::structure_label(to, key),
             plan::structure_label(to, x)
         ))),
