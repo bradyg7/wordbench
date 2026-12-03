@@ -25,6 +25,22 @@ the Python app (`scripts/golden.py`, `scripts/doc-plans.py`, `scripts/py-opens.p
 `tests/golden/cases.json`) are history: run them only to learn how something used to behave, never as a test this app
 must pass.
 
+## How CI chooses what to run
+
+A pull request runs only the suites for the files it changes (`.github/workflows/ci.yml`, the `changes` job). Changes
+under `crates/` or `app/src-tauri/`, or to `Cargo.toml`, run the Rust tests, clippy and the `wb` tests; changes under `ui/` run the browser
+tests (Edge's `chromium-editor` and WebKit's `webkit-desktop`). Any other changed file (the CI files, the Playwright
+configs, `package.json`, the lock files, `scripts/`, `datasets/`, a new folder) runs both, so nothing is silently
+untested; `docs/releases/` counts as Rust, because `wb-core`'s build reads it. A change to only docs, design, Markdown
+or the site runs nothing. If the file-choosing job itself fails, everything runs. Main and manual runs
+(`workflow_dispatch`) run every suite. The phone tests (`webkit-phone`) run only on a manual run (and the weekly job,
+once it exists), never on a pull request or on main. A test tagged `@flaky` is a known flake: it runs in a
+last step of its own that is reported and never blocks a merge, and every blocking step skips it
+(`--grep-invert @flaky`). Tag a test with `test('name', { tag: '@flaky' }, ...)` and give it a parking-lot row; take
+the tag off only when the test is fixed and passes 20 times in a row under load. Nothing is ever retried until it
+passes. `scripts/ci-local.ps1` is the manual full run: it runs every suite, the phone tests included, with the
+`@flaky` tests last and not blocking.
+
 ## The real app and ports
 
 Every `measure/*.mjs` script that starts the real app first takes a machine-wide lock (`measure/instance.mjs`, a file in
