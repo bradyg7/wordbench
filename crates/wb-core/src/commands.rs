@@ -1,8 +1,8 @@
-//! The command language of the capture box (the Python app's `web/commands.js`), parsed once here and returned as a
+//! The command language of the capture box (its parser, `ui/` side included), parsed once here and returned as a
 //! typed action. The desktop command field, the phone palette and `wb do` all use it; what an action does is up to the
 //! window (a pane on the desktop, a sheet on a phone).
 //!
-//! An action serializes as the Python parser's object did (`{"cmd": "uses", "strong": "", "word": "zeal", ...}`), with a
+//! An action serializes as one object (`{"cmd": "uses", "strong": "", "word": "zeal", ...}`), with a
 //! book as its code. `tests/commands-cases.json` is the Rust-maintained compatibility baseline, including cases from
 //! the command manual. The tests compare this parser with those reviewed expected values.
 //!
@@ -422,7 +422,7 @@ pub enum Action {
     },
 }
 
-// ---- the manual and the command list (from the Python app's web/help-docs.js and commands.js) -----------------------
+// ---- the manual and the command list (the manual's text and the command list) -----------------------
 
 /// The manual: `commands` (name, usage, help), `sections`, `docs` (one entry per command or topic) and `shortcuts`.
 pub fn manual() -> &'static Value {
@@ -2569,9 +2569,9 @@ mod tests {
             .collect()
     }
 
-    /// Every line the Python parser was given in its tests and manual, with its own answer.
+    /// Every line in `tests/commands-cases.json` gives the saved answer: the command language keeps its answers.
     #[test]
-    fn same_as_the_python_parser() {
+    fn the_command_language_keeps_its_answers() {
         let bs = books();
         let cases: Value =
             serde_json::from_str(include_str!("../tests/commands-cases.json")).unwrap();
@@ -2583,7 +2583,7 @@ mod tests {
                 Err(e) => serde_json::json!({ "input": input, "error": e }),
             };
             if &got != c {
-                wrong.push(format!("{input:?}\n  python: {c}\n  rust:   {got}"));
+                wrong.push(format!("{input:?}\n  expected: {c}\n  got:      {got}"));
             }
         }
         assert!(
@@ -2611,7 +2611,7 @@ mod tests {
     }
 
     #[test]
-    fn references_in_text_same_as_the_python_app() {
+    fn references_in_text_keep_their_answers() {
         let bs = books();
         let cases: Value =
             serde_json::from_str(include_str!("../tests/commands-cases.json")).unwrap();
@@ -2621,7 +2621,7 @@ mod tests {
             let got = serde_json::to_value(find_refs(text, &bs)).unwrap();
             if got != c["refs"] {
                 wrong.push(format!(
-                    "{text:?}\n  python: {}\n  rust:   {got}",
+                    "{text:?}\n  expected: {}\n  got:      {got}",
                     c["refs"]
                 ));
             }

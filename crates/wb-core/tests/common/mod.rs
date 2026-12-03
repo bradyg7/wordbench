@@ -1,4 +1,4 @@
-//! Shared by the tests carried over from the Python app: a scratch folder of its own for each test, and the database.
+//! Shared by the tests carried over from the first app: a scratch folder of its own for each test, and the database.
 
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -34,7 +34,7 @@ impl Drop for Scratch {
     }
 }
 
-/// The Bible database, or None (the test is then skipped, as the Python tests skip without one).
+/// The Bible database, or None (the test is then skipped).
 pub fn bible() -> Option<Bible> {
     let p = wb_core::default_db_path();
     if !p.exists() {
@@ -63,7 +63,7 @@ pub fn words(b: &Bible, code: &str, c: u32, v: u32, from: u32, to: u32) -> Strin
     s.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
-/// The index of the first word of a verse with this text (as the Python tests look 'zealous' up).
+/// The index of the first word of a verse with this text (as the tests look 'zealous' up).
 pub fn index_of(b: &Bible, code: &str, c: u32, v: u32, text: &str) -> u32 {
     b.chapter(code, c)
         .unwrap()

@@ -1,5 +1,5 @@
-//! Scripture text for the command line and documents: verbatim verses for a reference, never paraphrased (the Python
-//! app's `workbench/scripture.py`). The text always comes with its reference.
+//! Scripture text for the command line and documents: verbatim verses for a reference, never paraphrased (the
+//! same text the app shows). The text always comes with its reference.
 
 use crate::anchors::{Anchor, Kind};
 use crate::bible::{Bible, Chapter, Word};

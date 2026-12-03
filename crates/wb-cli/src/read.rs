@@ -1,4 +1,4 @@
-//! Reading and looking things up: the Python `wb`'s commands of the same names, with the same output.
+//! Reading and looking things up: the commands that read the Bible and the study folder, each printing JSON unless it prints text.
 
 use crate::args::{Append, Args, Flag, Opt, Pos, N};
 use crate::{cmd, Command, Ctx, Out, Res};
@@ -74,7 +74,7 @@ pub fn commands() -> Vec<Command> {
         }),
         cmd("text", "Scripture, verbatim, with its reference: wb text \"John 3:16-18\" [--version ylt]. Several places: \"John 3:16; Rom 5:8\".",
             vec![Pos("ref", N::Many), Opt("version", Some("KJV")), Flag("lines")], text),
-        // The app's own (not in the Python wb): what a scripture block and the verse card draw.
+        // What a scripture block and the verse card draw.
         cmd("scripture", "Verses as a scripture block and the verse card show them (JSON): wb text's verses, each also as runs of its words with the highlights on them. wb scripture \"Num 25:10-13\" [--version ylt].",
             vec![Pos("ref", N::Many), Opt("version", Some("KJV"))], |c, a| {
                 Ok(Out::Json(scripture::marked(c.bible()?, &*c.study()?, &a.s("ref"), &a.opt_or("version", "KJV")).map_err(e)?))
@@ -169,11 +169,11 @@ pub fn commands() -> Vec<Command> {
                 let c2 = if s.c2 != s.c1 { Some(s.c2) } else { None };
                 Ok(Out::Json(lookup::interlinear(c.bible()?, lookup::Stretch { book: s.book.id, c1: s.c1, v1: s.v1 as i64, c2, v2: s.v2 as i64 }, a.int("offset")?, lookup::INTERLINEAR_VERSES).map_err(e)?))
             }),
-        // The app's own (not in the Python wb): an English word's definition, Webster's 1913, verbatim (docs/archive/2026-11-10/docs/redesign-R5.md).
+        // An English word's definition, Webster's 1913, verbatim (docs/archive/2026-11-10/docs/redesign-R5.md).
         cmd("word-define", "A word's English definition from Webster's 1913 (public domain), verbatim with its source: wb word-define envious.
                      --verse \"Prov 14:30\": the words of a place that have an entry. --source: which dictionary, its licence and where it came from.",
             vec![Pos("word", N::Any), Opt("verse", None), Flag("source")], word_define),
-        // The app's own views (not in the Python wb): what the reader, the word sheet and the verse sheet show.
+        // The views: what the reader, the word sheet and the verse sheet show.
         cmd("reader", "What the reader draws for a chapter: its words and the marks on them (JSON): wb reader NUM 25 [--version ylt]. Another version than the KJV shows the marks on whole verses only.",
             vec![Pos("book", N::One), Pos("ch", N::One), Opt("version", Some("KJV"))], |c, a| {
             let (b, ch) = book_ch(a)?;

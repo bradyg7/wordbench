@@ -1,20 +1,19 @@
-//! Documents that stay one file (the Python app's `workbench/documents.py`): each Word document or deck remembers what it
+//! Documents that stay one file (the study folder's `documents/`): each Word document or deck remembers what it
 //! was made from, and is brought up to date in place when that source changes, rather than a new file being made.
 //!
-//! A record is `documents/<id>.json` in the study folder, in the Python app's format: the source, the structure and
+//! A record is `documents/<id>.json` in the study folder, in the study folder's format (issue #68 decides any change): the source, the structure and
 //! theme, the file's name in the documents folder, and two fingerprints. `plan` is of the plan the file was built from
-//! (`plan.rs`, value for value the Python app's), so both apps agree whether a file is up to date; `file` is of the
+//! (`plan.rs`, kept value for value, so the fingerprint stays what the files already hold); `file` is of the
 //! finished file, so a file changed by hand is noticed before a rebuild would overwrite it (that version is first kept
 //! beside it as a copy). The file is built and checked on the side and swapped in only when every verse the source holds
 //! is in it word for word, so a failed build leaves the old one as it was.
 //!
 //! Tier 4 (docs/archive/2026-11-10/docs/PLAN-phase2b-build.md) makes two structures from a thread: the Speaker Script as Word (`to: word`, the
-//! same record as the Python app's) and Verse by Verse as PDF pages (`to: pdf`, a record of its own, which the Python app
-//! passes over; its PowerPoint decks, `to: deck`, are listed here and made there until phase 5).
+//! same record) and Verse by Verse as PDF pages (`to: pdf`, a record of its own; its PowerPoint decks, `to: deck`, are listed here and made there until phase 5).
 //!
 //! W6 (a document from a page, `page.rs`): the same two from a page and the pages inside it, as
 //! `documents/page-<id>-script.json` and `page-<id>-verse.json`, with the source `{"kind": "page", "id": …}` and the
-//! person's switches (`switched`) and version (`version`) kept beside it. The Python app lists only records of its own
+//! person's switches (`switched`) and version (`version`) kept beside it. Only records of the older
 //! kinds of source and file (`documents.records`: `to` word or deck, source passage, lesson or thread), so it passes over
 //! these as it passes over the thread's PDF pages, and its ids never start with "page-".
 
@@ -39,7 +38,7 @@ pub fn squash(text: &str) -> String {
     text.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
-/// The kinds of file a record can be: Word, a PowerPoint deck (made by the Python app) and slides as PDF pages (made here).
+/// The kinds of file a record can be: Word, a PowerPoint deck (not made here yet) and slides as PDF pages (made here).
 fn ext(to: &str) -> Option<&'static str> {
     match to {
         "word" => Some(".docx"),
@@ -252,7 +251,7 @@ fn slug(text: &str) -> String {
     out.chars().take(80).collect()
 }
 
-/// A new record's id: "thread-phinehas-script" as the Python app makes them, with "-pdf" for slides as PDF pages so the
+/// A new record's id: "thread-phinehas-script" (the names the files already have), with "-pdf" for slides as PDF pages so the
 /// two never share one.
 fn new_id(store: &Store, source: &Value, structure: &str, to: &str) -> String {
     let base = slug(&format!(
@@ -335,7 +334,7 @@ pub fn find(store: &Store, name: &str) -> Result<Rec> {
 // ---- what the source says now --------------------------------------------------------------------------------------------
 
 /// Why no plan can be made now: the source is gone; it will not read; or it is a document this app does not plan yet
-/// (a lesson's or a passage's, or a structure the Python app makes until phase 5).
+/// (a lesson's or a passage's, or a structure not made here yet).
 enum NoPlan {
     Gone,
     Unreadable(String),
@@ -480,8 +479,8 @@ fn plan_now(
     rec: &Rec,
 ) -> std::result::Result<(Vec<Value>, Vec<plan::Block>, String), NoPlan> {
     let (to, structure) = (s(rec, "to"), s(rec, "structure"));
-    // R3's new templates are planned here only for documents made here (they carry "design"); the Python app's own
-    // Share Copies and Study Sheets stay the Python app's to keep up to date
+    // R3's new templates are planned here only for documents made here (they carry "design"); the older
+    // Share Copies and Study Sheets are not made here yet, so they are not kept up to date here
     let ours = (rec.contains_key("design") || !rec.contains_key("name"))
         && matches!(
             (to.as_str(), structure.as_str()),
@@ -554,7 +553,7 @@ fn public(rec: &Rec, out: Option<&Path>) -> Value {
         "size": path.as_ref().and_then(|p| fs::metadata(p).ok()).filter(|m| m.is_file()).map(|m| m.len()).unwrap_or(0), "title": s(rec, "title"),
         "source": rec["source"], "to": rec["to"], "structure": rec["structure"], "theme": rec["theme"], "built": rec["built"],
         "pdf": rec.get("pdf").cloned().unwrap_or(Value::Null), "kept": kept});
-    // made here (W6): a PDF's slide count, and a page's version and switches; the Python app's records have none
+    // made here (W6): a PDF's slide count, and a page's version and switches; records made before have none
     for k in ["pages", "version", "switched", "design", "look"] {
         if let Some(x) = rec.get(k) {
             v[k] = x.clone();
@@ -565,7 +564,7 @@ fn public(rec: &Rec, out: Option<&Path>) -> Value {
 
 /// A record and how it stands: current, behind (its source has changed), edited (its file was changed by hand), missing
 /// (the file is gone), gone (the source), unreadable (the source has an error), forgotten, or elsewhere (a document the
-/// Python app keeps up to date until phase 5: a lesson's, or a structure not made here; `problem` says which).
+/// this app does not make yet: a lesson's, or a structure not made here; `problem` says which).
 pub fn status(bible: &Bible, store: &Store, folders: &ExportFolders, rec: &Rec) -> Value {
     match folders.resolve(rec) {
         Ok(out) => status_at(bible, store, out.or(folders.override_dir.as_deref()), rec),
@@ -604,7 +603,7 @@ fn status_at(bible: &Bible, store: &Store, out: Option<&Path>, rec: &Rec) -> Val
             v["problem"] = json!(why);
         }
         Err(NoPlan::NotHere(why)) => {
-            // a missing file reads as the Python app says it; one that is there is the Python app's to keep up to date
+            // a missing file reads as missing; one that is there is not made here, so it is not kept up to date here
             v["state"] = json!(if there { "elsewhere" } else { "missing" });
             v["behind"] = json!(false);
             if there {
@@ -613,7 +612,7 @@ fn status_at(bible: &Bible, store: &Store, out: Option<&Path>, rec: &Rec) -> Val
         }
         Ok((p, _, _)) => {
             let behind = plan::fingerprint(&p) != s(rec, "plan");
-            // a file made before R3's design (by the Python app, or here before it) reads Old design, and is only
+            // a file made before R3's design (by the older app, or here before it) reads Old design, and is only
             // rebuilt when asked (docs/archive/2026-11-10/docs/redesign-R3.md, decision 5)
             let old_design = rec.get("design").and_then(|d| d.as_i64()).unwrap_or(1) < docx::DESIGN;
             v["state"] = json!(if !there {
@@ -673,7 +672,7 @@ fn busy(path: &Path, then: &str) -> Error {
     ))
 }
 
-/// A file name the Python app accepts (pdf_export.safe_stem): letters, digits, spaces and . _ ( ) -.
+/// A file name that is kept (the rule of the existing files' names): letters, digits, spaces and . _ ( ) -.
 fn safe_stem(text: &str) -> String {
     let keep: String = text
         .chars()
@@ -1045,7 +1044,7 @@ fn build(
             rec.insert(k.into(), v);
         }
         if to == "pdf" || powerpoint {
-            rec.insert("pages".into(), checked["pages"].clone()); // slides as PDF pages: how many (the Python app passes these over)
+            rec.insert("pages".into(), checked["pages"].clone()); // slides as PDF pages: how many (the older records have none)
         }
         if let Some(k) = &kept {
             let mut list = rec
@@ -1089,7 +1088,7 @@ fn build(
     result
 }
 
-/// The theme new documents get: the one saved in settings/export.json (the Python app's), else Vellum.
+/// The theme new documents get: the one saved in settings/export.json, else Vellum.
 pub fn saved_theme(store: &Store) -> String {
     let t = s(&store.settings("export"), "theme");
     if plan::theme(&t).is_ok() {
@@ -1275,7 +1274,7 @@ pub fn remember(
     Ok(status(bible, store, folders, &rec))
 }
 
-/// Take a document away: its file, its PDF and any kept versions are deleted from the disk (as the Python app does; they
+/// Take a document away: its file, its PDF and any kept versions are deleted from the disk (they
 /// are made files, not study work), and its record goes to the study folder's .trash (the rule for the study folder). A
 /// file open in another program stops it before anything is deleted.
 pub fn delete(store: &mut Store, folders: &ExportFolders, name: &str) -> Result<Value> {
@@ -1324,7 +1323,7 @@ pub fn delete(store: &mut Store, folders: &ExportFolders, name: &str) -> Result<
 }
 
 /// The plan a document would be made from now: what goes where, and its fingerprint (for a person or an AI
-/// checking a document, and for comparing with the Python app's).
+/// checking a document, and for comparing plans).
 pub fn plan_for(
     bible: &Bible,
     store: &Store,

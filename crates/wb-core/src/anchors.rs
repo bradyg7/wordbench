@@ -1,4 +1,4 @@
-//! Anchors: stable coordinates into the KJV text, the same text forms as the Python app (`workbench/anchors.py`).
+//! Anchors: stable coordinates into the KJV text, in the text forms the study files keep.
 //!
 //! ```text
 //! NUM.25:11              a verse
@@ -149,13 +149,13 @@ pub fn parse(text: &str) -> crate::Result<Anchor> {
     })
 }
 
-// ---- the Python app's own shapes ---------------------------------------------------------------------------------
+// ---- the shapes anchors are returned in ---------------------------------------------------------------------------------
 // `anchors.parse` and `anchors.resolve` return dicts with these keys in this order; the study requests pass them on.
 
 use crate::bible::Bible;
 use serde_json::{json, Map, Value};
 
-/// Python's repr() of a string, as its error messages show one.
+/// A string quoted the way error messages show text: single quotes unless the text holds one and no double quote.
 pub fn py_repr(s: &str) -> String {
     let q = if s.contains('\'') && !s.contains('"') {
         '"'

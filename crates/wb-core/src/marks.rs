@@ -1,4 +1,4 @@
-//! What to draw on one chapter (the Python app's `study_api.chapter_marks`): highlight ranges, note ranges, and the places
+//! What to draw on one chapter (a chapter's marks): highlight ranges, note ranges, and the places
 //! of threads that have a color, as raw anchor coordinates. The reader turns them into word ranges.
 
 use crate::anchors::{self, Anchor, Kind};

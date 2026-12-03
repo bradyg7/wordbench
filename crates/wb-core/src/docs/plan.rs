@@ -1,6 +1,6 @@
-//! What goes where in a document: the Python app's `workbench/craft_plan.py`, the parts tier 4 makes (the Speaker Script
-//! and Verse by Verse, from a thread). The plan is built value for value as the Python app builds it, so the fingerprint
-//! of a plan (`documents/<id>.json`'s `plan`) is the same in both apps and either can tell whether a file is up to date.
+//! What goes where in a document: the parts tier 4 makes (the Speaker Script
+//! and Verse by Verse, from a thread). The plan is built value for value as the existing files' records hold it, so the fingerprint
+//! of a plan (`documents/<id>.json`'s `plan`) still tells whether a file is up to date.
 //!
 //! Nothing here holds scripture of its own: every verse comes from the database (`scripture::verses`), and a plan only
 //! says where each one goes.
@@ -230,7 +230,7 @@ pub fn theme_keys() -> String {
 
 // ---- structures -------------------------------------------------------------------------------------------------------
 
-/// A structure: its label (also the start of the file's name), what it can be made from, the Python app's own words
+/// A structure: its label (also the start of the file's name), what it can be made from, its words
 /// about it, and whether this app makes it yet (tier 4: the Speaker Script and Verse by Verse; the rest in phase 5).
 pub struct Structure {
     pub key: &'static str,
@@ -256,7 +256,7 @@ pub const DOCS: &[Structure] = &[
     Structure { key: "dossier", label: "Thread Dossier", sources: &["thread"], about: "A reference file on the thread: a table of every place and the words you marked, each whole verse with its notes, then the original words you added.", made_here: false },
 ];
 
-/// The structures of a kind of file: `word` (Word), `deck` (slides, as PowerPoint by the Python app) or `pdf` (slides as
+/// The structures of a kind of file: `word` (Word), `deck` (slides, as PowerPoint, not made here yet) or `pdf` (slides as
 /// PDF pages, made here).
 pub fn table(to: &str) -> &'static [Structure] {
     if to == "word" {
@@ -270,7 +270,7 @@ pub fn structure(to: &str, key: &str) -> Option<&'static Structure> {
     table(to).iter().find(|s| s.key == key)
 }
 
-/// A source's default structure, as the Python app's DEFAULTS.
+/// A source's default structure.
 pub fn default_structure(to: &str, source: &str) -> &'static str {
     match (to == "word", source) {
         (true, "passage") => "reading",
@@ -760,7 +760,7 @@ fn shorten(text: &str, width: usize) -> String {
     )
 }
 
-/// A block of a plan's source, as the Python app's (kind, value) tuples.
+/// A block of a plan's source: a (kind, value) pair.
 pub type Block = (String, Value);
 
 /// A thread read like a lesson: the thread's note is the speech, each place a scripture in the thread's order, then the

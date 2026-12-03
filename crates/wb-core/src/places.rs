@@ -1,6 +1,6 @@
 //! Bible references as typed: "John 3:16", "Num 25:10-26:4", "Rom 5-8", "Jude", "1 cor 13:4-7". The same rules as the
-//! Python app's `workbench/refs.py` (and `parseSpan` / `matchBook` in its web/commands.js), so a reference means the same
-//! thing everywhere. One parser now, where the Python app had two kept equal by a test.
+//! one parser, so a reference means the same
+//! thing everywhere.
 
 use crate::bible::Book;
 use crate::{Error, Result};
@@ -238,7 +238,7 @@ pub fn span_anchor(s: &Span) -> Option<String> {
     None
 }
 
-/// Groups of books (the Python app's web/groups.js): key, first and last book id, other names.
+/// Groups of books (the window's groups of books): key, first and last book id, other names.
 pub const GROUPS: &[(&str, u32, u32, &[&str])] = &[
     ("pentateuch", 1, 5, &["torah", "law", "moses"]),
     ("history", 6, 17, &["historical"]),
@@ -262,7 +262,7 @@ pub fn scope_of(token: &str, books: &[Book]) -> Result<String> {
     if t == "all" || t.is_empty() {
         return Ok("all".into());
     }
-    // already a scope: book ids joined by commas, as the window passes it on (the Python app's wb refused these)
+    // already a scope: book ids joined by commas, as the window passes it on (`wb` did not take these before)
     let ids: Vec<&str> = token.split(',').map(str::trim).collect();
     if ids.iter().all(|x| {
         x.parse::<u32>()
@@ -359,9 +359,9 @@ mod tests {
         assert_eq!(scope_of("num", &bs).unwrap(), "4");
     }
 
-    /// The Python app's own answers for its test cases (crates/wb-core/tests/refs-cases.json, made by its refs.py).
+    /// The saved answers in crates/wb-core/tests/refs-cases.json: references keep their answers.
     #[test]
-    fn same_as_the_python_app() {
+    fn references_keep_their_answers() {
         let bs = books();
         let cases: serde_json::Value =
             serde_json::from_str(include_str!("../tests/refs-cases.json")).unwrap();

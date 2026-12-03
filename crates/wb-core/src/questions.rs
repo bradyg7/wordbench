@@ -1,9 +1,9 @@
 //! Questions written in a page (R1, `docs/archive/2026-11-10/docs/redesign-R1.md` question 4; sheets R1.3, R1.4). `/?` writes a callout in the
 //! page's Markdown: `> [!question] How do the two numbers relate?`, and `> [!done] …` when it is answered (Obsidian draws
-//! both as callouts; the Python app shows a quote). It is a block of its page and nothing else: no file of its own.
+//! both as callouts; an older note shows a quote). It is a block of its page and nothing else: no file of its own.
 //!
 //! The Notebook has two forms of a question and one list of them: a question at a verse is a trail (`trails/q_….md`, the
-//! Python app's files), and a question written in a page is a block of that page. A block takes its page's places (its
+//! files the study folder already has), and a question written in a page is a block of that page. A block takes its page's places (its
 //! `anchor` and `also`): the reader's ? on a verse number, the verse card's questions and the Questions view read both.
 //! A block is named `<page id>#<its number>` (blocks are counted from 1, as `wb page blocks` lists them).
 

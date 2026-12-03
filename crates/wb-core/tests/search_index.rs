@@ -1,4 +1,4 @@
-//! The Python app's tests/test_search_index.py, carried over: the search index gives exactly what testing every verse
+//! Carried over from the first app's tests/test_search_index.py: the search index gives exactly what testing every verse
 //! gives, in the same order, for every kind of query (these are search queries, not scripture).
 
 #[expect(

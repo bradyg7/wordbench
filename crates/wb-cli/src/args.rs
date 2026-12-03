@@ -1,4 +1,4 @@
-//! Arguments the way the Python `wb` (argparse) reads them: options anywhere (`--x value`, `--x=value`, flags), and
+//! Arguments the way `wb` reads them: options anywhere (`--x value`, `--x=value`, flags), and
 //! positionals filled in order, each taking one value, an optional one (`?`), any number (`*`) or at least one (`+`).
 
 use std::collections::HashMap;

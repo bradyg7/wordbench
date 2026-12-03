@@ -5,11 +5,11 @@
 //! older form below. Its order among its siblings is kept apart, in `settings/shelf.json` as
 //! `{"folders": {"<set id>": {"parent": "<set id or empty>", "order": n}}}`, because both apps drop any extra front matter
 //! when they rewrite a set. A set that is not in that file sits at the top, in name order; an entry whose set (or parent)
-//! is gone, or that would loop, is read as the top. So a set made or deleted by the Python app never breaks the tree, and
-//! the Python app sees every folder as a flat set with its own items.
+//! is gone, or that would loop, is read as the top. So a set made or deleted by hand never breaks the tree, and
+//! a set file holds no folders: each folder is a set with its own items.
 //!
 //! Open all (finding a484) is `open_plan`: what each item opens as in the window, as the window's own pane key (the keys
-//! `layout` reopens), translated here from the Python app's kept panes so both apps can open the same set.
+//! `layout` reopens), translated here from the kept panes the set files hold (the study folder's format, issue #68 decides any change).
 
 use crate::bible::Bible;
 use crate::store::{bad, missing, s, Rec, Store};
@@ -327,7 +327,7 @@ fn st(p: &Value, k: &str) -> String {
     p.get(k).and_then(|v| v.as_str()).unwrap_or("").to_string()
 }
 
-/// A kept pane (the Python app's `{type, params}`) as the window's pane key, or why it cannot be opened.
+/// A kept pane (a set file's `{type, params}`) as the window's pane key, or why it cannot be opened.
 pub fn pane_key(bible: &Bible, item: &Value) -> std::result::Result<String, String> {
     let p = item.get("params").cloned().unwrap_or(json!({}));
     let ty = item.get("type").and_then(|v| v.as_str()).unwrap_or("");
@@ -454,8 +454,8 @@ pub fn document_id(store: &Store, name: &str) -> Result<String> {
     Ok(s(&crate::docs::find(store, name)?, "id"))
 }
 
-/// A tab of the window (its pane key and title) as an item a set keeps, in the Python app's shape, so either app can open
-/// it again (the reverse of `pane_key`). A second reader is kept as a place; a thread, lesson, page or document as itself.
+/// A tab of the window (its pane key and title) as an item a set keeps, in the set files' shape, so it can be opened
+/// again (the reverse of `pane_key`). A second reader is kept as a place; a thread, lesson, page or document as itself.
 pub fn item_from_key(bible: &Bible, key: &str, title: &str) -> Result<Value> {
     let parts: Vec<&str> = key.split('|').collect();
     let x = |i: usize| parts.get(i).copied().unwrap_or("").to_string();
