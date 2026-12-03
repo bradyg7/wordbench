@@ -29,14 +29,17 @@ must pass.
 
 A pull request runs only the suites for the files it changes (`.github/workflows/ci.yml`, the `changes` job). Changes
 under `crates/` or `app/src-tauri/` run the Rust tests, clippy and the `wb` tests; changes under `ui/` run the browser
-tests (Edge's `chromium-editor` and WebKit's `webkit-desktop`); changes to the CI files, the Playwright configs,
-`package.json`, `package-lock.json` or `Cargo.lock` run everything. A change to only docs, design, Markdown or the site
-runs nothing. The phone tests (`webkit-phone`) never run on a pull request; they run on main, on a release and on a
-manual run (`workflow_dispatch`), which also run every suite. A test tagged `@flaky` is a known flake: it runs in a
+tests (Edge's `chromium-editor` and WebKit's `webkit-desktop`). Any other changed file (the CI files, the Playwright
+configs, `package.json`, the lock files, `scripts/`, `datasets/`, a new folder) runs both, so nothing is silently
+untested; `docs/releases/` counts as Rust, because `wb-core`'s build reads it. A change to only docs, design, Markdown
+or the site runs nothing. If the file-choosing job itself fails, everything runs. Main and manual runs
+(`workflow_dispatch`) run every suite. The phone tests (`webkit-phone`) run only on a manual run (and the weekly job,
+once it exists), never on a pull request or on main. A test tagged `@flaky` is a known flake: it runs in a
 last step of its own that is reported and never blocks a merge, and every blocking step skips it
 (`--grep-invert @flaky`). Tag a test with `test('name', { tag: '@flaky' }, ...)` and give it a parking-lot row; take
 the tag off only when the test is fixed and passes 20 times in a row under load. Nothing is ever retried until it
-passes. `scripts/ci-local.ps1` runs every suite as main does, the `@flaky` tests last and not blocking.
+passes. `scripts/ci-local.ps1` is the manual full run: it runs every suite, the phone tests included, with the
+`@flaky` tests last and not blocking.
 
 ## The real app and ports
 
