@@ -1,4 +1,4 @@
-//! Shared by the tests carried over from the first app: a scratch folder of its own for each test, and the database.
+//! Shared by the tests ported from the archived tests/test_*.py: a scratch folder of its own for each test, and the database.
 
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};

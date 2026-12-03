@@ -3,9 +3,8 @@
 //! whose id is `thread:<slug>`: the thread's note is the page's text (written block by block through the same edit
 //! functions as any page), its places are the thread's own list, and the notes written on it are the pages under it.
 //!
-//! Nothing new goes in the thread file: both apps write it from a fixed model and would drop an extra field. What a thread
-//! page needs besides, where it sits in Pinned, is in `settings/pages.json` (`{"pinned": {"<slug>": 1}}`), a file the
-//! an older reader passes over.
+//! Nothing new goes in the thread file (a study-folder format, see store.rs). What a thread
+//! page needs besides, where it sits in Pinned, is in `settings/pages.json` (`{"pinned": {"<slug>": 1}}`), a file of its own.
 
 use crate::bible::Bible;
 use crate::notebook as nb;

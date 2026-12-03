@@ -1,5 +1,5 @@
-//! Study requests that need both the Bible text and the person's files: the study requests and
-//! the file side of lessons, answering in fixed shapes.
+//! Study requests that need both the Bible text and the person's files, including the file side of
+//! lessons.
 
 use crate::anchors::{py_parse, resolve};
 use crate::bible::Bible;

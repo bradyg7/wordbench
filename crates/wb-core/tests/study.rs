@@ -1,4 +1,4 @@
-//! Carried over from the first app's tests/test_study.py: anchors, the plain-file store, the study requests. (Its server
+//! Ported from the archived tests/test_study.py: anchors, the plain-file store, the study requests. (Its server
 //! write-guard tests have no counterpart: the Rust app has no HTTP server; the window calls wb-core in-process.)
 
 mod common;

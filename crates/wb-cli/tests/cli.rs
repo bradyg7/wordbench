@@ -1,6 +1,6 @@
-//! The data parts of the first app's tests/test_cli.py, carried over: the `wb` binary, run on a scratch study folder of
+//! The data parts of the archived tests/test_cli.py, carried over: the `wb` binary, run on a scratch study folder of
 //! its own. (Its window-relay, raw-API, Craft and PDF tests belong to later phases.) No verse is typed here: where the
-//! first app's tests quote scripture, these compare with what `wb text` gives from the database.
+//! archived tests quote scripture, these compare with what `wb text` gives from the database.
 
 use serde_json::{json, Value};
 use std::io::Write;
@@ -4594,7 +4594,7 @@ fn a_page_made_from_a_template_has_its_blanks_filled() {
 // ---- R1: a thread as a page ---------------------------------------------------------------------------------------
 
 #[test]
-fn a_thread_is_a_page_written_in_blocks_while_its_file_keeps_the_study_folders_format() {
+fn thread_file_format_is_unchanged_by_page_blocks() {
     let Some(wb) = Wb::new() else { return };
     wb.js(&["thread", "add-many", "Zeal", "Num 25:11", "Rom 10:2"]);
     let file = wb.dir.join("threads").join("zeal.md");
@@ -4620,7 +4620,7 @@ fn a_thread_is_a_page_written_in_blocks_while_its_file_keeps_the_study_folders_f
         wb.js(&["thread", "show", "Zeal"])["note"],
         "# Where I start\n\nThe places I read first."
     );
-    // the thread's header holds only what both apps keep
+    // the thread's header holds only what the thread file's format keeps (see store.rs)
     let head: Vec<&str> = text
         .split("---")
         .nth(1)

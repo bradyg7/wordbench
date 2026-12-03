@@ -1,5 +1,5 @@
-//! Read-only lookups: giving answers in fixed shapes (JSON objects with
-//! their keys in a fixed order), so `wb` prints them in a fixed order. Every function reads the Bible database.
+//! Read-only lookups over the Bible database: each answer is a JSON object with
+//! its keys in a fixed order, which `wb` prints as it is. Every function reads the Bible database.
 
 use crate::bible::{Bible, Book};
 use crate::places::in_scope;
@@ -33,7 +33,8 @@ pub fn is_word(s: &str) -> bool {
         })
 }
 
-/// A word takes combining marks and connector punctuation; for the KJV's words that means letters, digits and _.
+/// A word is `\w`: letters, digits, `_`, combining marks and connector punctuation; for the KJV that means letters,
+/// digits and `_`.
 fn is_word_mark(c: char) -> bool {
     unicode_normalization::char::is_combining_mark(c)
 }
@@ -760,7 +761,7 @@ fn spans(rxs: &[fancy_regex::Regex], text: &str) -> Vec<(usize, usize)> {
             merged.push((s, e));
         }
     }
-    // byte offsets → character offsets, the offsets the UI counts in
+    // byte offsets → character (code point) offsets, which the UI slices by (ui/src/panes.ts)
     let ch = |b: usize| text[..b].chars().count();
     merged.into_iter().map(|(s, e)| (ch(s), ch(e))).collect()
 }

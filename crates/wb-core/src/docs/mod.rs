@@ -1,7 +1,7 @@
 //! Documents that stay one file (the study folder's `documents/`): each Word document or deck remembers what it
 //! was made from, and is brought up to date in place when that source changes, rather than a new file being made.
 //!
-//! A record is `documents/<id>.json` in the study folder, in the study folder's format (issue #68 decides any change): the source, the structure and
+//! A record is `documents/<id>.json` in the study folder, in a study-folder format (see store.rs): the source, the structure and
 //! theme, the file's name in the documents folder, and two fingerprints. `plan` is of the plan the file was built from
 //! (`plan.rs`, kept value for value, so the fingerprint stays what the files already hold); `file` is of the
 //! finished file, so a file changed by hand is noticed before a rebuild would overwrite it (that version is first kept
@@ -9,13 +9,13 @@
 //! is in it word for word, so a failed build leaves the old one as it was.
 //!
 //! Tier 4 (docs/archive/2026-11-10/docs/PLAN-phase2b-build.md) makes two structures from a thread: the Speaker Script as Word (`to: word`, the
-//! same record) and Verse by Verse as PDF pages (`to: pdf`, a record of its own; its PowerPoint decks, `to: deck`, are listed here and made there until phase 5).
+//! same record) and Verse by Verse as PDF pages (`to: pdf`, a record of its own; its PowerPoint decks, `to: deck`, are listed here but not made here yet).
 //!
 //! W6 (a document from a page, `page.rs`): the same two from a page and the pages inside it, as
 //! `documents/page-<id>-script.json` and `page-<id>-verse.json`, with the source `{"kind": "page", "id": …}` and the
-//! person's switches (`switched`) and version (`version`) kept beside it. Only records of the older
-//! kinds of source and file (`documents.records`: `to` word or deck, source passage, lesson or thread), so it passes over
-//! these as it passes over the thread's PDF pages, and its ids never start with "page-".
+//! person's switches (`switched`) and version (`version`) kept beside it. A reader that lists only `to` word
+//! or deck records with a passage, lesson or thread source (as the archived Python app's `documents.records` does)
+//! passes over these, as it passes over the thread's PDF pages, and their ids never start with "page-".
 
 pub mod chapter;
 pub mod deck;
@@ -479,8 +479,8 @@ fn plan_now(
     rec: &Rec,
 ) -> std::result::Result<(Vec<Value>, Vec<plan::Block>, String), NoPlan> {
     let (to, structure) = (s(rec, "to"), s(rec, "structure"));
-    // R3's new templates are planned here only for documents made here (they carry "design"); the older
-    // Share Copies and Study Sheets are not made here yet, so they are not kept up to date here
+    // R3's new templates are planned here only for documents made here (they carry "design"); Share Copies
+    // and Study Sheets made before R3 (named, with no "design") are not made here yet, so they are not kept up to date here
     let ours = (rec.contains_key("design") || !rec.contains_key("name"))
         && matches!(
             (to.as_str(), structure.as_str()),
@@ -553,7 +553,7 @@ fn public(rec: &Rec, out: Option<&Path>) -> Value {
         "size": path.as_ref().and_then(|p| fs::metadata(p).ok()).filter(|m| m.is_file()).map(|m| m.len()).unwrap_or(0), "title": s(rec, "title"),
         "source": rec["source"], "to": rec["to"], "structure": rec["structure"], "theme": rec["theme"], "built": rec["built"],
         "pdf": rec.get("pdf").cloned().unwrap_or(Value::Null), "kept": kept});
-    // made here (W6): a PDF's slide count, and a page's version and switches; records made before have none
+    // made here (W6): a PDF's slide count, and a page's version and switches; records made before W6 have none
     for k in ["pages", "version", "switched", "design", "look"] {
         if let Some(x) = rec.get(k) {
             v[k] = x.clone();
@@ -612,7 +612,7 @@ fn status_at(bible: &Bible, store: &Store, out: Option<&Path>, rec: &Rec) -> Val
         }
         Ok((p, _, _)) => {
             let behind = plan::fingerprint(&p) != s(rec, "plan");
-            // a file made before R3's design (by the older app, or here before it) reads Old design, and is only
+            // a file made before R3's design (made before R3) reads Old design, and is only
             // rebuilt when asked (docs/archive/2026-11-10/docs/redesign-R3.md, decision 5)
             let old_design = rec.get("design").and_then(|d| d.as_i64()).unwrap_or(1) < docx::DESIGN;
             v["state"] = json!(if !there {
@@ -1044,7 +1044,7 @@ fn build(
             rec.insert(k.into(), v);
         }
         if to == "pdf" || powerpoint {
-            rec.insert("pages".into(), checked["pages"].clone()); // slides as PDF pages: how many (the older records have none)
+            rec.insert("pages".into(), checked["pages"].clone()); // slides as PDF pages: how many (records made before PDF pages have none)
         }
         if let Some(k) = &kept {
             let mut list = rec

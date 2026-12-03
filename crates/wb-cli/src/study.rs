@@ -1,5 +1,4 @@
-//! The person's study work: notes, highlights, threads, sets, trails, lessons, the day's log. The commands
-//! that change them. Everything is written to the study folder (a scratch copy in tests).
+//! The person's study work: notes, highlights, threads, sets, trails, lessons, the day's log. Everything is written to the study folder (a scratch copy in tests).
 
 use crate::args::{Append, Args, Flag, Opt, Pos, N};
 use crate::{cmd, Command, Ctx, Out, Res};

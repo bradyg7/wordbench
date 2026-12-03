@@ -1,4 +1,4 @@
-//! Carried over from the first app's tests/test_study_cache.py: the store reads again only what changed, a write takes
+//! Ported from the archived tests/test_study_cache.py: the store reads again only what changed, a write takes
 //! itself in, and files changed from outside are noticed.
 
 #[expect(

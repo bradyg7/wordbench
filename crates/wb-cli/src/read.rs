@@ -1,4 +1,4 @@
-//! Reading and looking things up: the commands that read the Bible and the study folder, each printing JSON unless it prints text.
+//! Reading and looking things up: the Bible text, words, places and what the reader draws.
 
 use crate::args::{Append, Args, Flag, Opt, Pos, N};
 use crate::{cmd, Command, Ctx, Out, Res};
@@ -173,7 +173,7 @@ pub fn commands() -> Vec<Command> {
         cmd("word-define", "A word's English definition from Webster's 1913 (public domain), verbatim with its source: wb word-define envious.
                      --verse \"Prov 14:30\": the words of a place that have an entry. --source: which dictionary, its licence and where it came from.",
             vec![Pos("word", N::Any), Opt("verse", None), Flag("source")], word_define),
-        // The views: what the reader, the word sheet and the verse sheet show.
+        // What the reader, the word sheet and the verse sheet show.
         cmd("reader", "What the reader draws for a chapter: its words and the marks on them (JSON): wb reader NUM 25 [--version ylt]. Another version than the KJV shows the marks on whole verses only.",
             vec![Pos("book", N::One), Pos("ch", N::One), Opt("version", Some("KJV"))], |c, a| {
             let (b, ch) = book_ch(a)?;

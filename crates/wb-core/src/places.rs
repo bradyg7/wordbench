@@ -1,6 +1,5 @@
-//! Bible references as typed: "John 3:16", "Num 25:10-26:4", "Rom 5-8", "Jude", "1 cor 13:4-7". The same rules as the
-//! one parser, so a reference means the same
-//! thing everywhere.
+//! Bible references as typed: "John 3:16", "Num 25:10-26:4", "Rom 5-8", "Jude", "1 cor 13:4-7". One parser reads them for
+//! every part of the app, so a reference means the same thing everywhere.
 
 use crate::bible::Book;
 use crate::{Error, Result};
@@ -238,7 +237,7 @@ pub fn span_anchor(s: &Span) -> Option<String> {
     None
 }
 
-/// Groups of books (the window's groups of books): key, first and last book id, other names.
+/// Groups of books a scope can name (pentateuch, gospels …): key, first and last book id, other names.
 pub const GROUPS: &[(&str, u32, u32, &[&str])] = &[
     ("pentateuch", 1, 5, &["torah", "law", "moses"]),
     ("history", 6, 17, &["historical"]),
@@ -262,7 +261,7 @@ pub fn scope_of(token: &str, books: &[Book]) -> Result<String> {
     if t == "all" || t.is_empty() {
         return Ok("all".into());
     }
-    // already a scope: book ids joined by commas, as the window passes it on (`wb` did not take these before)
+    // already a scope: book ids joined by commas, as the window passes it on
     let ids: Vec<&str> = token.split(',').map(str::trim).collect();
     if ids.iter().all(|x| {
         x.parse::<u32>()
@@ -359,9 +358,9 @@ mod tests {
         assert_eq!(scope_of("num", &bs).unwrap(), "4");
     }
 
-    /// The saved answers in crates/wb-core/tests/refs-cases.json: references keep their answers.
+    /// Every reference in crates/wb-core/tests/refs-cases.json has its saved answer.
     #[test]
-    fn references_keep_their_answers() {
+    fn references_match_the_saved_cases() {
         let bs = books();
         let cases: serde_json::Value =
             serde_json::from_str(include_str!("../tests/refs-cases.json")).unwrap();

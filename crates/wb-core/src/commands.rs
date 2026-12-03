@@ -1,4 +1,4 @@
-//! The command language of the capture box (its parser, `ui/` side included), parsed once here and returned as a
+//! The command language of the capture box, parsed once here and returned as a
 //! typed action. The desktop command field, the phone palette and `wb do` all use it; what an action does is up to the
 //! window (a pane on the desktop, a sheet on a phone).
 //!
@@ -422,7 +422,7 @@ pub enum Action {
     },
 }
 
-// ---- the manual and the command list (the manual's text and the command list) -----------------------
+// ---- the manual and the command list -----------------------
 
 /// The manual: `commands` (name, usage, help), `sections`, `docs` (one entry per command or topic) and `shortcuts`.
 pub fn manual() -> &'static Value {
@@ -2569,9 +2569,9 @@ mod tests {
             .collect()
     }
 
-    /// Every line in `tests/commands-cases.json` gives the saved answer: the command language keeps its answers.
+    /// Every line in `tests/commands-cases.json` has its saved answer.
     #[test]
-    fn the_command_language_keeps_its_answers() {
+    fn commands_match_the_saved_cases() {
         let bs = books();
         let cases: Value =
             serde_json::from_str(include_str!("../tests/commands-cases.json")).unwrap();
@@ -2611,7 +2611,7 @@ mod tests {
     }
 
     #[test]
-    fn references_in_text_keep_their_answers() {
+    fn references_in_text_match_the_saved_cases() {
         let bs = books();
         let cases: Value =
             serde_json::from_str(include_str!("../tests/commands-cases.json")).unwrap();

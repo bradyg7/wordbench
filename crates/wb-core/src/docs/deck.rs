@@ -1,6 +1,5 @@
-//! Slides as PDF pages, laid out by Typst as a library (phase 0's spike (c), moved into wb-core): the Verse by Verse deck
-//! a PowerPoint deck holds (the archived Python app had DeckCraft make them). Each slide is a 960 × 540 page, with the same boxes as DeckCraft's
-//! layouts (craft_render.Deck) and the theme's colors and shapes. The fonts are the window's own (Literata for scripture,
+//! Slides as PDF pages, laid out by Typst as a library (phase 0's spike (c), moved into wb-core): the Verse by Verse deck.
+//! Each slide is a 960 × 540 page with the theme's colors and shapes. The fonts are the window's own (Literata for scripture,
 //! Inter for the rest; `fonts/`), since the themes' Word fonts are not there on every computer.
 //!
 //! The plan goes to Typst as data (`data.json` in an in-memory file system), never as typed text, and the template only

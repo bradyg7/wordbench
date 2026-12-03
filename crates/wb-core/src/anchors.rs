@@ -149,13 +149,14 @@ pub fn parse(text: &str) -> crate::Result<Anchor> {
     })
 }
 
-// ---- the shapes anchors are returned in ---------------------------------------------------------------------------------
+// ---- the shapes anchors are returned in -----------------------------------------------------------------------------
 // `anchors.parse` and `anchors.resolve` return dicts with these keys in this order; the study requests pass them on.
 
 use crate::bible::Bible;
 use serde_json::{json, Map, Value};
 
-/// A string quoted the way error messages show text: single quotes unless the text holds one and no double quote.
+/// A string quoted the way error messages show the text the person typed: in single quotes, or in double quotes when it
+/// holds a single quote and no double quote.
 pub fn py_repr(s: &str) -> String {
     let q = if s.contains('\'') && !s.contains('"') {
         '"'

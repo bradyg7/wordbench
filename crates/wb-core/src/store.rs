@@ -1,4 +1,4 @@
-//! The study folder, read and written in the study folder's formats (issue #68 decides any change):
+//! The study folder, read and written in its own formats (issue #68 decides any change to them):
 //!
 //! ```text
 //! notes/<CODE>/<id>.md      one note per file (notes about an original word live in notes/_words/)
@@ -14,7 +14,7 @@
 //!                           or at once with Erase now
 //! ```
 //!
-//! Records are JSON objects with their keys in the order the files have them, so `wb` prints them in a fixed order.
+//! Records are JSON objects with their keys in the order the files have them, so a rewrite never reshuffles the person's files.
 //! A `Store` reads the folder when it is opened (a `wb` command opens one each run).
 
 use crate::anchors;
@@ -30,7 +30,7 @@ pub type Rec = Map<String, Value>;
 pub const COLORS: &[&str] = &["yellow", "green", "blue", "pink", "orange"];
 pub const PALETTE_MAX: usize = 8;
 pub const ANCHORS_MARK: &str = "<!-- anchors -->";
-/// What a set can hold. `document` (a record in documents/, R2) is new here: an older reader of set files passes over it, and drops it if it rewrites that set (docs/archive/2026-11-10/docs/redesign-R2.md section 4).
+/// What a set can hold. `document` (a record in documents/, R2) is new here: docs/archive/2026-11-10/docs/redesign-R2.md section 4 says how set files without it are read.
 pub const SET_KINDS: &[&str] = &[
     "pane", "thread", "place", "note", "lesson", "pdf", "document", "sitting",
 ];
@@ -72,7 +72,7 @@ pub fn new_id(prefix: &str) -> String {
 
 // ---- the files' text forms ------------------------------------------------------------------------------------------
 
-/// JSON with ", " and ": " as separators and non-ASCII text as it is: the way the study files are written (issue #68 decides any change).
+/// JSON with ", " and ": " as separators and non-ASCII text as it is: the way the study files are written (a study-folder format, see the top of this file).
 pub fn py_dumps(v: &Value) -> String {
     struct Py;
     impl serde_json::ser::Formatter for Py {
@@ -301,8 +301,8 @@ fn note_kind(p: &Path) -> Kind {
     }
 }
 
-/// Every place a note has: its anchor (where its file lives) and any more it was given (`also`, new in the Rust app;
-/// the file keeps the field and the note shows at its anchor only).
+/// Every place a note has: its anchor (where its file lives) and any more it was given (`also`, new in the Rust app, kept in the note's
+/// front matter).
 pub fn places_of(n: &Rec) -> Vec<String> {
     let mut v = vec![];
     if !s(n, "anchor").is_empty() {
@@ -332,7 +332,7 @@ pub fn threads_of(n: &Rec) -> Vec<String> {
 
 /// A page's place in the Notebook's tree (W3 of "The Notebook as a workspace", 2026-11-07): the page it is inside
 /// (`parent`, its id), its place among the pages beside it (`order`) and its place in Pinned (`pinned`, a number, absent
-/// when not pinned; the person's choice). New front-matter fields: the file keeps them when a note is rewritten. They go with a note wherever its file moves.
+/// when not pinned; the person's choice). New front-matter fields. They go with a note wherever its file moves.
 ///
 /// W5, templates (2026-11-07): a template is a note with `template: true`; its settings are `new_name` (the name new
 /// pages get, with blanks: `Chapter study: {place}`), `asks` (`place` when it asks for one) and `goes_in` (the id of the
@@ -473,7 +473,7 @@ fn comparable(p: &Path) -> PathBuf {
     }
 }
 
-/// Files of a folder in name order (the order the files have always been read in), optionally in subfolders.
+/// Files of a folder sorted by file name, so the files are read in a fixed order, optionally in subfolders.
 fn files(dir: &Path, ending: &str, deep: bool) -> Vec<PathBuf> {
     let Ok(rd) = fs::read_dir(dir) else {
         return vec![];
@@ -595,8 +595,8 @@ impl Store {
         }
     }
 
-    /// Read one file into memory. What it holds goes to the end of its kind, (that order
-    /// decides ties between equal times).
+    /// Read one file into memory. What it holds goes to the end of its kind: lists sorted by time keep that
+    /// order for equal times.
     fn load_file(&mut self, path: &Path, sig: Sig, kind: Kind) {
         self.drop_file(path);
         let Some(text) = read(path) else { return };
@@ -1697,7 +1697,7 @@ impl Store {
 
     // ---- the trash: deleted files wait in .trash; notes and questions are erased after TRASH_DAYS ----
 
-    /// When a file in .trash was deleted, from its name (20261103-213450-n_….md, UTC; both apps name them so).
+    /// When a file in .trash was deleted, from its name (20261103-213450-n_….md, UTC: the names .trash files already have).
     fn trashed_at(name: &str) -> Option<chrono::NaiveDateTime> {
         chrono::NaiveDateTime::parse_from_str(name.get(..15)?, "%Y%m%d-%H%M%S").ok()
     }
@@ -2597,7 +2597,7 @@ mod tests {
     }
 
     #[test]
-    fn json_is_written_with_the_files_separators() {
+    fn json_separators_match_the_existing_files() {
         assert_eq!(
             py_dumps(&json!({"key": "i1", "kind": "place", "params": {"a": [1, 2]}})),
             r#"{"key": "i1", "kind": "place", "params": {"a": [1, 2]}}"#

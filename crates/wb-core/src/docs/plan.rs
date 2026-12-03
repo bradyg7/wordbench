@@ -1197,8 +1197,8 @@ pub fn structure_label(to: &str, structure: &str) -> &'static str {
 
 // ---- the fingerprint --------------------------------------------------------------------------------------------------
 
-/// `json.dumps(plan, ensure_ascii=False, sort_keys=True)`'s SHA-256, as documents.fingerprint: the same plan gives the same
-/// fingerprint in both apps.
+/// `json.dumps(plan, ensure_ascii=False, sort_keys=True)`'s SHA-256, as documents.fingerprint: the same plan always gives the same
+/// fingerprint, so the records already in documents/ stay comparable.
 pub fn fingerprint(plan: &[Value]) -> String {
     fn sorted(v: &Value) -> Value {
         match v {

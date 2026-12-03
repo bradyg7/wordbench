@@ -12,7 +12,7 @@
 //! Phase 2b (design B, docs/phase2b-design.md section 7): the Notebook is a list and an editor. The list is grouped by
 //! day (today's page first: one note per day, `notes/_days/<day>.md`), by chapter (following the reader), by thread, or
 //! not at all (`list`). A note's title is its first line. A place can be a verse, words, a run of verses, a whole
-//! chapter or a whole book (a chapter is the run of its verses, `NUM.25:1-25:18`, the way a place is kept).
+//! chapter or a whole book (a chapter is the run of its verses, `NUM.25:1-25:18`).
 //! `[[title]]` and `[[title#heading]]` in a note link to another note (`links`, `backlinks`, `relink`).
 
 use crate::anchors::{py_parse, resolve};

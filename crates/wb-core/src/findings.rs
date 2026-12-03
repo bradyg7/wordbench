@@ -5,8 +5,8 @@
 //!                    `updated`, and `context`: what was on screen when it was written: size, panes, place, version, build)
 //!                    and the person's text after it.
 //!
-//! The folder sits beside notes/, not inside it: the Notebook does not list findings, and nothing else reads the
-//! folder (the study folder's other folders are notes/, threads/, trails/, highlights/ and sets/). A finding deleted goes to `.trash/`, as notes do.
+//! The folder sits beside notes/, not inside it: the Notebook does not list findings, and the store's own folders are
+//! notes/, threads/, trails/, highlights/ and sets/. A finding deleted goes to `.trash/`, as notes do.
 //!
 //! findings/<id>/    the files attached to a finding (debug round C1, finding b737): examples, screenshots, a PDF. They are
 //!                   copied in (the person's file stays where it was), at most `MAX_ATTACH_BYTES` each, and listed from the

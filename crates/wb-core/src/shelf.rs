@@ -3,13 +3,13 @@
 //! A folder IS a set: each folder is an ordinary `sets/<slug>.md`, holding its own items. Where a folder sits is its own
 //! file's `parent:` (the library design, L-22: a parent set's id, absent at the top); a file without one is read from the
 //! older form below. Its order among its siblings is kept apart, in `settings/shelf.json` as
-//! `{"folders": {"<set id>": {"parent": "<set id or empty>", "order": n}}}`, because both apps drop any extra front matter
-//! when they rewrite a set. A set that is not in that file sits at the top, in name order; an entry whose set (or parent)
-//! is gone, or that would loop, is read as the top. So a set made or deleted by hand never breaks the tree, and
+//! `{"folders": {"<set id>": {"parent": "<set id or empty>", "order": n}}}`, so that the set files keep their format
+//! (a study-folder format, see store.rs). A set that is not in that file sits at the top, in name order; an entry whose set (or parent)
+//! is gone, or that would loop, is read as the top. So a set made or deleted outside the app never breaks the tree, and
 //! a set file holds no folders: each folder is a set with its own items.
 //!
 //! Open all (finding a484) is `open_plan`: what each item opens as in the window, as the window's own pane key (the keys
-//! `layout` reopens), translated here from the kept panes the set files hold (the study folder's format, issue #68 decides any change).
+//! `layout` reopens), translated here from the kept panes the set files hold (a study-folder format, see store.rs).
 
 use crate::bible::Bible;
 use crate::store::{bad, missing, s, Rec, Store};

@@ -1,7 +1,6 @@
 //! wb-core: everything in Bible Workbench that is not drawing (docs/archive/2026-11-10/docs/PLAN.md, section 2.1).
 //!
-//! Phase 0 holds only what the reader spike needs: the read-only Bible database, anchors, reading the study files and
-//! the marks of a chapter. The rest of the app's work (study files, documents, the window's commands) is in the other modules.
+//! It holds the Bible (read-only), places, the study files, pages, marks and documents.
 
 pub mod anchors;
 pub mod bible;
