@@ -19,7 +19,8 @@ export default defineConfig({
   testDir: 'ui/tests',
   outputDir: 'test-results',
   reporter: [['list']],
-  use: { baseURL: url },
+  // CI keeps nothing of a failed browser test otherwise: a trace and a screenshot of failures only, so a rare CI-only flake leaves evidence (never retries: a flaky test is fixed)
+  use: { baseURL: url, trace: 'retain-on-failure', screenshot: 'only-on-failure' },
   webServer: { command: `npm run dev -- --port ${port} --strictPort`, url, reuseExistingServer: false },
   projects: [
     { name: 'webkit-phone', use: { browserName: 'webkit', viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 } },
