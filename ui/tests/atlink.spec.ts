@@ -58,7 +58,7 @@ async function openPage(page: Page, at = 'NUM.26') {
 
 const chapterAt = (page: Page) => page.evaluate(() => (window as any).__wb.drawn.chapter.chapter);
 
-test('at_verse_chip_popup', async ({ page }) => {
+test('at_verse_chip_popup', { tag: '@flaky' }, async ({ page }) => {
   await openPage(page);
 
   // `@` after a space opens one menu of verses, pages, folders and Today

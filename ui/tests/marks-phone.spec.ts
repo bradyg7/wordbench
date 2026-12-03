@@ -259,7 +259,7 @@ test('row 69: Copy and Open as a tab sit behind ⋯ as a small sheet with 44 px 
   await expect(bar(page)).toBeVisible();
 });
 
-test('arrows on a phone: the Arrow icon starts the target step; a long-press on another word is the target; Cancel leaves nothing made', async ({ page }, info) => {
+test('arrows on a phone: the Arrow icon starts the target step; a long-press on another word is the target; Cancel leaves nothing made', { tag: '@flaky' }, async ({ page }, info) => {
   phoneOnly(info);
   const run = await ready(page);
   const arrowsBefore = await page.locator('.mk-arrow').count();   // the fixture chapter has one

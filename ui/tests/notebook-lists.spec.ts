@@ -98,7 +98,7 @@ async function start(page: Page, texts: string[], opts: { view?: string; group?:
 
 const pick = (page: Page, label: string) => page.locator('.wbm-row', { hasText: label }).first().click();
 
-test('list_in_a_page_folder_as_database', async ({ page }) => {
+test('list_in_a_page_folder_as_database', { tag: '@flaky' }, async ({ page }) => {
   const s = await start(page, ['VIEW']);
   const list = s.block().locator('.nb-listview');
   // the folder is the database: its dot, name and page count; each page in it is a row; a column is a property

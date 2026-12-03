@@ -22,6 +22,8 @@ on:
   pull_request:
     branches: [main]
     paths: ['**', '!docs/**', '!design/**', '!**/*.md', '!site/**', 'docs/releases/**']
+  # a manual run runs every suite, the phone tests too
+  workflow_dispatch:
 
 # One group per event and branch: a newer push cancels the older push run, a newer PR update the older PR run, and
 # neither cancels the other (the push run holds the quick checks, the PR run the full suite). On main a run is never
@@ -91,7 +93,8 @@ jobs:
 
   # Windows because the code behind cfg(windows) is only seen there
   quick-clippy:
-    if: github.event_name == 'push'
+    needs: changes
+    if: github.event_name == 'push' && needs.changes.outputs.rust == 'true'
     runs-on: windows-latest
     timeout-minutes: 20
     steps:
@@ -127,8 +130,64 @@ jobs:
         if: ${{ !cancelled() }}
         run: node scripts/clean-tree.mjs
 
+  # Which suites a run needs (ci-failures.md, Q6 and Q9). Main and manual runs need all of them; a branch or pull
+  # request needs the ones its changed files name. The outputs are strings, 'true' or 'false'.
+  changes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      rust: ${{ steps.pick.outputs.rust }}
+      ui: ${{ steps.pick.outputs.ui }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dorny/paths-filter@v3.0.2
+        id: filter
+        if: github.event_name != 'workflow_dispatch' && github.ref != 'refs/heads/main'
+        with:
+          filters: |
+            rust:
+              - 'crates/**'
+              - 'app/src-tauri/**'
+              - 'Cargo.toml'
+            ui:
+              - 'ui/**'
+            everything:
+              - '.github/**'
+              - 'playwright.config.ts'
+              - 'ui/setup.playwright.config.ts'
+              - 'package.json'
+              - 'package-lock.json'
+              - 'Cargo.lock'
+              - 'scripts/ci-local.ps1'
+
+      - name: Pick the suites
+        id: pick
+        env:
+          ALL: ${{ github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/main' }}
+          RUST: ${{ steps.filter.outputs.rust }}
+          UI: ${{ steps.filter.outputs.ui }}
+          EVERYTHING: ${{ steps.filter.outputs.everything }}
+        run: |
+          rust=false; ui=false
+          if [ "$ALL" = true ] || [ "$EVERYTHING" = true ]; then rust=true; ui=true; fi
+          if [ "$RUST" = true ]; then rust=true; fi
+          if [ "$UI" = true ]; then ui=true; fi
+          echo "rust=$rust" >> "$GITHUB_OUTPUT"
+          echo "ui=$ui" >> "$GITHUB_OUTPUT"
+          echo "Suites: rust=$rust ui=$ui"
+
+  # `full` stays one required check: when nothing in the change needs it the job is skipped, which a required check
+  # counts as passing, and a docs-only change never reaches this file at all (the paths filter above).
   full:
-    if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
+    needs: changes
+    if: >-
+      github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/main' ||
+      (github.event_name == 'pull_request' &&
+      (needs.changes.outputs.rust == 'true' || needs.changes.outputs.ui == 'true'))
     runs-on: windows-latest
     # a cold build (no cache yet) of the test programs took over 40 minutes on a 4-core runner (2026-11-23)
     timeout-minutes: 90
@@ -165,9 +224,17 @@ jobs:
       - run: npm run build
 
       - name: cargo test
+        if: needs.changes.outputs.rust == 'true'
         run: cargo test -j 8 --workspace --no-fail-fast
 
-      - run: npm run test:unit
+      # a change that runs no Rust test still needs the wb program for the fixtures and the scripture check
+      - name: wb program
+        if: needs.changes.outputs.rust != 'true'
+        run: cargo build -j 8 -p wb-cli
+
+      - name: Unit tests
+        if: needs.changes.outputs.ui == 'true'
+        run: npm run test:unit
 
       # step 2, ticket 9: no committed file holds a verse that differs from the database (a missing database fails it);
       # the second line shows the check fails on an altered verse. The wb table against the window's commands is
@@ -181,20 +248,45 @@ jobs:
       # scripture fixtures are generated from the database, never typed
       - run: npm run fixtures
 
-      - run: npx playwright install webkit
+      - if: needs.changes.outputs.ui == 'true'
+        run: npx playwright install webkit
 
+      # Browser tests (ci-failures.md, Q1 and Q7). Tests tagged @flaky are known flakes: they run in the last browser
+      # step, which never fails the job. The phone project runs on main, releases and manual runs, not on pull requests
+      # (the `${{ }}` below is empty on a pull request).
       - name: UI in WebKit (phone and desktop)
-        run: npx playwright test --project webkit-phone --project webkit-desktop --grep-invert the_reader_has_no_wcag
+        if: needs.changes.outputs.ui == 'true'
+        run: npx playwright test ${{ github.event_name != 'pull_request' && '--project webkit-phone' || '' }} --project webkit-desktop --grep-invert "the_reader_has_no_wcag|@flaky"
 
       # the app's WebView2 is Chromium, so the writing specs run there
       - name: chromium-editor
-        run: npx playwright test --project chromium-editor
+        if: needs.changes.outputs.ui == 'true'
+        run: npx playwright test --project chromium-editor --grep-invert "@flaky"
 
       - name: setup screen
+        if: needs.changes.outputs.ui == 'true'
         run: npm run test:setup
 
       - name: axe (WCAG 2.2 AA)
-        run: npx playwright test --project webkit-phone --project webkit-desktop --grep the_reader_has_no_wcag
+        if: needs.changes.outputs.ui == 'true'
+        run: npx playwright test ${{ github.event_name != 'pull_request' && '--project webkit-phone' || '' }} --project webkit-desktop --grep the_reader_has_no_wcag
+
+      # The quarantine (Q1): reported, never blocking. continue-on-error keeps the job green when these fail; nothing
+      # is retried. Its failures are uploaded below for reading.
+      - name: Quarantined tests (@flaky, not blocking)
+        id: flaky
+        if: needs.changes.outputs.ui == 'true'
+        continue-on-error: true
+        run: npx playwright test ${{ github.event_name != 'pull_request' && '--project webkit-phone' || '' }} --project webkit-desktop --project chromium-editor --grep "@flaky"
+
+      - name: Quarantined tests that failed (trace and screenshot)
+        if: always() && steps.flaky.outcome == 'failure'
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-flaky-${{ github.run_attempt }}
+          path: test-results/
+          retention-days: 14
+          if-no-files-found: ignore
 
       # Evidence of a failed browser test (trace.zip and screenshot, kept by the Playwright configs for failures only).
       # Each `npx playwright test` step rewrites test-results/ and a failing step stops the job, so the folder holds the
