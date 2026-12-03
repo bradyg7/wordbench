@@ -1317,7 +1317,8 @@ ${l}` : ''}`;
             if (!l2.value.trim() && line.value) { l2.focus(); insertPlain(l2, line.value); }
             into = l2;
           }
-          into.focus();
+          // the caret goes to the end explicitly: focus() alone leaves it at the start when something else (the title) held it meanwhile
+          into.setSelectionRange(into.value.length, into.value.length);
           if (typed) insertPlain(into, typed);
         });
       } else if (ev.key === 'Enter' && ev.shiftKey && !mod) { ev.preventDefault(); insertBreak(line); }
