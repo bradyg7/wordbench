@@ -9,6 +9,9 @@ const fixture = (name: string) => JSON.parse(readFileSync(`ui/public/fixtures/wb
 const verse11: string = fixture('scripture-numbers-25-11').verses[0].text;
 const chapter25: { v: number; text: string }[] = fixture('scripture-numbers-25').verses;
 
+// The refs route below calls page.evaluate; one still in flight when a test ends would fail it with "Test ended", so drop the routes first.
+test.afterEach(async ({ page }) => { await page.unrouteAll({ behavior: 'ignoreErrors' }); });
+
 const bodies = [{ kind: 'paragraph', text: 'Zeal in a plain line' }, { kind: 'paragraph', text: 'Also Numbers 25:11 here' }];
 
 async function openPage(page: Page, at = 'NUM.26') {
