@@ -30,7 +30,7 @@ pub type Rec = Map<String, Value>;
 pub const COLORS: &[&str] = &["yellow", "green", "blue", "pink", "orange"];
 pub const PALETTE_MAX: usize = 8;
 pub const ANCHORS_MARK: &str = "<!-- anchors -->";
-/// What a set can hold. `document` (a record in documents/, R2) is new here: docs/archive/2026-11-10/docs/redesign-R2.md section 4 says how set files without it are read.
+/// What a set can hold. `document` (a record in documents/, R2) is new here; set files made before it hold none of that kind and read as they are (docs/archive/2026-11-10/docs/redesign-R2.md section 4).
 pub const SET_KINDS: &[&str] = &[
     "pane", "thread", "place", "note", "lesson", "pdf", "document", "sitting",
 ];

@@ -5,7 +5,7 @@
 //!                    `updated`, and `context`: what was on screen when it was written: size, panes, place, version, build)
 //!                    and the person's text after it.
 //!
-//! The folder sits beside notes/, not inside it: the Notebook does not list findings, and the store's own folders are
+//! The folder sits beside notes/, not inside it: the Notebook does not list findings, and the store's content folders are
 //! notes/, threads/, trails/, highlights/ and sets/. A finding deleted goes to `.trash/`, as notes do.
 //!
 //! findings/<id>/    the files attached to a finding (debug round C1, finding b737): examples, screenshots, a PDF. They are
