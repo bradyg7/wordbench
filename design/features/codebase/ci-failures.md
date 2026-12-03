@@ -1,0 +1,48 @@
+# Ending the CI failures
+
+Part of map issue [#69](https://github.com/bradyg7/wordbench/issues/69)'s fixes ([README](README.md), Q6 as amended).
+A decision about how the tests run, not a design the person sees: no prototype, no *what must be true* items.
+
+## Why
+
+On 2026-12-02 and 2026-12-03 every full CI run hit at least one flaky browser test, a different one each time, none in the
+code the pull request changed: the phone hold test (fixed, #72), the Notebook not opening after a forced rail click
+(not reproduced in 432 local runs), `chip_while_writing` (a route callback outliving its test, fixed in #76),
+`at_verse_chip_popup`, `updates.spec` "Check now", `marks-phone` arrows. With about 550 browser tests, rare flakes add
+up to a red run nearly every time, and a suite that is always red teaches everyone to ignore it. Most of these tests
+exercise the retired window (rail, dock, Notebook pane) that the new shell deletes (#69 Q3). CI also ran every suite
+for every change: a pull request of Rust comments ran all the browser tests.
+
+## Decisions (2026-12-03; the person: "yes to all")
+
+1. **Q1. Quarantine.** A known flaky test is tagged `@flaky`. CI runs the tagged tests in their own job, reported but
+   not blocking a merge; everything else blocks. A test leaves quarantine only when fixed and passing 20 times in a
+   row under load. Each quarantined test keeps its parking-lot row. Nothing is retried until it passes.
+2. **Q2. A weekly flake job.** Once a week CI runs the whole browser suite several times over, with traces. A test that
+   fails once is noted; a test that fails again and again is fixed or quarantined. The person: only the ones that
+   consistently flake need fixes.
+3. **Q3. The retired window's flakes are not fixed.** Tests of the rail, dock and Notebook pane stay quarantined until
+   the new shell deletes them. Tests that survive the rebuild (the editor, the reader) are fixed, from a trace.
+4. **Q4. A stability bar for new tests.** A new test (the new shell's first) passes 20 times in a row under load before
+   its ticket is done, and uses no forced clicks, fixed sleeps, or route stand-ins that read the page. Written in
+   `CODING_STANDARDS.md`; the reviewer agent checks it.
+5. **Q5. Order.** #75 (traces of failures) merges first; then ticket A, then ticket B; then cleanup 1's ticket 2.
+6. **Q6. A pull request runs the suites for what it changes.** `crates/**` runs the Rust tests, clippy and the `wb` CLI
+   tests; `ui/**` runs the browser tests; `app/src-tauri/**` runs the Rust tests and the app build; CI, test configs,
+   `package.json` or `Cargo.lock` run everything; docs, design and the site run nothing (as before). Main and every
+   release still run everything.
+7. **Q7. The phone tests leave pull-request runs.** The phone is deferred, the desktop first (principles, conflict 22).
+   `webkit-phone` runs only in the weekly job until the new shell deletes the old window; phone tests return with the
+   phone's form.
+8. **Q8. Two tickets**, each its own `fix/` branch and pull request.
+
+The person also asked to drop the Edge tests. They stay: the Windows app's window is drawn by WebView2, Edge's engine,
+so `chromium-editor` is the closest test to the installed app (`docs/agents/how-work-is-done.md`). The WebKit desktop
+tests are Safari's engine, a Mac build's; whether they keep running on pull requests is Q9, open.
+
+## Tickets
+
+| Ticket | What | Proven by | Blocked by |
+|---|---|---|---|
+| A | Q1 quarantine (the `@flaky` tag, a non-blocking job, the known flakes tagged), Q7 phone tests off pull requests, Q6 suites by changed files | a pull request touching only `crates/` runs no browser test; one touching only `ui/` runs no Rust test; main runs all; a tagged test failing does not fail the blocking job | #75 |
+| B | Q2 weekly flake job, Q4 the stability bar in `CODING_STANDARDS.md` and the reviewer's checks | a manual run of the weekly job lists each test's failures out of N | A |
