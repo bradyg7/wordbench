@@ -196,6 +196,18 @@ jobs:
       - name: axe (WCAG 2.2 AA)
         run: npx playwright test --project webkit-phone --project webkit-desktop --grep the_reader_has_no_wcag
 
+      # Evidence of a failed browser test (trace.zip and screenshot, kept by the Playwright configs for failures only).
+      # Each `npx playwright test` step rewrites test-results/ and a failing step stops the job, so the folder holds the
+      # failing step's results. test-results/ is git-ignored, so the clean-tree step below is unaffected.
+      - name: Playwright failures (trace and screenshot)
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-failures-${{ github.run_attempt }}
+          path: test-results/
+          retention-days: 14
+          if-no-files-found: ignore
+
       # step 2, ticket 8: a run must leave every committed file as it found it (scripts/clean-tree.mjs)
       - name: The run changed no committed file
         if: ${{ !cancelled() }}
