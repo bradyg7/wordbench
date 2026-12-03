@@ -43,6 +43,18 @@ tests are Safari's engine, a Mac build's.
 9. **Q9.** The Mac build is used too (the person, 2026-12-03), so the WebKit desktop tests keep running on pull requests
    that touch `ui/**`, beside the Edge tests. Only the phone tests leave (Q7).
 
+## Known flakes for ticket A to tag
+
+Each gets its parking-lot row (once #76's rows are on main) and the `@flaky` tag; the traces are in the named runs'
+`playwright-failures-*` artifacts.
+
+- `updates.spec.ts:141` "Check now": the answer text stays empty (phone and desktop; parked 2026-11-24; run 47024970148).
+- `updates.spec.ts:282` "Stop gives the download up": a click times out at 30 s (desktop; first seen run 47024970148).
+- `marks-phone.spec.ts:262` arrows on a phone (run 47019731811).
+- `writing.spec.ts` `new_page_keeps_every_line_after_enter`: the Notebook pane does not open (Edge; parked).
+- `atlink.spec.ts` `at_verse_chip_popup`: the panel is not visible after the chip tap (phone; parked).
+- `blockhandle.spec.ts:178`, `notebook-lists.spec.ts:101`: fail only under load locally.
+
 ## Tickets
 
 | Ticket | What | Proven by | Blocked by |
