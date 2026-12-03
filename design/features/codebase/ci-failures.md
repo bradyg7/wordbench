@@ -15,7 +15,7 @@ for every change: a pull request of Rust comments ran all the browser tests.
 
 ## Decisions (2026-12-03; the person: "yes to all")
 
-1. **Q1. Quarantine.** A known flaky test is tagged `@flaky`. CI runs the tagged tests in their own job, reported but
+1. **Q1. Quarantine.** A known flaky test is tagged `@flaky`. CI runs the tagged tests in a last step of their own (built as a step, not a job), reported but
    not blocking a merge; everything else blocks. A test leaves quarantine only when fixed and passing 20 times in a
    row under load. Each quarantined test keeps its parking-lot row. Nothing is retried until it passes.
 2. **Q2. A weekly flake job.** Once a week CI runs the whole browser suite several times over, with traces. A test that

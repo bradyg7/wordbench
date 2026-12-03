@@ -28,7 +28,7 @@ must pass.
 ## How CI chooses what to run
 
 A pull request runs only the suites for the files it changes (`.github/workflows/ci.yml`, the `changes` job). Changes
-under `crates/` or `app/src-tauri/` run the Rust tests, clippy and the `wb` tests; changes under `ui/` run the browser
+under `crates/` or `app/src-tauri/`, or to `Cargo.toml`, run the Rust tests, clippy and the `wb` tests; changes under `ui/` run the browser
 tests (Edge's `chromium-editor` and WebKit's `webkit-desktop`). Any other changed file (the CI files, the Playwright
 configs, `package.json`, the lock files, `scripts/`, `datasets/`, a new folder) runs both, so nothing is silently
 untested; `docs/releases/` counts as Rust, because `wb-core`'s build reads it. A change to only docs, design, Markdown
