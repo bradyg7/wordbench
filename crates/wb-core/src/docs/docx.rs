@@ -1,6 +1,5 @@
-//! A Word document (.docx) from a plan's paragraphs, written as Office Open XML: the parts the Python app had WordCraft
-//! make (craft_render.Doc). All paragraph formatting lives in named styles (Title, Heading 1, Scripture Reference, Slide
-//! Cue …), so a person can restyle a finished document in one place, as before; character formatting (a verse number, a
+//! A Word document (.docx) from a plan's paragraphs, written as Office Open XML: the parts a Word document has. All paragraph formatting lives in named styles (Title, Heading 1, Scripture Reference, Slide
+//! Cue …), so a person can restyle a finished document in one place; character formatting (a verse number, a
 //! Hebrew word) is set on the runs.
 //!
 //! `file_text` reads a finished file's text back from the file itself, a line per paragraph, for the check that every

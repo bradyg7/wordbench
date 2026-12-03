@@ -1,9 +1,8 @@
-//! The study folder, read and written in the Python app's formats (`workbench/study.py`), so both apps can open it:
+//! The study folder, read and written in its own formats (issue #68 decides any change to them):
 //!
 //! ```text
 //! notes/<CODE>/<id>.md      one note per file (notes about an original word live in notes/_words/)
-//! notes/_inbox/<id>.md      the Notebook's notes with no place yet (new in the Rust app; the Python app skips them,
-//!                           as it skips any note without an anchor)
+//! notes/_inbox/<id>.md      the Notebook's notes with no place yet (a note without an anchor is skipped by the place lists)
 //! notes/_days/<day>.md      today's page: one note per day, no anchor (new in the Rust app; skipped the same way)
 //! highlights/<CODE>.json    colored anchors, one file per book
 //! threads/<slug>.md         a named set of anchors with the person's note
@@ -15,7 +14,7 @@
 //!                           or at once with Erase now
 //! ```
 //!
-//! Records are JSON objects with their keys in the order the files have them, as the Python app holds them in dicts.
+//! Records are JSON objects with their keys in the order the files have them, so a rewrite never reshuffles the person's files.
 //! A `Store` reads the folder when it is opened (a `wb` command opens one each run).
 
 use crate::anchors;
@@ -31,13 +30,12 @@ pub type Rec = Map<String, Value>;
 pub const COLORS: &[&str] = &["yellow", "green", "blue", "pink", "orange"];
 pub const PALETTE_MAX: usize = 8;
 pub const ANCHORS_MARK: &str = "<!-- anchors -->";
-/// What a set can hold. `document` (a record in documents/, R2) is new here: the Python app passes over it when it reads a
-/// set, and drops it if it rewrites that set (docs/archive/2026-11-10/docs/redesign-R2.md section 4).
+/// What a set can hold. `document` (a record in documents/, R2) is new here; set files made before it hold none of that kind and read as they are (docs/archive/2026-11-10/docs/redesign-R2.md section 4).
 pub const SET_KINDS: &[&str] = &[
     "pane", "thread", "place", "note", "lesson", "pdf", "document", "sitting",
 ];
 
-/// A request the person can fix (the Python app's BadStudy, sent with status 400).
+/// A request the person can fix (the error the window shows as a message).
 pub fn bad(msg: impl Into<String>) -> Error {
     Error(msg.into())
 }
@@ -74,7 +72,7 @@ pub fn new_id(prefix: &str) -> String {
 
 // ---- the files' text forms ------------------------------------------------------------------------------------------
 
-/// `json.dumps(v, ensure_ascii=False)`: Python's separators, ", " and ": ".
+/// JSON with ", " and ": " as separators and non-ASCII text as it is: the way the study files are written (a study-folder format, see the top of this file).
 pub fn py_dumps(v: &Value) -> String {
     struct Py;
     impl serde_json::ser::Formatter for Py {
@@ -197,7 +195,7 @@ pub fn s(r: &Rec, k: &str) -> String {
     }
 }
 
-/// A name → the file name the Python app makes for it.
+/// A name → the file name made for it (the study folder's format).
 fn slug_base(name: &str, fallback: &str) -> String {
     let mut out = String::new();
     let mut dash = false;
@@ -218,7 +216,7 @@ fn slug_base(name: &str, fallback: &str) -> String {
     }
 }
 
-/// Up to `n` characters (Python's s[:n]).
+/// Up to `n` characters (by characters, not bytes).
 pub fn cut(s: &str, n: usize) -> String {
     s.chars().take(n).collect()
 }
@@ -258,7 +256,7 @@ enum Kind {
     Day,
 }
 
-/// Inbox notes live in notes/_inbox/, inside the notes folder the Python app reads (it skips them: no anchor).
+/// Inbox notes live in notes/_inbox/, inside the notes folder (the place lists skip them: no anchor).
 fn in_inbox(p: &Path) -> bool {
     p.parent()
         .and_then(|d| d.file_name())
@@ -267,7 +265,7 @@ fn in_inbox(p: &Path) -> bool {
 
 pub const INBOX: &str = "_inbox";
 
-/// Notes on a thread and on no place live in notes/_threads/ (the Python app skips them too: no anchor).
+/// Notes on a thread and on no place live in notes/_threads/ (the place lists skip them too: no anchor).
 pub const ON_THREADS: &str = "_threads";
 
 fn on_threads(p: &Path) -> bool {
@@ -276,7 +274,7 @@ fn on_threads(p: &Path) -> bool {
         .is_some_and(|n| n == ON_THREADS)
 }
 
-/// Today's page and the days before it live in notes/_days/<YYYY-MM-DD>.md (the Python app skips them: no anchor).
+/// Today's page and the days before it live in notes/_days/<YYYY-MM-DD>.md (the place lists skip them: no anchor).
 pub const DAYS: &str = "_days";
 
 fn in_days(p: &Path) -> bool {
@@ -303,8 +301,8 @@ fn note_kind(p: &Path) -> Kind {
     }
 }
 
-/// Every place a note has: its anchor (where its file lives) and any more it was given (`also`, new in the Rust app;
-/// the Python app keeps the field and shows the note at its anchor only).
+/// Every place a note has: its anchor (where its file lives) and any more it was given (`also`, new in the Rust app, kept in the note's
+/// front matter).
 pub fn places_of(n: &Rec) -> Vec<String> {
     let mut v = vec![];
     if !s(n, "anchor").is_empty() {
@@ -334,8 +332,7 @@ pub fn threads_of(n: &Rec) -> Vec<String> {
 
 /// A page's place in the Notebook's tree (W3 of "The Notebook as a workspace", 2026-11-07): the page it is inside
 /// (`parent`, its id), its place among the pages beside it (`order`) and its place in Pinned (`pinned`, a number, absent
-/// when not pinned; the person's choice). New front-matter fields: the Python app keeps them when it rewrites a note and
-/// passes over them otherwise. They go with a note wherever its file moves.
+/// when not pinned; the person's choice). New front-matter fields. They go with a note wherever its file moves.
 ///
 /// W5, templates (2026-11-07): a template is a note with `template: true`; its settings are `new_name` (the name new
 /// pages get, with blanks: `Chapter study: {place}`), `asks` (`place` when it asks for one) and `goes_in` (the id of the
@@ -380,7 +377,7 @@ const TRACKED: &[(Kind, &str, &str, bool)] = &[
 
 type Sig = (u128, u64); // modified time in ns, size
 
-/// The person's files, held in memory and kept in step with them (the Python app's `Study`). Each tracked file is read
+/// The person's files, held in memory and kept in step with them (`Store`). Each tracked file is read
 /// once; afterwards only a file whose time or size changed is read again. What the store writes it takes in at once
 /// (reading back the one file it wrote). Files changed from outside (hand edits, git pull) are noticed by `refresh`,
 /// which looks at the folder at most every `recheck`.
@@ -476,7 +473,7 @@ fn comparable(p: &Path) -> PathBuf {
     }
 }
 
-/// Files of a folder in name order (as the Python app's scandir returns them on Windows), optionally in subfolders.
+/// Files of a folder sorted by file name, so the files are read in a fixed order, optionally in subfolders.
 fn files(dir: &Path, ending: &str, deep: bool) -> Vec<PathBuf> {
     let Ok(rd) = fs::read_dir(dir) else {
         return vec![];
@@ -598,8 +595,8 @@ impl Store {
         }
     }
 
-    /// Read one file into memory. What it holds goes to the end of its kind, as a Python dict re-insert does (that order
-    /// decides ties between equal times).
+    /// Read one file into memory. What it holds goes to the end of its kind: lists sorted by time keep that
+    /// order for equal times.
     fn load_file(&mut self, path: &Path, sig: Sig, kind: Kind) {
         self.drop_file(path);
         let Some(text) = read(path) else { return };
@@ -1173,7 +1170,7 @@ impl Store {
     }
 
     /// Give an Inbox note its place: a note moves to notes/<BOOK>/ (or notes/_words/ for H7065), a question becomes a
-    /// trail (trails/), both in the Python app's formats, keeping the id and the day it was written. `anchor` is
+    /// trail (trails/), both in the study folder's formats, keeping the id and the day it was written. `anchor` is
     /// canonical; `kind`, `quote` and `strong` come from resolving it against the text.
     pub fn place_jot(
         &mut self,
@@ -1314,7 +1311,7 @@ impl Store {
 
     /// Write a day's page: the whole text (`append` false), or a paragraph added after what is there. The page is made
     /// the first time something is written in it; its header is an id, the day, its kind and the times (no anchor, so
-    /// the Python app passes over it). Emptying a page sends it to .trash. → the page, or None once emptied.
+    /// the place lists skip it). Emptying a page sends it to .trash. → the page, or None once emptied.
     pub fn write_day(&mut self, day: &str, text: &str, append: bool) -> Result<Option<Rec>> {
         self.write_day_body(day, text, append, false)
     }
@@ -1700,7 +1697,7 @@ impl Store {
 
     // ---- the trash: deleted files wait in .trash; notes and questions are erased after TRASH_DAYS ----
 
-    /// When a file in .trash was deleted, from its name (20261103-213450-n_….md, UTC; both apps name them so).
+    /// When a file in .trash was deleted, from its name (20261103-213450-n_….md, UTC: the names .trash files already have).
     fn trashed_at(name: &str) -> Option<chrono::NaiveDateTime> {
         chrono::NaiveDateTime::parse_from_str(name.get(..15)?, "%Y%m%d-%H%M%S").ok()
     }
@@ -2600,7 +2597,7 @@ mod tests {
     }
 
     #[test]
-    fn python_separators() {
+    fn json_separators_match_the_existing_files() {
         assert_eq!(
             py_dumps(&json!({"key": "i1", "kind": "place", "params": {"a": [1, 2]}})),
             r#"{"key": "i1", "kind": "place", "params": {"a": [1, 2]}}"#

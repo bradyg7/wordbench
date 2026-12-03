@@ -1,6 +1,6 @@
 //! `wb`: every Bible Workbench feature from a command line, so an AI (or the person, in a terminal) can do anything the
-//! window does. The same commands, arguments and output as the Python app's `wb` (docs/archive/2026-11-10/docs/PLAN.md section 2.2): JSON unless a
-//! command prints text; `--json` forces JSON. Errors go to standard error as `error: ...`, with exit code 1.
+//! window does. Output is JSON unless a command prints text (`--json`
+//! forces JSON); the commands and arguments are specified in docs/archive/2026-11-10/docs/PLAN.md section 2.2. Errors go to standard error as `error: ...`, with exit code 1.
 //!
 //! The command table is a library so that the window runs the same table in-process (`run` with `Ctx::lent`): the UI
 //! and `wb` are one set of actions.
@@ -234,8 +234,7 @@ pub fn run(ctx: &Ctx<'_>, argv: &[String]) -> Result<(Out, bool), Fail> {
         argv.to_vec()
     };
     let all = commands();
-    // R1: a note is a page. `wb page show`, `wb page text` … are `wb note …` under the new name (`wb note` stays, as the Python
-    // `wb` has it); a `wb page` command of its own (tree, new, blocks …) is never taken for a note's.
+    // R1: a note is a page. `wb page show`, `wb page text` … are `wb note …` under the new name (`wb note` stays too); a `wb page` command of its own (tree, new, blocks …) is never taken for a note's.
     // `wb page text ID` is the page's contents (notebook row 33); with new text after the id (`wb page text ID "new text"`, `-` for standard input) it is the note's, as before
     let writes_text = argv.len() >= 4
         && argv[0] == "page"

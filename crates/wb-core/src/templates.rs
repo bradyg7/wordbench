@@ -1,7 +1,7 @@
 //! Templates (W5 of "The Notebook as a workspace", 2026-11-07; sheets W6.1 to W6.3 of docs/archive/2026-11-10/docs/workspace-design.md).
 //!
 //! A template is an ordinary note with `template: true` in its front matter: a page with no place (in `notes/_inbox/`,
-//! so the Python app passes over it as it does every page, and Obsidian opens it as a note). The Notebook leaves
+//! so the place lists pass over it as they do every page, and Obsidian opens it as a note). The Notebook leaves
 //! templates out of Pages, Places, its lists and search, and lists them under Templates. Its settings are front-matter
 //! fields too: `new_name` (the name new pages get), `asks: place` (it asks for a place) and `goes_in` (the page new pages
 //! go inside; absent: Pages). The Notebook starts with no templates (the person's choice, 2026-11-07): + makes one, and

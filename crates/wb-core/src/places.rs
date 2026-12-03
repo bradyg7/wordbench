@@ -1,6 +1,5 @@
-//! Bible references as typed: "John 3:16", "Num 25:10-26:4", "Rom 5-8", "Jude", "1 cor 13:4-7". The same rules as the
-//! Python app's `workbench/refs.py` (and `parseSpan` / `matchBook` in its web/commands.js), so a reference means the same
-//! thing everywhere. One parser now, where the Python app had two kept equal by a test.
+//! Bible references as typed: "John 3:16", "Num 25:10-26:4", "Rom 5-8", "Jude", "1 cor 13:4-7". One parser reads them for
+//! every part of the app, so a reference means the same thing everywhere.
 
 use crate::bible::Book;
 use crate::{Error, Result};
@@ -238,7 +237,7 @@ pub fn span_anchor(s: &Span) -> Option<String> {
     None
 }
 
-/// Groups of books (the Python app's web/groups.js): key, first and last book id, other names.
+/// Groups of books a scope can name (pentateuch, gospels …): key, first and last book id, other names.
 pub const GROUPS: &[(&str, u32, u32, &[&str])] = &[
     ("pentateuch", 1, 5, &["torah", "law", "moses"]),
     ("history", 6, 17, &["historical"]),
@@ -262,7 +261,7 @@ pub fn scope_of(token: &str, books: &[Book]) -> Result<String> {
     if t == "all" || t.is_empty() {
         return Ok("all".into());
     }
-    // already a scope: book ids joined by commas, as the window passes it on (the Python app's wb refused these)
+    // already a scope: book ids joined by commas, as the window passes it on
     let ids: Vec<&str> = token.split(',').map(str::trim).collect();
     if ids.iter().all(|x| {
         x.parse::<u32>()
@@ -359,9 +358,9 @@ mod tests {
         assert_eq!(scope_of("num", &bs).unwrap(), "4");
     }
 
-    /// The Python app's own answers for its test cases (crates/wb-core/tests/refs-cases.json, made by its refs.py).
+    /// Every reference in crates/wb-core/tests/refs-cases.json has its saved answer.
     #[test]
-    fn same_as_the_python_app() {
+    fn references_match_the_saved_cases() {
         let bs = books();
         let cases: serde_json::Value =
             serde_json::from_str(include_str!("../tests/refs-cases.json")).unwrap();
