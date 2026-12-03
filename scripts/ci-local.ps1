@@ -83,10 +83,12 @@ $steps = @(
   @{ Job = 'full'; Name = 'build-dictionary'; Run = { python scripts/build-dictionary.py } }
   @{ Job = 'full'; Name = 'fixtures'; Run = { npm run fixtures } }
   @{ Job = 'full'; Name = 'playwright install webkit'; Run = { npx playwright install webkit } }
-  @{ Job = 'full'; Name = 'UI in WebKit'; Run = { npx playwright test --project webkit-phone --project webkit-desktop --grep-invert the_reader_has_no_wcag } }
-  @{ Job = 'full'; Name = 'chromium-editor'; Run = { npx playwright test --project chromium-editor } }
+  @{ Job = 'full'; Name = 'UI in WebKit'; Run = { npx playwright test --project webkit-phone --project webkit-desktop --grep-invert 'the_reader_has_no_wcag|@flaky' } }
+  @{ Job = 'full'; Name = 'chromium-editor'; Run = { npx playwright test --project chromium-editor --grep-invert '@flaky' } }
   @{ Job = 'full'; Name = 'setup screen'; Run = { npm run test:setup } }
   @{ Job = 'full'; Name = 'axe (WCAG 2.2 AA)'; Run = { npx playwright test --project webkit-phone --project webkit-desktop --grep the_reader_has_no_wcag } }
+  # the quarantine (ci-failures.md, Q1): reported, never blocking, like ci.yml's continue-on-error step
+  @{ Job = 'full'; Name = 'Quarantined tests (@flaky, not blocking)'; NonBlocking = $true; Run = { npx playwright test --project webkit-phone --project webkit-desktop --project chromium-editor --grep '@flaky' } }
   @{ Job = 'full'; Name = 'The run changed no file'; Run = { Test-CleanTree } }
 )
 
@@ -104,8 +106,9 @@ for ($i = 0; $i -lt $steps.Count; $i++) {
   $code = $LASTEXITCODE
   $t.Stop()
   $ok = ($code -eq 0)
-  $results += [pscustomobject]@{ '#' = $n; Job = $s.Job; Step = $s.Name; Result = $(if ($ok) { 'passed' } else { "FAILED ($code)" }); Minutes = [math]::Round($t.Elapsed.TotalMinutes, 1) }
-  if (-not $ok) { $failed = $n; break }
+  $label = if ($ok) { 'passed' } elseif ($s.NonBlocking) { "failed ($code), not blocking" } else { "FAILED ($code)" }
+  $results += [pscustomobject]@{ '#' = $n; Job = $s.Job; Step = $s.Name; Result = $label; Minutes = [math]::Round($t.Elapsed.TotalMinutes, 1) }
+  if (-not $ok -and -not $s.NonBlocking) { $failed = $n; break }
 }
 for ($j = $results.Count; $j -lt $steps.Count; $j++) {
   $results += [pscustomobject]@{ '#' = $j + 1; Job = $steps[$j].Job; Step = $steps[$j].Name; Result = 'not run'; Minutes = '' }
