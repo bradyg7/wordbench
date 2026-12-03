@@ -231,7 +231,7 @@ pub fn theme_keys() -> String {
 // ---- structures -------------------------------------------------------------------------------------------------------
 
 /// A structure: its label (also the start of the file's name), what it can be made from, its words
-/// about it, and whether this app makes it yet (tier 4: the Speaker Script and Verse by Verse; the rest in phase 5).
+/// about it, and whether this app makes it yet (`made_here`; a structure it does not make is refused with `not_made_yet`).
 pub struct Structure {
     pub key: &'static str,
     pub label: &'static str,
@@ -316,8 +316,8 @@ pub fn structure_of(to: &str, name: Option<&str>, source: &str) -> Result<&'stat
             .map(|s| s.key)
             .collect();
         return Err(Error(format!(
-            "This app does not make the {} layout yet. Here: --structure {}.",
-            st.label,
+            "{} Here: --structure {}.",
+            not_made_yet(st.label),
             here.join(" or ")
         )));
     }
@@ -1176,8 +1176,8 @@ pub fn plan_of_blocks(
             })
             .collect()),
         _ => Err(Error(format!(
-            "This app does not make the {} layout yet, so it has no plan for it.",
-            structure_label(to, structure)
+            "{} It has no plan for it.",
+            not_made_yet(structure_label(to, structure))
         ))),
     }
 }
@@ -1214,6 +1214,12 @@ fn from_script(
         out.extend((0..3).map(|_| plain("Write Line", "")));
     }
     out
+}
+
+/// The one refusal for a layout this app does not make yet (the person's decision C2 of the codebase design): every
+/// place that turns such a layout away says it in these words, and may add a suffix after them.
+pub fn not_made_yet(label: &str) -> String {
+    format!("This app does not make the {label} layout yet.")
 }
 
 pub fn structure_label(to: &str, structure: &str) -> &'static str {

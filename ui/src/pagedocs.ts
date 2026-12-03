@@ -118,7 +118,7 @@ export async function makeFromPage(pageId: string) {
         cb.disabled = !made;
         cb.onchange = () => { want[to] = cb.checked; opt.classList.toggle('on', cb.checked); next.disabled = !want.word && !want.pdf; };
         const t = h('div');
-        t.append(h('div', 'pd-opt-name', made ? s.label : `${s.label} · phase 5`), h('div', 'muted small', s.about));
+        t.append(h('div', 'pd-opt-name', made ? s.label : `${s.label} · not made yet`), h('div', 'muted small', s.about));
         opt.append(cb, t);
         c.append(opt);
       }
@@ -192,7 +192,7 @@ export async function makeFromPage(pageId: string) {
     }
     if (!parts.rows.length) list.append(h('p', 'muted small', 'The page has nothing under its title yet: the documents would hold its title only.'));
     const note = h('div', 'pd-note muted small');
-    note.append(icon('file'), h('span', '', 'The document is planned from the page each time it is made, the way the Python app plans one from a thread; nothing is copied into the page, and scripture comes from the database only.'));
+    note.append(icon('file'), h('span', '', 'The document is planned from the page each time it is made, the way a thread’s is; nothing is copied into the page, and scripture comes from the database only.'));
     const foot = h('div', 'plan-modal-foot pd-parts-foot');
     const go = button('btn primary pd-make', 'Make them', () => void makeThem(go));
     const previews = h('div', 'pd-part-previews');
@@ -262,7 +262,7 @@ export async function makeFromPage(pageId: string) {
       }
     } else if (ok.length) checked.append(h('div', 'muted small', 'No scripture in it: there were no verses to check.'));
     const note = h('div', 'pd-note muted small');
-    note.append(icon('file'), h('span', '', `Kept in documents/ as page-${pageId}-script.json and page-${pageId}-verse.json, with the plan and file fingerprints, as the thread’s are. The Python app passes over them, as it does the thread’s PDF pages.`));
+    note.append(icon('file'), h('span', '', `Kept in documents/ as page-${pageId}-script.json and page-${pageId}-verse.json, with the plan and file fingerprints, as the thread’s are. A thread’s PDF pages are kept the same way.`));
     const foot = h('div', 'plan-modal-foot');
     const folder = button('btn pd-folder', 'Show in folder', () => void wb(['docs', 'reveal', ok[0]?.r.id]).catch(x => toast(String(x))));
     folder.disabled = !ok.length;

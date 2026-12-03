@@ -442,7 +442,7 @@ function layout(a: any): Promise<string> {
 async function applyLayout(a: any): Promise<string> {
   if (a.action === 'list') return `Layouts: ${(await wb(['layout', 'list'])).map((l: any) => l.name ?? l).join(', ') || 'none'}`;
   if (a.action === 'save') {
-    // kept as the Rust window's own description of its panes (the Python app's dockview layouts are not read)
+    // kept as the Rust window's own description of its panes (a layout another app saved is not read)
     const saved = dock.snapshot();
     await wb(['layout', 'save', a.name], JSON.stringify(saved));
     return `Layout ${a.name}: ${saved.panes.length} panes`;

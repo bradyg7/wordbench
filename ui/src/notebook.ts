@@ -2266,7 +2266,7 @@ ${l}` : ''}`;
     }
     if (!ts.length) list.append(h('p', 'muted nb-empty', 'No templates yet. A new template starts an empty one; on any page, ⋯ → Save as a template copies it.'));
     const note = h('div', 'nb-tpl-note muted small');
-    note.append(icon('notebook', 14), h('span', '', 'Templates are notes like any other (template: true), so the Python app and Obsidian open them; the Notebook leaves them out of Pages, Places and search unless asked.'));
+    note.append(icon('notebook', 14), h('span', '', 'Templates are notes like any other (template: true), so Obsidian opens them too; the Notebook leaves them out of Pages, Places and search unless asked.'));
     return [head, h('h2', 'nb-title', 'Templates'), how, list, note];
   }
 

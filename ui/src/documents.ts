@@ -29,7 +29,7 @@ const STATES: Record<string, [string, string]> = {
   gone: ['Its source is gone', 'muted'],
   unreadable: ['Cannot read its source', 'warn'],
   forgotten: ['Not kept up to date', 'muted'],
-  elsewhere: ['Kept by the Python app', 'muted'],
+  elsewhere: ['Not made by this app', 'muted'],
 };
 
 const when = (iso: string) => {
