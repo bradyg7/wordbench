@@ -1,5 +1,4 @@
-//! Reading progress and reading plans, as plain files in the study folder (new in the Rust app; the Python app has no
-//! counterpart, so these files are only read here):
+//! Reading progress and reading plans, as plain files in the study folder (only this app reads these files):
 //!
 //! ```text
 //! reading/log.jsonl          one line per chapter read: {"t": time, "ch": "NUM.25", "plan": "" or a plan's id}

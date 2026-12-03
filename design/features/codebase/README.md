@@ -86,6 +86,41 @@ The issue asked for `/improve-codebase-architecture` on the whole codebase. That
 session, so the survey above used `/codebase-design`'s terms instead (module, interface, depth, seam), with the scope
 as the measure. The skill's module-by-module candidates come in step 2.
 
+## Cleanup 1: the Python app's leftover rules
+
+Q5's first candidate. On main at 9a8c610, "Python" appears on 104 lines in 26 wb-core files, of five kinds:
+
+- **A. Words only.** Comments that give "as the Python app" as a rule's reason. Most of the 104.
+- **B. Behaviour kept only to match it, not a file format.** `anchors::py_repr` (how error messages quote text);
+  `python_reads` in `wb study check`; "made by the Python app until phase 5" messages (`docs/mod.rs`, `docs/plan.rs`);
+  the manual's "use python wb.py" (`manual.json`); two Guide sentences (`guide.rs`).
+- **C. Study-folder formats** (`store::py_dumps`, file names, record key order, the documents' fingerprint, the Shelf's
+  kept panes): [#68](https://github.com/bradyg7/wordbench/issues/68)'s. Only their comments are reworded; every byte
+  written stays the same.
+- **D. Tests against the Python app's saved answers** (`commands-cases.json`, `refs-cases.json`, `python_separators`,
+  `doc_plan_baseline.rs`).
+- **E. Scripts that run the archived Python app beside `wb`:** `scripts/py-opens.py`, `golden.py`, `doc-plans.py`.
+
+### Decisions (grill round 1, 2026-12-02; the person: "yes to all")
+
+1. **C1.** Kind A is reworded to say what each rule is and why. Kind B's visible words stop naming the Python app (the
+   manual line, the "until phase 5" messages, the Guide, `python_reads`). `py_repr` keeps its behaviour and is only
+   renamed, since changing it would change every error message.
+2. **C2.** The layouts only the Python app made (Share Copies, Study Sheets and the rest refused "until phase 5") keep
+   being refused, with a message that says this app does not make that layout yet. Building them is a feature: the
+   parking lot.
+3. **C3.** Kind D's cases stay as this app's own fixed answers; the tests are renamed for what they guard.
+4. **C4.** Kind E's three scripts and their lines in `docs/agents/commands.md` are deleted (history stays in git and
+   `docs/archive/`).
+5. **C5.** Two tickets, each its own pull request.
+
+### Tickets
+
+| Ticket | What | Proven by | Blocked by |
+|---|---|---|---|
+| 1 | Kinds A and D, and C's comments: rewording and renames only, no behaviour or bytes change | `cargo test --workspace` unchanged in count and result; `cargo clippy` | none |
+| 2 | Kind B's visible words, C2's message, `python_reads`, `py_repr`'s rename, kind E's scripts | a test for each changed message and for `wb study check`'s output | 1 |
+
 ## Out of scope
 
 - The study folder's formats and any move of the person's files: [#68](https://github.com/bradyg7/wordbench/issues/68).

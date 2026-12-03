@@ -5,14 +5,14 @@
 //! - **Inbox**: the notes with no place yet, each with the place its text names, if it names one, to offer first.
 //! - **All notes**: placed notes in Bible order, by book.
 //!
-//! Questions are trails (`trails/<id>.md`, the Python app's files, read as they are) and Inbox notes marked as questions.
+//! Questions are trails (`trails/<id>.md`, the files the study folder already has, read as they are) and Inbox notes marked as questions.
 //! Placing a note moves its file to `notes/<BOOK>/`; placing a question makes it a trail. Both keep the id and the day
 //! they were written. Days are the computer's local days.
 //!
 //! Phase 2b (design B, docs/phase2b-design.md section 7): the Notebook is a list and an editor. The list is grouped by
 //! day (today's page first: one note per day, `notes/_days/<day>.md`), by chapter (following the reader), by thread, or
 //! not at all (`list`). A note's title is its first line. A place can be a verse, words, a run of verses, a whole
-//! chapter or a whole book (a chapter is the run of its verses, `NUM.25:1-25:18`, so the Python app reads it).
+//! chapter or a whole book (a chapter is the run of its verses, `NUM.25:1-25:18`).
 //! `[[title]]` and `[[title#heading]]` in a note link to another note (`links`, `backlinks`, `relink`).
 
 use crate::anchors::{py_parse, resolve};
@@ -71,7 +71,7 @@ pub fn whole_place(bible: &Bible, anchor: &str) -> Option<(String, &'static str)
 }
 
 /// A place as typed for a note, chapters and books included: "Num 25:11", "Num 25:7-13", "NUM.25:11.24", "H7065",
-/// "Numbers 25" (→ NUM.25:1-25:18), "Numbers" (→ NUM.1:1-36:13). (`wb note add` keeps the Python app's verses-only rule.)
+/// "Numbers 25" (→ NUM.25:1-25:18), "Numbers" (→ NUM.1:1-36:13). (`wb note add` takes verses only.)
 pub fn place_anchor(bible: &Bible, text: &str) -> Result<String> {
     let t = text.trim();
     let up = t.to_uppercase();

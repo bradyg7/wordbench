@@ -1,6 +1,6 @@
-//! The data parts of the Python app's tests/test_cli.py, carried over: the `wb` binary, run on a scratch study folder of
+//! The data parts of the archived tests/test_cli.py, carried over: the `wb` binary, run on a scratch study folder of
 //! its own. (Its window-relay, raw-API, Craft and PDF tests belong to later phases.) No verse is typed here: where the
-//! Python tests quote scripture, these compare with what `wb text` gives from the database.
+//! archived tests quote scripture, these compare with what `wb text` gives from the database.
 
 use serde_json::{json, Value};
 use std::io::Write;
@@ -2232,7 +2232,7 @@ fn a_note_sits_on_places_apart_from_each_other() {
         json!([{"anchor": "PSA.106:30", "label": "Psalms 106:30"}])
     );
     wb.js(&["note", "also", &id, "1 Cor 10:8"]);
-    // its file stays at its first place, with the others in its front matter (the Python app keeps the field)
+    // its file stays at its first place, with the others in its front matter (the file keeps the field)
     let text =
         std::fs::read_to_string(wb.dir.join("notes").join("NUM").join(format!("{id}.md"))).unwrap();
     assert!(
@@ -2278,7 +2278,7 @@ fn a_place_is_taken_off_a_note_its_first_too_and_the_last_sends_it_to_the_inbox(
         )
     );
     wb.js(&["note", "also", &id, "1 Cor 10:8"]);
-    // its first place: the next becomes its place, and its file moves to that book's folder in the Python app's format
+    // its first place: the next becomes its place, and its file moves to that book's folder in the study folder's format
     let e = wb.js(&["note", "unplace", &id, "Num 25:11"]);
     assert_eq!(
         (e["anchor"].clone(), e["label"].clone(), e["placed"].clone()),
@@ -2571,7 +2571,7 @@ fn a_note_is_placed_on_a_chapter_or_a_book_as_the_run_of_its_verses() {
         (b["anchor"].clone(), b["label"].clone(), b["whole"].clone()),
         (json!("NUM.1:1-36:13"), json!("Numbers"), json!("book"))
     );
-    // the file keeps no copy of the chapter's text, in the Python app's format, so its note lists show it
+    // the file keeps no copy of the chapter's text, in the study folder's format, so its note lists show it
     let text = std::fs::read_to_string(
         wb.dir
             .join("notes")
@@ -2618,7 +2618,7 @@ fn a_note_is_placed_on_a_chapter_or_a_book_as_the_run_of_its_verses() {
         wb.js(&["note", "new", "why here?", "--at", "Num 25", "--question"])["kind"],
         json!("question")
     );
-    // with no place, a new note waits in the Inbox; note add keeps the Python app's verses-only rule
+    // with no place, a new note waits in the Inbox; note add takes verses only
     assert_eq!(wb.js(&["note", "new", "a thought"])["placed"], json!(false));
     assert!(wb
         .fails(&["note", "add", "John 3", "x"])
@@ -2769,7 +2769,7 @@ fn today_s_page_is_one_note_a_day_made_when_first_written_in() {
         text.starts_with("---\nid: ") && !text.contains("anchor"),
         "{text}"
     );
-    // the Python app skips a file with no anchor: no note lists, no Inbox
+    // a file with no anchor is skipped: no note lists, no Inbox
     assert_eq!(wb.js(&["note", "list", "Numbers 25"]), json!([]));
     assert_eq!(wb.js(&["inbox"])["notes"], json!([]));
     // written over by its id, as any note is; a page for another day
@@ -3539,7 +3539,7 @@ fn a_page_becomes_a_speaker_script_and_a_verse_deck_its_to_dos_left_out() {
         deck_now["pages"].as_i64().unwrap()
     );
     assert!(slides[0].as_str().unwrap().starts_with("<svg"));
-    // R3: the shipped templates are made from a page too; what the Python app still makes says so
+    // R3: the shipped templates are made from a page too; what is not made here yet says so
     assert!(
         wb.js(&["craft", "word", "--page", &top, "--structure", "share"])["name"]
             .as_str()
@@ -3836,7 +3836,7 @@ fn a_thread_becomes_a_speaker_script_and_a_verse_deck_each_kept_as_one_file() {
     ]
     .concat();
 
-    // the Speaker Script: made once, every verse in it word for word, its record in the Python app's format
+    // the Speaker Script: made once, every verse in it word for word, its record in the study folder's format
     let made = wb.js(&[
         "craft",
         "word",
@@ -3900,7 +3900,7 @@ fn a_thread_becomes_a_speaker_script_and_a_verse_deck_each_kept_as_one_file() {
     );
     assert!(rec["file"].as_str().unwrap().len() == 64 && rec["sig"].as_array().unwrap().len() == 2);
 
-    // asked again (in the same theme: without --theme it is the saved one, as in the Python app): the same file, nothing to do
+    // asked again (in the same theme: without --theme it is the saved one, as before): the same file, nothing to do
     let again = wb.js(&[
         "craft",
         "word",
@@ -4594,7 +4594,7 @@ fn a_page_made_from_a_template_has_its_blanks_filled() {
 // ---- R1: a thread as a page ---------------------------------------------------------------------------------------
 
 #[test]
-fn a_thread_is_a_page_written_in_blocks_while_its_file_stays_the_python_apps() {
+fn thread_file_format_is_unchanged_by_page_blocks() {
     let Some(wb) = Wb::new() else { return };
     wb.js(&["thread", "add-many", "Zeal", "Num 25:11", "Rom 10:2"]);
     let file = wb.dir.join("threads").join("zeal.md");
@@ -4620,7 +4620,7 @@ fn a_thread_is_a_page_written_in_blocks_while_its_file_stays_the_python_apps() {
         wb.js(&["thread", "show", "Zeal"])["note"],
         "# Where I start\n\nThe places I read first."
     );
-    // the thread's header holds only what both apps keep
+    // the thread's header holds only what the thread file's format keeps (see store.rs)
     let head: Vec<&str> = text
         .split("---")
         .nth(1)
@@ -5133,7 +5133,7 @@ fn wb_page_is_wb_note_under_its_new_name() {
 #[test]
 fn the_shelf_is_a_tree_of_sets_kept_beside_them_and_open_all_says_what_each_item_opens() {
     let Some(wb) = Wb::new() else { return };
-    // a set as the Python app keeps it: kept panes in its own shape
+    // a set as the study folder keeps it: kept panes in its own shape
     std::fs::create_dir_all(wb.dir.join("sets")).unwrap();
     std::fs::write(wb.dir.join("sets").join("ruth.md"), "---
 name: \"Ruth\"
@@ -5173,7 +5173,7 @@ updated: \"2026-11-02T20:29:10Z\"
         .unwrap()
         .contains("mystery"));
 
-    // folders: each a set; where it sits is in settings/shelf.json, and the set files keep the Python app's format
+    // folders: each a set; where it sits is in settings/shelf.json, and the set files keep the study folder's format
     wb.ok(&["shelf", "new", "Phinehas study"]);
     wb.ok(&["shelf", "new", "Word study", "--in", "Phinehas study"]);
     wb.ok(&["shelf", "new", "Covenant", "--in", "Phinehas study"]);

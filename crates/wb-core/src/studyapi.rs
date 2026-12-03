@@ -1,5 +1,5 @@
-//! Study requests that need both the Bible text and the person's files: the Python app's `workbench/study_api.py` and
-//! the file side of `workbench/lessons.py`, giving the same answers in the same shapes.
+//! Study requests that need both the Bible text and the person's files, including the file side of
+//! lessons.
 
 use crate::anchors::{py_parse, resolve};
 use crate::bible::Bible;

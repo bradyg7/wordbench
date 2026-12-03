@@ -1,5 +1,4 @@
-//! The person's study work: notes, highlights, threads, sets, trails, lessons, the day's log. The Python `wb`'s commands
-//! of the same names, with the same output. Everything is written to the study folder (a scratch copy in tests).
+//! The person's study work: notes, highlights, threads, sets, trails, lessons, the day's log. Everything is written to the study folder (a scratch copy in tests).
 
 use crate::args::{Append, Args, Flag, Opt, Pos, N};
 use crate::{cmd, Command, Ctx, Out, Res};
