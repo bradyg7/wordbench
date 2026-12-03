@@ -138,7 +138,7 @@ test('a copy built from source shows only its own line (row 5, U-14)', async ({ 
   await expect(pane.locator('.set-body .seg')).toHaveCount(0);
 });
 
-test('Check now looks and says the answer; the setting is saved (rows 6, 8)', async ({ page }) => {
+test('Check now looks and says the answer; the setting is saved (rows 6, 8)', { tag: '@flaky' }, async ({ page }) => {
   await serve(page, status({ newer: null, ready: null }));
   const asked: string[] = [];
   await page.route('**/fixtures/wb/update-check.json', r => { asked.push('check'); return r.fulfill({ json: 'Bible Workbench 0.2.4 is the newest' }); });
@@ -279,7 +279,7 @@ test('Install starts the download and returns; the gear shows a ring that fills 
   await expect(page.locator('#reader')).toContainText('Numbers');
 });
 
-test('Stop gives the download up and the dot returns (row 12)', async ({ page }, info) => {
+test('Stop gives the download up and the dot returns (row 12)', { tag: '@flaky' }, async ({ page }, info) => {
   test.skip(info.project.name === 'webkit-phone', 'the rail is the desktop');
   await serve(page, status({ ring: 0.4, download: download() }));
   const asked: string[] = [];

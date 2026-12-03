@@ -175,7 +175,7 @@ test('block_menu_items_and_foot', async ({ page }) => {
   expect(await block(page, 1).evaluate(e => e.classList.contains('nb-selected'))).toBe(false);
 });
 
-test('turn_into_keeps_text', async ({ page }) => {
+test('turn_into_keeps_text', { tag: '@flaky' }, async ({ page }) => {
   const s = await openPage(page);
   const turn = async (n: number, kind: string, drawn: RegExp) => {
     await expect(page.locator('.wbm')).toHaveCount(0);

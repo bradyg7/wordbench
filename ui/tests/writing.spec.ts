@@ -153,7 +153,7 @@ async function newPageRun(page: Page, slow = 0, failFirst = false, redrawMid = f
   await expect(page.locator('.pane-notebook .nb-block')).toHaveCount(3);
 }
 
-test('new_page_keeps_every_line_after_enter', ({ page }) => newPageRun(page));
+test('new_page_keeps_every_line_after_enter', { tag: '@flaky' }, ({ page }) => newPageRun(page));
 // B8 review: the page's making and every save slow (the held keys carry the typing), and a making that is refused once
 test('new_page_keeps_every_line_with_slow_saves', ({ page }) => newPageRun(page, 500));
 test('new_page_refused_once_keeps_the_words_and_goes_on', ({ page }) => newPageRun(page, 0, true));
