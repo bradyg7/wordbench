@@ -286,7 +286,9 @@ test('a_hold_that_runs_out_shows_what_was_held', async ({ page }) => {
   await page.keyboard.press('Enter');
   await page.keyboard.type('held');
   await page.waitForTimeout(4500);
-  const other = page.locator('input:visible').first();
+  // the person opens the page's menu (a control at both widths: a menu at the desk, a sheet on the phone) and puts the caret in its search box
+  await page.getByRole('button', { name: 'Change this page' }).click();
+  const other = page.locator('.wbm-input');
   await other.click();
   await page.keyboard.type('z');
   await expect(page.locator('.toast')).toContainText('what you typed: held');
