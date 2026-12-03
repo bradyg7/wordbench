@@ -59,7 +59,7 @@ fn new_ids_in_a_tight_loop_are_all_different() {
 }
 
 #[test]
-fn notes_made_in_the_same_second_each_keep_their_own_file() {
+fn many_notes_made_at_once_each_keep_their_own_file() {
     let t = Scratch::new();
     let mut st = Store::open(t.path()).unwrap();
     for i in 0..200 {

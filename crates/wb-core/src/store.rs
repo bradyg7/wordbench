@@ -65,11 +65,11 @@ fn random_hex(bytes: usize) -> String {
     format!("{:016x}", h.finish())[..bytes * 2].to_string()
 }
 
-/// `{prefix}_{time to the second}_{8 random hex}{4 hex of a process-wide counter}`. The counter makes two ids from one
-/// process differ for certain; the random part keeps two processes (the app and `wb`) apart. Older ids end in 4 hex
-/// and are read as they are: nothing parses the suffix.
+/// `{prefix}_{time to the second}_{8 random hex}{the process-wide counter, at least 4 hex}`. The counter never wraps, so
+/// two ids from one process always differ; the random part keeps two processes (the app and `wb`) apart. Older ids end
+/// in 4 hex and are read as they are: nothing parses the suffix.
 pub fn new_id(prefix: &str) -> String {
-    let n = ID_COUNTER.fetch_add(1, std::sync::atomic::Ordering::Relaxed) & 0xffff;
+    let n = ID_COUNTER.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
     format!(
         "{prefix}_{}_{}{n:04x}",
         chrono::Utc::now().format("%Y%m%d%H%M%S"),
@@ -717,14 +717,12 @@ impl Store {
         Ok(())
     }
 
-    /// A new note or question's record with a fresh id, and the path it will be written to. A file already at that
-    /// path is never replaced: a new id is taken until the path is free.
-    fn new_record(
-        &self,
-        prefix: &str,
-        mut meta: Rec,
-        path: impl Fn(&Rec) -> PathBuf,
-    ) -> (Rec, PathBuf) {
+    /// A new note or question's fields (written with `"id": ""` first, so the id keeps its place in the file) given a
+    /// fresh id, and the path it will be written to. A file already at that path is never replaced: a new id is taken
+    /// until the path is free.
+    fn with_fresh_id(prefix: &str, meta: Value, path: impl Fn(&Rec) -> PathBuf) -> (Rec, PathBuf) {
+        // every caller passes a `json!({...})` object literal, so this is always an object
+        let mut meta = meta.as_object().unwrap().clone();
         loop {
             meta.insert("id".into(), json!(new_id(prefix)));
             let p = path(&meta);
@@ -780,9 +778,7 @@ impl Store {
             return Err(bad("A note needs some text."));
         }
         let meta = json!({"id": "", "anchor": p["id"], "kind": p["kind"], "quote": quote, "strong": strong, "created": now(), "updated": now()});
-        let (meta, path) = self.new_record("n", meta.as_object().unwrap().clone(), |m| {
-            self.note_path(m)
-        });
+        let (meta, path) = Self::with_fresh_id("n", meta, |m| self.note_path(m));
         self.put(&path, &dump_md(&meta, text))?;
         let mut n = meta;
         n.insert("text".into(), json!(text));
@@ -1156,11 +1152,9 @@ impl Store {
         }
         let kind = if question { "question" } else { "jot" };
         let meta = json!({"id": "", "kind": kind, "quote": "", "strong": "", "created": now(), "updated": now()});
-        let (meta, path) = self.new_record(
-            if question { "q" } else { "n" },
-            meta.as_object().unwrap().clone(),
-            |m| self.inbox_path(&s(m, "id")),
-        );
+        let (meta, path) = Self::with_fresh_id(if question { "q" } else { "n" }, meta, |m| {
+            self.inbox_path(&s(m, "id"))
+        });
         self.put(&path, &dump_md(&meta, text))?;
         let mut n = meta;
         n.insert("text".into(), json!(text));
@@ -1459,9 +1453,7 @@ impl Store {
             return Err(bad("A note needs some text."));
         }
         let meta = json!({"id": "", "kind": "thread", "quote": "", "strong": "", "threads": [thread_id], "created": now(), "updated": now()});
-        let (meta, path) = self.new_record("n", meta.as_object().unwrap().clone(), |m| {
-            self.on_thread_path(&s(m, "id"))
-        });
+        let (meta, path) = Self::with_fresh_id("n", meta, |m| self.on_thread_path(&s(m, "id")));
         self.put(&path, &dump_md(&meta, text))?;
         let mut n = meta;
         n.insert("text".into(), json!(text));
@@ -1870,7 +1862,7 @@ impl Store {
             return Err(bad("Write the question after the ?."));
         }
         let meta = json!({"id": "", "anchor": p["id"], "kind": p["kind"], "quote": quote, "status": "open", "created": now(), "updated": now()});
-        let (meta, path) = self.new_record("q", meta.as_object().unwrap().clone(), |m| {
+        let (meta, path) = Self::with_fresh_id("q", meta, |m| {
             self.root.join("trails").join(format!("{}.md", s(m, "id")))
         });
         self.put(&path, &dump_md(&meta, text))?;
