@@ -268,7 +268,7 @@ export async function perform(a: any, line: string): Promise<string> {
 // ---- document exports ----
 
 async function makeFrom(a: any): Promise<string> {
-  // the window starts on what it makes (a thread's default in the Python app is its Dossier or Map, made there until phase 5)
+  // a thread with no layout asked for starts on the first layout this app makes for that kind (KINDS), never a Dossier or Map, which it refuses
   const source = a.thread ? { kind: 'thread' as const, name: a.thread }
     : { kind: 'passage' as const, name: a.ref, version: a.version };
   const structure = a.structure || (a.thread ? KINDS.find(k => k[0] === a.kind)?.[1] : undefined);
