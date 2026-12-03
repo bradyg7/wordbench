@@ -468,8 +468,7 @@ fn read_source(
             Ok((blocks, title))
         }
         k => Err(NoPlan::NotHere(format!(
-            "{} Documents from a {k} are not planned here.",
-            plan::not_made_yet(&format!("{k} document"))
+            "This app does not make documents from a {k} yet."
         ))),
     }
 }

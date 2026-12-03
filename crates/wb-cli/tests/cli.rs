@@ -8472,7 +8472,7 @@ fn a_saved_document_this_app_does_not_make_is_left_as_it_is_and_says_why() {
     let save = |rec: &Value| std::fs::write(&file, serde_json::to_vec(rec).unwrap()).unwrap();
 
     // (a record whose source is of another kind is not read as a document at all, so `read_source`'s last arm cannot be
-    // reached from a file: its wording is `not_made_yet`, pinned in wb-core's leftover_words test)
+    // reached from a file, and no test reaches it)
     // a layout this app does not make
     let mut rec = original.clone();
     rec["structure"] = json!("dossier");
