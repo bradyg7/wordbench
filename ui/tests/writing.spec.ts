@@ -77,7 +77,7 @@ test('new_page_caret_in_title', async ({ page }) => {
 // B8 (play-test of 0.3.0, 2026-11-23): after the first Enter in a new page, the page goes on in the block editor; nothing typed
 // after it, even straight after Enter, is lost, and every line is saved as its own block.
 /** A new page written from the pen: `slow` makes the page's making and every save slow; `failFirst` refuses the first making. */
-async function newPageRun(page: Page, slow = 0, failFirst = false, redrawMid = false) {
+async function newPageRun(page: Page, slow = 0, failFirst = false, redrawMid = false, titleTakesCaret = false) {
   let refused = false;
   const wait = () => new Promise(r => setTimeout(r, slow));
   let title = '';
@@ -95,6 +95,8 @@ async function newPageRun(page: Page, slow = 0, failFirst = false, redrawMid = f
     if (name === 'note-new.json' && failFirst && !refused) {
       refused = true;
       if (redrawMid) { await page.evaluate(() => (window as any).__wb.changed()); await new Promise(r => setTimeout(r, 300)); }
+      // the form's late focus put the caret in the title (the current one, after any redraw) while the page was being made
+      if (titleTakesCaret) await page.evaluate(() => (document.querySelector('.nb-new-title') as HTMLElement).focus());
       return route.fulfill({ status: 500, body: 'disk full' });
     }
     if (name === 'note-new.json') {
@@ -159,6 +161,9 @@ test('new_page_refused_once_keeps_the_words_and_goes_on', ({ page }) => newPageR
 test('new_page_redrawn_while_made_keeps_every_line', ({ page }) => newPageRun(page, 500, false, true));
 // and when that making is refused, the words are in the form drawn again, not the one left behind
 test('new_page_redrawn_and_refused_keeps_the_words', ({ page }) => newPageRun(page, 0, true, true));
+// and when the title has taken the caret meanwhile, the held words still go after what was written, in order
+test('new_page_refused_after_the_title_took_the_caret_keeps_the_words_in_order', ({ page }) => newPageRun(page, 0, true, false, true));
+test('new_page_redrawn_refused_after_the_title_took_the_caret_keeps_the_words_in_order', ({ page }) => newPageRun(page, 0, true, true, true));
 
 
 // B11 (play-test of 0.3.0): Enter pressed while the block before is still being saved is kept, not lost: three lines typed
