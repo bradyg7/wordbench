@@ -65,13 +65,14 @@ fn random_hex(bytes: usize) -> String {
     format!("{:016x}", h.finish())[..bytes * 2].to_string()
 }
 
-/// `{prefix}_{time to the second}_{8 random hex}{the process-wide counter, at least 4 hex}`. The counter never wraps, so
-/// two ids from one process always differ; the random part keeps two processes (the app and `wb`) apart. Older ids end
-/// in 4 hex and are read as they are: nothing parses the suffix.
+/// `{prefix}_{time to the second}_{the process-wide counter, at least 4 hex}{8 random hex}`. The counter never wraps, so
+/// two ids from one process always differ; the random part keeps two processes (the app and `wb`) apart. The random
+/// part comes last because a finding is named by its id's last four characters (`findings::find`, `wb finding handled
+/// 1b2d`), and a counter there would start at `0000` in every `wb` run. Older ids end in 4 random hex and read as they are.
 pub fn new_id(prefix: &str) -> String {
     let n = ID_COUNTER.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
     format!(
-        "{prefix}_{}_{}{n:04x}",
+        "{prefix}_{}_{n:04x}{}",
         chrono::Utc::now().format("%Y%m%d%H%M%S"),
         random_hex(4)
     )
