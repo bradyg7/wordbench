@@ -38,7 +38,10 @@ for every change: a pull request of Rust comments ran all the browser tests.
 
 The person also asked to drop the Edge tests. They stay: the Windows app's window is drawn by WebView2, Edge's engine,
 so `chromium-editor` is the closest test to the installed app (`docs/agents/how-work-is-done.md`). The WebKit desktop
-tests are Safari's engine, a Mac build's; whether they keep running on pull requests is Q9, open.
+tests are Safari's engine, a Mac build's.
+
+9. **Q9.** The Mac build is used too (the person, 2026-12-03), so the WebKit desktop tests keep running on pull requests
+   that touch `ui/**`, beside the Edge tests. Only the phone tests leave (Q7).
 
 ## Tickets
 
