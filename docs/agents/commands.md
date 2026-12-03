@@ -36,7 +36,7 @@ manual run (`workflow_dispatch`), which also run every suite. A test tagged `@fl
 last step of its own that is reported and never blocks a merge, and every blocking step skips it
 (`--grep-invert @flaky`). Tag a test with `test('name', { tag: '@flaky' }, ...)` and give it a parking-lot row; take
 the tag off only when the test is fixed and passes 20 times in a row under load. Nothing is ever retried until it
-passes. `scripts/ci-local.ps1` is not changed by this and still runs every step.
+passes. `scripts/ci-local.ps1` runs every suite as main does, the `@flaky` tests last and not blocking.
 
 ## The real app and ports
 
