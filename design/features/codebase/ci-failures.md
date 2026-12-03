@@ -40,6 +40,11 @@ The person also asked to drop the Edge tests. They stay: the Windows app's windo
 so `chromium-editor` is the closest test to the installed app (`docs/agents/how-work-is-done.md`). The WebKit desktop
 tests are Safari's engine, a Mac build's.
 
+Built (ticket A review, 2026-12-03): the app's crate compiles inside `cargo test --workspace`, so "the app build" in
+Q6 is that; CI has no separate Tauri bundle step. Any changed file outside `crates/`, `app/src-tauri/`, `ui/` and the
+files that run nothing runs everything, so a new folder is never silently untested. Per Q7, a push to main runs every
+suite but the phone's; a manual run and the weekly job run the phone tests too.
+
 9. **Q9.** The Mac build is used too (the person, 2026-12-03), so the WebKit desktop tests keep running on pull requests
    that touch `ui/**`, beside the Edge tests. Only the phone tests leave (Q7).
 
@@ -59,5 +64,5 @@ Each gets its parking-lot row (once #76's rows are on main) and the `@flaky` tag
 
 | Ticket | What | Proven by | Blocked by |
 |---|---|---|---|
-| A | Q1 quarantine (the `@flaky` tag, a non-blocking job, the known flakes tagged), Q7 phone tests off pull requests, Q6 suites by changed files | a pull request touching only `crates/` runs no browser test; one touching only `ui/` runs no Rust test; main runs all; a tagged test failing does not fail the blocking job | #75 |
+| A | Q1 quarantine (the `@flaky` tag, a non-blocking job, the known flakes tagged), Q7 phone tests off pull requests, Q6 suites by changed files | a pull request touching only `crates/` runs no browser test; one touching only `ui/` runs no Rust test; main runs all but the phone tests; a tagged test failing does not fail the blocking job | #75 |
 | B | Q2 weekly flake job, Q4 the stability bar in `CODING_STANDARDS.md` and the reviewer's checks | a manual run of the weekly job lists each test's failures out of N | A |
