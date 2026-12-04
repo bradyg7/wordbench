@@ -72,6 +72,7 @@ jobs:
       - run: node scripts/ratchet.mjs
       - run: npm run test:ratchet
       - run: npm run test:hooks
+      - run: npm run test:flakes
 
       # CODING_STANDARDS.md: no TODO, FIXME or XXX in merged code (open thoughts go to docs/turnaround-parked.md).
       # Upper case whole words, so "todo" in a UI string is not a hit. Docs, design and *.md state the rule in those
@@ -216,7 +217,7 @@ jobs:
       # which suites run (the steps read these); a failed `changes` job runs both
       RUST: ${{ needs.changes.result != 'success' || needs.changes.outputs.rust == 'true' }}
       UI: ${{ needs.changes.result != 'success' || needs.changes.outputs.ui == 'true' }}
-      # the phone project (ci-failures.md, Q7) runs only on a manual run (and the weekly job, ticket B), never on a pull
+      # the phone project (ci-failures.md, Q7) runs only on a manual run (and the weekly job, weekly-flakes.yml), never on a pull
       # request or a push to main
       PHONE: ${{ github.event_name == 'workflow_dispatch' && '--project webkit-phone' || '' }}
       # no debug info in CI test builds: faster to compile and link, and a CI failure is read from its output

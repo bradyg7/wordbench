@@ -45,7 +45,8 @@ jobs:
       matrix:
         project: [webkit-desktop, chromium-editor, webkit-phone]
     runs-on: windows-latest
-    # a cold Rust build took over 40 minutes on 2026-11-23, then the suite N times over
+    # 360 is GitHub's longest. The browser step stops itself at 270 minutes (--global-timeout below), which leaves the
+    # rest for set-up, the summary and the uploads
     timeout-minutes: 360
     env:
       N: ${{ inputs.n || '5' }}
@@ -71,6 +72,8 @@ jobs:
           workspaces: '. -> target'
           shared-key: windows-ci-full
           cache-on-failure: true
+          # shares its key with `full`, but builds only wb-cli: a cache saved from here would lack the test builds
+          save-if: false
 
       - name: The Bible database (data-v1 of the public releases repository)
         uses: ./.github/actions/bible-db
@@ -92,18 +95,25 @@ jobs:
 
       - run: npx playwright install webkit
 
+      # a bad `n` fails the job here, clearly, rather than inside the step that is allowed to fail
+      - name: Check n
+        shell: bash
+        run: |
+          if ! [[ "$N" =~ ^[1-9][0-9]*$ ]]; then echo "n must be a whole number of 1 or more, got '$N'"; exit 1; fi
+
       # The whole project, @flaky included (no --grep-invert), N times over. --retries=0 so that a failed repeat is
       # never hidden by a retry; every repeat is its own result in the JSON report. A trace and screenshot are kept for
       # each failed repeat (the config's setting, named here so it cannot drift): a trace of every one of ~550 tests x N
-      # would run to gigabytes. continue-on-error: the job stays green when tests fail.
+      # would run to gigabytes. continue-on-error: the job stays green when tests fail. --global-timeout (270 minutes) makes
+      # Playwright stop, interrupt what is left and still write report.json, which the job's own time limit would not: it
+      # kills the run with no report. The summary says how many repeats were interrupted.
       - name: The browser suite, N times over
         id: run
         continue-on-error: true
         shell: bash
         run: |
-          if ! [[ "$N" =~ ^[1-9][0-9]*$ ]]; then echo "n must be a whole number of 1 or more, got '$N'"; exit 1; fi
           mkdir -p weekly-report
-          npx playwright test --project "$PROJECT" --repeat-each="$N" --retries=0 --trace=retain-on-failure --reporter=list,json
+          npx playwright test --project "$PROJECT" --repeat-each="$N" --retries=0 --trace=retain-on-failure --global-timeout=16200000 --reporter=list,json
 
       # "failed K of N" for each test, most failures first (or "no failures"), on the run's summary page and as a file
       - name: Summary
@@ -133,3 +143,8 @@ jobs:
           path: test-results/
           retention-days: 30
           if-no-files-found: ignore
+
+      # CODING_STANDARDS.md: a run must leave every committed file as it found it (scripts/clean-tree.mjs)
+      - name: The run changed no committed file
+        if: ${{ !cancelled() }}
+        run: node scripts/clean-tree.mjs
