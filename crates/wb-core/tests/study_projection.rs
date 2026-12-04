@@ -1,4 +1,4 @@
-//! Rust-owned contract for the legacy Python-readable study projection.
+//! Rust-owned contract for the totals `wb study check` reports.
 //! Uses synthetic metadata in a disposable directory, never a personal study folder.
 
 #[expect(
@@ -20,7 +20,7 @@ fn put(root: &std::path::Path, relative: &str, body: &str) {
 }
 
 #[test]
-fn study_check_projects_python_readable_records() {
+fn study_check_totals_count_what_the_folder_holds() {
     let scratch = Scratch::new();
     put(
         scratch.path(),
@@ -51,7 +51,7 @@ fn study_check_projects_python_readable_records() {
     let mut store = Store::open(scratch.path()).unwrap();
     let check = study_check(&mut store).unwrap();
     assert_eq!(
-        check.get("python_reads").unwrap(),
+        check.get("totals").unwrap(),
         &json!({"notes": 1, "threads": 1, "thread_places": 2, "trails": 1, "sets": 1})
     );
     assert_eq!(check.get("would_write"), Some(&Value::Array(vec![])));

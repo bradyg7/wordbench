@@ -1,7 +1,5 @@
 //! The check of the study folder (R1, `docs/archive/2026-11-10/docs/redesign-R1.md` question 6; sheet R1.8): what the folder holds, as this app
-//! reads it, and which files the next change would write. It reads and writes nothing. `scripts/py-opens.py` is the
-//! archived Python app's side of the same check (it opens a scratch copy with that app's own `Study` and compares the
-//! counts this gives).
+//! reads it, and which files the next change would write. It reads and writes nothing.
 
 use crate::store::{s, Store};
 use crate::Result;
@@ -82,8 +80,8 @@ pub fn study_check(store: &mut Store) -> Result<Value> {
         "pencil": {"files": files_in(&root.join("pencil"), ".json")},
         // what `wb study move-marks --go` would turn into marks (marks row 55): the same read-only dry run
         "would_move_to_marks": to_move,
-        // the counts of what an app that reads only notes with a place sees: a note only with a place, and the rest as they are
-        "python_reads": {"notes": placed.len(), "threads": threads.len(), "thread_places": places, "trails": trails.len(), "sets": store.sets().len()},
+        // the totals in one place: the notes that have a place (at a place or on a word), and the other records as counted above
+        "totals": {"notes": placed.len(), "threads": threads.len(), "thread_places": places, "trails": trails.len(), "sets": store.sets().len()},
         "pages_file": root.join("settings").join("pages.json").exists(),
         "would_write": Vec::<String>::new(),
     }))

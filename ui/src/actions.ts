@@ -268,7 +268,7 @@ export async function perform(a: any, line: string): Promise<string> {
 // ---- document exports ----
 
 async function makeFrom(a: any): Promise<string> {
-  // the window starts on what it makes (a thread's default in the Python app is its Dossier or Map, made there until phase 5)
+  // a thread with no layout asked for starts on the first layout this app makes for that kind (KINDS), never a Dossier or Map, which it refuses
   const source = a.thread ? { kind: 'thread' as const, name: a.thread }
     : { kind: 'passage' as const, name: a.ref, version: a.version };
   const structure = a.structure || (a.thread ? KINDS.find(k => k[0] === a.kind)?.[1] : undefined);
@@ -442,7 +442,7 @@ function layout(a: any): Promise<string> {
 async function applyLayout(a: any): Promise<string> {
   if (a.action === 'list') return `Layouts: ${(await wb(['layout', 'list'])).map((l: any) => l.name ?? l).join(', ') || 'none'}`;
   if (a.action === 'save') {
-    // kept as the Rust window's own description of its panes (the Python app's dockview layouts are not read)
+    // kept as the Rust window's own description of its panes (a layout another app saved is not read)
     const saved = dock.snapshot();
     await wb(['layout', 'save', a.name], JSON.stringify(saved));
     return `Layout ${a.name}: ${saved.panes.length} panes`;

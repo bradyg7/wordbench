@@ -3572,7 +3572,7 @@ fn a_page_becomes_a_speaker_script_and_a_verse_deck_its_to_dos_left_out() {
     );
     assert!(wb
         .fails(&["craft", "deck", "--page", &top, "--structure", "pulpit"])
-        .contains("phase 5"));
+        .contains("This app does not make the Pulpit layout yet."));
     wb.ok(&["inbox", "rm", &top]);
     assert_eq!(state(format!("page-{top}-verse")), "gone");
 }
@@ -4024,7 +4024,7 @@ fn a_thread_becomes_a_speaker_script_and_a_verse_deck_each_kept_as_one_file() {
     // Legacy structures still report which formats Rust supports.
     assert!(wb
         .fails(&["craft", "word", "--thread", "phinehas"])
-        .contains("Thread Dossier is still made by the Python app"));
+        .contains("This app does not make the Thread Dossier layout yet"));
     assert!(wb
         .fails(&[
             "craft",
@@ -8427,4 +8427,95 @@ fn a_days_page_reads_and_writes_as_before() {
             .join("\n")
     };
     assert_eq!(shape(&file(&other)), shape(&whole));
+}
+
+#[test]
+fn a_layout_this_app_does_not_make_says_so_without_naming_another_app() {
+    let Some(wb) = Wb::new() else { return };
+    wb.js(&["thread", "new", "Phinehas", "--at", "Num 25:10-13"]);
+    let said = wb.fails(&["craft", "word", "--thread", "phinehas"]);
+    assert!(
+        said.contains("This app does not make the Thread Dossier layout yet."),
+        "{said}"
+    );
+    assert!(
+        !said.contains("Python") && !said.contains("phase 5"),
+        "{said}"
+    );
+    let said = wb.fails(&[
+        "craft",
+        "deck",
+        "--thread",
+        "phinehas",
+        "--structure",
+        "pulpit",
+    ]);
+    assert!(
+        said.contains("This app does not make the Pulpit layout yet. Here: --structure"),
+        "{said}"
+    );
+    let said = wb.fails(&["docs", "plan", "--thread", "phinehas", "--to", "word"]);
+    assert!(
+        said.contains("This app does not make the Thread Dossier layout yet."),
+        "{said}"
+    );
+    // a page asked for a layout that is not made here
+    let page = wb.js(&["page", "new", "Plain"]);
+    let page = page["id"].as_str().unwrap();
+    let said = wb.fails(&["craft", "word", "--page", page, "--structure", "pulpit"]);
+    assert!(
+        said.contains("; This app does not make the pulpit layout yet."),
+        "{said}"
+    );
+    let said = wb.fails(&["craft", "deck", "--page", page, "--structure", "table"]);
+    assert!(
+        said.contains("; This app does not make the Study Table layout yet."),
+        "{said}"
+    );
+    assert!(
+        !said.contains("Python") && !said.contains("phase 5"),
+        "{said}"
+    );
+}
+
+#[test]
+fn a_saved_document_this_app_does_not_make_is_left_as_it_is_and_says_why() {
+    let Some(wb) = Wb::new() else { return };
+    wb.js(&["thread", "new", "Phinehas", "--at", "Num 25:10-13"]);
+    let made = wb.js(&[
+        "craft",
+        "word",
+        "--thread",
+        "phinehas",
+        "--structure",
+        "script",
+    ]);
+    let id = made["id"].as_str().unwrap().to_string();
+    let file = wb.dir.join("documents").join(format!("{id}.json"));
+    let original: Value = serde_json::from_slice(&std::fs::read(&file).unwrap()).unwrap();
+    let save = |rec: &Value| std::fs::write(&file, serde_json::to_vec(rec).unwrap()).unwrap();
+
+    // (a record whose source is of another kind is not read as a document at all, so `read_source`'s last arm cannot be
+    // reached from a file, and no test reaches it)
+    // a layout this app does not make
+    let mut rec = original.clone();
+    rec["structure"] = json!("dossier");
+    save(&rec);
+    let shown = wb.js(&["docs", "show", &id]);
+    assert_eq!(shown["state"], "elsewhere");
+    assert_eq!(
+        shown["problem"],
+        "This app does not make the Thread Dossier layout yet."
+    );
+
+    // a document whose PDF was made outside this app: updating it says the PDF is not remade
+    let mut rec = original.clone();
+    rec["pdf"] = json!("outside.pdf");
+    save(&rec);
+    wb.js(&["thread", "add", "Phinehas", "Psalms 106:30"]);
+    let updated = wb.js(&["docs", "update", &id]);
+    assert_eq!(
+        updated["pdf_not_updated"],
+        "Its PDF was made outside this app (WordCraft); it is not remade here."
+    );
 }

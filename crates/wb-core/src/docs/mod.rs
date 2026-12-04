@@ -14,7 +14,7 @@
 //! W6 (a document from a page, `page.rs`): the same two from a page and the pages inside it, as
 //! `documents/page-<id>-script.json` and `page-<id>-verse.json`, with the source `{"kind": "page", "id": …}` and the
 //! person's switches (`switched`) and version (`version`) kept beside it. A reader that lists only `to` word
-//! or deck records with a passage, lesson or thread source (as the archived Python app's `documents.records` does)
+//! or deck records with a passage, lesson or thread source (a thread's or lesson's, as `records` lists them)
 //! passes over these, as it passes over the thread's PDF pages, and their ids never start with "page-".
 
 pub mod chapter;
@@ -468,7 +468,7 @@ fn read_source(
             Ok((blocks, title))
         }
         k => Err(NoPlan::NotHere(format!(
-            "Documents from a {k} are made and kept up to date by the Python app until phase 5."
+            "This app does not make documents from a {k} yet."
         ))),
     }
 }
@@ -492,10 +492,9 @@ fn plan_now(
             ("word", "script") | ("deck", "reader" | "verse") | ("pdf", "verse")
         )
     {
-        return Err(NoPlan::NotHere(format!(
-            "{} is made and kept up to date by the Python app until phase 5.",
-            plan::structure_label(&to, &structure)
-        )));
+        return Err(NoPlan::NotHere(plan::not_made_yet(plan::structure_label(
+            &to, &structure,
+        ))));
     }
     let mut margin = plan::Margin::new(bible, store).map_err(|e| NoPlan::Unreadable(e.0))?;
     let (blocks, title) = read_source(bible, store, rec, &mut margin)?;
@@ -563,7 +562,7 @@ fn public(rec: &Rec, out: Option<&Path>) -> Value {
 }
 
 /// A record and how it stands: current, behind (its source has changed), edited (its file was changed by hand), missing
-/// (the file is gone), gone (the source), unreadable (the source has an error), forgotten, or elsewhere (a document the
+/// (the file is gone), gone (the source), unreadable (the source has an error), forgotten, or elsewhere (a document
 /// this app does not make yet: a lesson's, or a structure not made here; `problem` says which).
 pub fn status(bible: &Bible, store: &Store, folders: &ExportFolders, rec: &Rec) -> Value {
     match folders.resolve(rec) {
@@ -1080,7 +1079,7 @@ fn build(
         v["checked"] = checked;
         if rec.get("pdf").is_some_and(|x| !x.is_null()) && to == "word" {
             v["pdf_not_updated"] =
-                json!("Its PDF was made by the Python app (WordCraft); it is not remade here.");
+                json!("Its PDF was made outside this app (WordCraft); it is not remade here.");
         }
         Ok(v)
     })();
@@ -1404,9 +1403,9 @@ fn page_structure(to: &str, structure: Option<&str>) -> Result<&'static str> {
     }
     match structure.filter(|x| !x.is_empty()) {
         Some(x) if x != key => Err(bad(format!(
-            "From a page, here: {} ({key}); {} comes with the rest of the structures in phase 5.",
+            "From a page, here: {} ({key}); {}",
             plan::structure_label(to, key),
-            plan::structure_label(to, x)
+            plan::not_made_yet(plan::structure(to, x).map_or(x, |s| s.label))
         ))),
         _ => Ok(key),
     }

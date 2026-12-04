@@ -53,6 +53,7 @@
   "crates/wb-core/tests/doc_plan_baseline.rs": 1,
   "crates/wb-core/tests/docs_sources.rs": 1,
   "crates/wb-core/tests/layout_shortcuts.rs": 1,
+  "crates/wb-core/tests/leftover_words.rs": 1,
   "crates/wb-core/tests/marks_index.rs": 1,
   "crates/wb-core/tests/search_index.rs": 1,
   "crates/wb-core/tests/store_cache.rs": 1,

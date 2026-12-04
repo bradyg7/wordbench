@@ -2205,7 +2205,7 @@
    ],
    "what": "The workbench from a terminal, for you or an AI.",
    "details": [
-    "Run these in a terminal, from the Bible Workbench folder. If wb alone is not found, use python wb.py. They are not typed into this box.",
+    "Run these in a terminal, from the Bible Workbench folder. They are not typed into this box.",
     "wb help lists every command and wb help <command> explains one. wb status says where everything is: server, window, study folder, PDF folder and the ArtCraft apps.",
     "wb do runs lines exactly as if you had typed them into this box, in the open window, opening it if it is closed. They run in order and stop at the first error (--keep-going carries on). wb ui state prints what the window shows now.",
     "Most lookups and study work also have a command of their own (wb text, wb uses, wb note add …) that prints the result and works with or without the window. Those that write, write to your real study folder, like the box does.",

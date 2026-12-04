@@ -231,7 +231,7 @@ pub fn theme_keys() -> String {
 // ---- structures -------------------------------------------------------------------------------------------------------
 
 /// A structure: its label (also the start of the file's name), what it can be made from, its words
-/// about it, and whether this app makes it yet (tier 4: the Speaker Script and Verse by Verse; the rest in phase 5).
+/// about it, and whether this app makes it yet (`made_here`; a structure it does not make is refused with `not_made_yet`).
 pub struct Structure {
     pub key: &'static str,
     pub label: &'static str,
@@ -316,8 +316,8 @@ pub fn structure_of(to: &str, name: Option<&str>, source: &str) -> Result<&'stat
             .map(|s| s.key)
             .collect();
         return Err(Error(format!(
-            "{} is still made by the Python app (the rest of the structures come in phase 5). Here: --structure {}.",
-            st.label,
+            "{} Here: --structure {}.",
+            not_made_yet(st.label),
             here.join(" or ")
         )));
     }
@@ -1138,19 +1138,46 @@ pub fn plan_of_blocks(
         (false, "verse") => Ok(deck_verse(blocks, margin)),
         // R3's shipped templates over the same two layouts (docs/archive/2026-11-10/docs/redesign-R3.md, decision 3): planned here only, so their
         // fingerprints are this app's own
-        (true, "share") => Ok(from_script(blocks, margin, "Share copy", &["Slide Cue", "Study Note", "Delivery Note"], false)),
-        (true, "study") => Ok(from_script(blocks, margin, "Study sheet", &["Slide Cue", "Delivery Note"], true)),
-        (true, "reading") => Ok(from_script(blocks, margin, "Reading sheet", &["Slide Cue", "Study Note", "Delivery Note", "Normal", "Word Line"], false)),
-        (false, "reader") => Ok(deck_verse(blocks, margin).into_iter().map(|mut s| {
-            if s["kind"] == "verse" {
-                s["before"] = Value::Null;
-                s["after"] = Value::Null;
-            }
-            s
-        }).collect()),
+        (true, "share") => Ok(from_script(
+            blocks,
+            margin,
+            "Share copy",
+            &["Slide Cue", "Study Note", "Delivery Note"],
+            false,
+        )),
+        (true, "study") => Ok(from_script(
+            blocks,
+            margin,
+            "Study sheet",
+            &["Slide Cue", "Delivery Note"],
+            true,
+        )),
+        (true, "reading") => Ok(from_script(
+            blocks,
+            margin,
+            "Reading sheet",
+            &[
+                "Slide Cue",
+                "Study Note",
+                "Delivery Note",
+                "Normal",
+                "Word Line",
+            ],
+            false,
+        )),
+        (false, "reader") => Ok(deck_verse(blocks, margin)
+            .into_iter()
+            .map(|mut s| {
+                if s["kind"] == "verse" {
+                    s["before"] = Value::Null;
+                    s["after"] = Value::Null;
+                }
+                s
+            })
+            .collect()),
         _ => Err(Error(format!(
-            "{} is still made by the Python app; its plan comes with the rest of the structures in phase 5.",
-            structure_label(to, structure)
+            "{} It has no plan for it.",
+            not_made_yet(structure_label(to, structure))
         ))),
     }
 }
@@ -1187,6 +1214,12 @@ fn from_script(
         out.extend((0..3).map(|_| plain("Write Line", "")));
     }
     out
+}
+
+/// The one refusal for a layout this app does not make yet (the person's decision C2 of the codebase design): every
+/// place that turns such a layout away says it in these words, and may add a suffix after them.
+pub fn not_made_yet(label: &str) -> String {
+    format!("This app does not make the {label} layout yet.")
 }
 
 pub fn structure_label(to: &str, structure: &str) -> &'static str {

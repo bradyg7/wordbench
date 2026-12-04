@@ -18,7 +18,7 @@ const bad = (): never => { throw new Error('This layout is invalid; the current 
 
 /** Parse before opening or closing anything. Old Rust snapshots have no version or groups. */
 export function readLayout(raw: any): LayoutState {
-  if (!object(raw) || raw.app !== 'bible-workbench-rs') throw new Error('This window cannot read layouts from the Python app.');
+  if (!object(raw) || raw.app !== 'bible-workbench-rs') throw new Error('This window cannot read a layout that another app saved.');
   if (raw.version !== undefined && raw.version !== LAYOUT_VERSION) throw new Error('This layout uses an unsupported version; the current arrangement was left unchanged.');
   if (!Array.isArray(raw.panes) || raw.panes.length > 500) bad();
   const seen = new Set<string>();

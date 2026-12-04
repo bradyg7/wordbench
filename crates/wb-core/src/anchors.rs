@@ -157,7 +157,7 @@ use serde_json::{json, Map, Value};
 
 /// A string quoted the way error messages show the text the person typed: in single quotes, or in double quotes when it
 /// holds a single quote and no double quote.
-pub fn py_repr(s: &str) -> String {
+pub fn quote_for_message(s: &str) -> String {
     let q = if s.contains('\'') && !s.contains('"') {
         '"'
     } else {
@@ -188,7 +188,7 @@ pub fn py_parse(text: &str) -> crate::Result<Map<String, Value>> {
         if e.0.starts_with("That is not") {
             crate::Error(format!(
                 "That is not an anchor: {}",
-                py_repr(&a.chars().take(60).collect::<String>())
+                quote_for_message(&a.chars().take(60).collect::<String>())
             ))
         } else {
             e
