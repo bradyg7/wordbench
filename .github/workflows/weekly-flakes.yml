@@ -18,10 +18,6 @@
 name: Weekly flakes
 
 on:
-  # TEMPORARY, removed before merge: GitHub starts a workflow by hand only once it is on main, so this branch's push
-  # stands in for the manual run that proves ticket B
-  push:
-    branches: [fix/ci-weekly-flakes]
   schedule:
     # Sundays at 05:17 UTC, off the hour so it does not queue with everything else on the hour
     - cron: '17 5 * * 0'
@@ -53,7 +49,7 @@ jobs:
     # rest for set-up, the summary and the uploads
     timeout-minutes: 360
     env:
-      N: ${{ inputs.n || (github.event_name == 'push' && '2') || '5' }}  # TEMPORARY push case, removed before merge
+      N: ${{ inputs.n || '5' }}
       PROJECT: ${{ matrix.project }}
       CARGO_PROFILE_DEV_DEBUG: "0"
       WB_BIBLE_DB: ${{ github.workspace }}/datasets/workbench.db
