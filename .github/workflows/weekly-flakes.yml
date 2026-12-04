@@ -1,0 +1,151 @@
+# The weekly flake job (design/features/codebase/ci-failures.md, Q2). Once a week, and on request, it runs the whole
+# browser suite N times over (Playwright --repeat-each=N, no retries) in each browser project, the @flaky tests and the
+# phone tests included, and lists each test that failed with "failed K of N". A test that fails once is noted; one that
+# fails again and again is fixed or quarantined (@flaky).
+#
+# It blocks nothing: no pull request or push starts it, it is not a required check, and the test step has
+# continue-on-error, so the job is green even when tests fail. The failures are in the run's summary page (a section per
+# project, from scripts/flake-summary.mjs), in the `weekly-flakes-*-summary` artifacts (summary.md and Playwright's JSON
+# report) and, for each failed repeat, in the `weekly-flakes-*-traces` artifacts (trace.zip and screenshot).
+#
+# By hand: `gh workflow run weekly-flakes.yml -f n=10` (n is the repeat count, 5 if left out). A schedule only runs from
+# the default branch, so the weekly run starts once this file is on main; `gh workflow run weekly-flakes.yml --ref <branch>`
+# runs a branch's copy.
+#
+# Set-up steps are those of the `full` job in ci.yml (Windows, the database, wb, fixtures, WebKit); keep them in step.
+# Not here: the setup-screen tests (their own config, `npm run test:setup`), Rust and the other checks.
+# Study folder: nothing here sets WB_ALLOW_REAL_STUDY or builds with the `installed` feature (the folder guard).
+name: Weekly flakes
+
+on:
+  schedule:
+    # Sundays at 05:17 UTC, off the hour so it does not queue with everything else on the hour
+    - cron: '17 5 * * 0'
+  workflow_dispatch:
+    inputs:
+      n:
+        description: 'How many times each test runs (Playwright --repeat-each)'
+        required: false
+        default: '5'
+        type: string
+
+# one weekly run at a time; a second never cancels the first (it holds a week's evidence)
+concurrency:
+  group: weekly-flakes
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  flakes:
+    # a leg per browser project: they run side by side, and each has its own report and summary section
+    strategy:
+      fail-fast: false
+      matrix:
+        project: [webkit-desktop, chromium-editor, webkit-phone]
+    runs-on: windows-latest
+    # 360 is GitHub's longest. The browser step stops itself at 270 minutes (--global-timeout below), which leaves the
+    # rest for set-up, the summary and the uploads
+    timeout-minutes: 360
+    env:
+      N: ${{ inputs.n || '5' }}
+      PROJECT: ${{ matrix.project }}
+      CARGO_PROFILE_DEV_DEBUG: "0"
+      WB_BIBLE_DB: ${{ github.workspace }}/datasets/workbench.db
+      WB_REQUIRE_DB: '1'
+      WB_BIN: ${{ github.workspace }}/target/debug/wb.exe
+      # where Playwright's JSON reporter writes (outside test-results/, which Playwright empties when a run starts)
+      PLAYWRIGHT_JSON_OUTPUT_NAME: weekly-report/report.json
+    steps:
+      # a bad `n` fails the job first, clearly, before the long set-up and outside the step that is allowed to fail;
+      # past 20 the suite cannot finish inside the time limit anyway
+      - name: Check n
+        shell: bash
+        run: |
+          if ! [[ "$N" =~ ^[1-9][0-9]*$ ]] || (( N > 20 )); then echo "n must be a whole number from 1 to 20, got '$N'"; exit 1; fi
+
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: '. -> target'
+          shared-key: windows-ci-full
+          cache-on-failure: true
+          # shares its key with `full`, but builds only wb-cli: a cache saved from here would lack the test builds
+          save-if: false
+
+      - name: The Bible database (data-v1 of the public releases repository)
+        uses: ./.github/actions/bible-db
+        with:
+          token: ${{ secrets.RELEASES_TOKEN }}
+
+      - run: npm ci
+      - run: npm run build
+
+      # the fixtures and the scripture they hold come from the wb program
+      - name: wb program
+        run: cargo build -j 8 -p wb-cli
+
+      # Webster's 1913 for the word cards' fixtures (`wb word-define`)
+      - run: python scripts/build-dictionary.py
+
+      # scripture fixtures are generated from the database, never typed
+      - run: npm run fixtures
+
+      - run: npx playwright install webkit
+
+      # The whole project, @flaky included (no --grep-invert), N times over. --retries=0 so that a failed repeat is
+      # never hidden by a retry; every repeat is its own result in the JSON report. A trace and screenshot are kept for
+      # each failed repeat (the config's setting, named here so it cannot drift): a trace of every one of ~550 tests x N
+      # would run to gigabytes. continue-on-error: the job stays green when tests fail. --global-timeout (270 minutes) makes
+      # Playwright stop, interrupt what is left and still write report.json, which the job's own time limit would not: it
+      # kills the run with no report. The summary says how many repeats were interrupted.
+      - name: The browser suite, N times over
+        id: run
+        continue-on-error: true
+        shell: bash
+        run: |
+          mkdir -p weekly-report
+          npx playwright test --project "$PROJECT" --repeat-each="$N" --retries=0 --trace=retain-on-failure --global-timeout=16200000 --reporter=list,json
+
+      # "failed K of N" for each test, most failures first (or "no failures"), on the run's summary page and as a file
+      - name: Summary
+        if: always()
+        shell: bash
+        run: |
+          mkdir -p weekly-report
+          {
+            node scripts/flake-summary.mjs weekly-report/report.json --title "Weekly flake run: $PROJECT, each test $N times"
+            echo "Browser step: ${{ steps.run.outcome }} (failed tests do not fail this job; read the table above)."
+          } | tee weekly-report/summary.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: The summary and JSON report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: weekly-flakes-${{ matrix.project }}-summary
+          path: weekly-report/
+          retention-days: 90
+          if-no-files-found: ignore
+
+      - name: Traces and screenshots of the failed repeats
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: weekly-flakes-${{ matrix.project }}-traces
+          path: test-results/
+          retention-days: 30
+          if-no-files-found: ignore
+
+      # CODING_STANDARDS.md: a run must leave every committed file as it found it (scripts/clean-tree.mjs)
+      - name: The run changed no committed file
+        if: ${{ !cancelled() }}
+        run: node scripts/clean-tree.mjs

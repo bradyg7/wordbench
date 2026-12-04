@@ -48,6 +48,12 @@ suite but the phone's; a manual run and the weekly job run the phone tests too.
 9. **Q9.** The Mac build is used too (the person, 2026-12-03), so the WebKit desktop tests keep running on pull requests
    that touch `ui/**`, beside the Edge tests. Only the phone tests leave (Q7).
 
+10. **Q10. Where a rule is tested** (the person, 2026-12-03: "yes"). (1) Rules are tested where they live (Rust, or small
+    TypeScript functions), with no browser. (2) Browser tests are only for a short named list of journeys (to start:
+    writing a page without losing words, opening a verse, returning to the reader's place) or to check the screen is
+    wired to the logic; each feature's *what must be true* items name which journeys need a browser test. (3) A test
+    leaves with the code it tests: the old window's tests go with the old window, not rewritten.
+
 ## Known flakes for ticket A to tag
 
 Each gets its parking-lot row (once #76's rows are on main) and the `@flaky` tag; the traces are in the named runs'
@@ -65,4 +71,4 @@ Each gets its parking-lot row (once #76's rows are on main) and the `@flaky` tag
 | Ticket | What | Proven by | Blocked by |
 |---|---|---|---|
 | A | Q1 quarantine (the `@flaky` tag, a non-blocking job, the known flakes tagged), Q7 phone tests off pull requests, Q6 suites by changed files | a pull request touching only `crates/` runs no browser test; one touching only `ui/` runs no Rust test; main runs all but the phone tests; a tagged test failing does not fail the blocking job | #75 |
-| B | Q2 weekly flake job, Q4 the stability bar in `CODING_STANDARDS.md` and the reviewer's checks | a manual run of the weekly job lists each test's failures out of N | A |
+| B | Q2 weekly flake job, Q4 the stability bar and Q10 where a rule is tested, both in `CODING_STANDARDS.md` and the reviewer's checks | a manual run of the weekly job lists each test's failures out of N | A |
