@@ -49,6 +49,9 @@ pub fn now() -> String {
     chrono::Utc::now().format("%Y-%m-%dT%H:%M:%SZ").to_string()
 }
 
+/// Counts every id this process makes, so two ids never match even in the same second (and the same clock reading).
+static ID_COUNTER: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
 fn random_hex(bytes: usize) -> String {
     use std::hash::{BuildHasher, Hasher};
     let mut h = std::collections::hash_map::RandomState::new().build_hasher();
@@ -62,11 +65,16 @@ fn random_hex(bytes: usize) -> String {
     format!("{:016x}", h.finish())[..bytes * 2].to_string()
 }
 
+/// `{prefix}_{time to the second}_{the process-wide counter, at least 4 hex}{8 random hex}`. The counter never wraps, so
+/// two ids from one process always differ; the random part keeps two processes (the app and `wb`) apart. The random
+/// part comes last because a finding is named by its id's last four characters (`findings::find`, `wb finding handled
+/// 1b2d`), and a counter there would start at `0000` in every `wb` run. Older ids end in 4 random hex and read as they are.
 pub fn new_id(prefix: &str) -> String {
+    let n = ID_COUNTER.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
     format!(
-        "{prefix}_{}_{}",
+        "{prefix}_{}_{n:04x}{}",
         chrono::Utc::now().format("%Y%m%d%H%M%S"),
-        random_hex(2)
+        random_hex(4)
     )
 }
 
@@ -710,6 +718,21 @@ impl Store {
         Ok(())
     }
 
+    /// A new note or question's fields (written with `"id": ""` first, so the id keeps its place in the file) given a
+    /// fresh id, and the path it will be written to. A file already at that path is never replaced: a new id is taken
+    /// until the path is free.
+    fn with_fresh_id(prefix: &str, meta: Value, path: impl Fn(&Rec) -> PathBuf) -> (Rec, PathBuf) {
+        // every caller passes a `json!({...})` object literal, so this is always an object
+        let mut meta = meta.as_object().unwrap().clone();
+        loop {
+            meta.insert("id".into(), json!(new_id(prefix)));
+            let p = path(&meta);
+            if !p.exists() {
+                return (meta, p);
+            }
+        }
+    }
+
     /// A file of the study folder to .trash, as every delete is (documents' records use it).
     pub fn trash_file(&mut self, path: &Path) -> Result<()> {
         guard(&self.root)?;
@@ -755,9 +778,9 @@ impl Store {
         if text.is_empty() {
             return Err(bad("A note needs some text."));
         }
-        let meta = json!({"id": new_id("n"), "anchor": p["id"], "kind": p["kind"], "quote": quote, "strong": strong, "created": now(), "updated": now()});
-        let meta = meta.as_object().unwrap().clone();
-        self.put(&self.note_path(&meta), &dump_md(&meta, text))?;
+        let meta = json!({"id": "", "anchor": p["id"], "kind": p["kind"], "quote": quote, "strong": strong, "created": now(), "updated": now()});
+        let (meta, path) = Self::with_fresh_id("n", meta, |m| self.note_path(m));
+        self.put(&path, &dump_md(&meta, text))?;
         let mut n = meta;
         n.insert("text".into(), json!(text));
         Ok(n)
@@ -1129,9 +1152,11 @@ impl Store {
             return Err(bad("Write the thought first."));
         }
         let kind = if question { "question" } else { "jot" };
-        let meta = json!({"id": new_id(if question { "q" } else { "n" }), "kind": kind, "quote": "", "strong": "", "created": now(), "updated": now()});
-        let meta = meta.as_object().unwrap().clone();
-        self.put(&self.inbox_path(&s(&meta, "id")), &dump_md(&meta, text))?;
+        let meta = json!({"id": "", "kind": kind, "quote": "", "strong": "", "created": now(), "updated": now()});
+        let (meta, path) = Self::with_fresh_id(if question { "q" } else { "n" }, meta, |m| {
+            self.inbox_path(&s(m, "id"))
+        });
+        self.put(&path, &dump_md(&meta, text))?;
         let mut n = meta;
         n.insert("text".into(), json!(text));
         Ok(n)
@@ -1428,9 +1453,9 @@ impl Store {
         if text.is_empty() {
             return Err(bad("A note needs some text."));
         }
-        let meta = json!({"id": new_id("n"), "kind": "thread", "quote": "", "strong": "", "threads": [thread_id], "created": now(), "updated": now()});
-        let meta = meta.as_object().unwrap().clone();
-        self.put(&self.on_thread_path(&s(&meta, "id")), &dump_md(&meta, text))?;
+        let meta = json!({"id": "", "kind": "thread", "quote": "", "strong": "", "threads": [thread_id], "created": now(), "updated": now()});
+        let (meta, path) = Self::with_fresh_id("n", meta, |m| self.on_thread_path(&s(m, "id")));
+        self.put(&path, &dump_md(&meta, text))?;
         let mut n = meta;
         n.insert("text".into(), json!(text));
         Ok(n)
@@ -1837,15 +1862,11 @@ impl Store {
         if text.is_empty() {
             return Err(bad("Write the question after the ?."));
         }
-        let meta = json!({"id": new_id("q"), "anchor": p["id"], "kind": p["kind"], "quote": quote, "status": "open", "created": now(), "updated": now()});
-        let meta = meta.as_object().unwrap().clone();
-        self.put(
-            &self
-                .root
-                .join("trails")
-                .join(format!("{}.md", s(&meta, "id"))),
-            &dump_md(&meta, text),
-        )?;
+        let meta = json!({"id": "", "anchor": p["id"], "kind": p["kind"], "quote": quote, "status": "open", "created": now(), "updated": now()});
+        let (meta, path) = Self::with_fresh_id("q", meta, |m| {
+            self.root.join("trails").join(format!("{}.md", s(m, "id")))
+        });
+        self.put(&path, &dump_md(&meta, text))?;
         let mut t = meta;
         t.insert("text".into(), json!(text));
         Ok(t)

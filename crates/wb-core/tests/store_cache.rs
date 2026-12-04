@@ -52,6 +52,36 @@ fn a_write_reads_one_file_not_all_of_them() {
 }
 
 #[test]
+fn new_ids_in_a_tight_loop_are_all_different() {
+    let ids: std::collections::HashSet<String> =
+        (0..10_000).map(|_| wb_core::store::new_id("n")).collect();
+    assert_eq!(ids.len(), 10_000);
+}
+
+#[test]
+fn many_notes_made_at_once_each_keep_their_own_file() {
+    let t = Scratch::new();
+    let mut st = Store::open(t.path()).unwrap();
+    for i in 0..200 {
+        let n = st
+            .add_note("JHN.3:16", &format!("words {i}"), "", "")
+            .unwrap();
+        assert!(note_file(&t, &s(&n, "id")).exists());
+    }
+    assert_eq!(st.notes().len(), 200);
+    for i in 0..200 {
+        let want = format!("words {i}");
+        let n = st
+            .notes()
+            .into_iter()
+            .find(|n| s(n, "text") == want)
+            .unwrap();
+        let body = fs::read_to_string(note_file(&t, &s(n, "id"))).unwrap();
+        assert!(body.contains(&want));
+    }
+}
+
+#[test]
 fn every_kind_of_write_goes_straight_into_memory() {
     let t = Scratch::new();
     let mut st = Store::open(t.path()).unwrap();

@@ -101,7 +101,7 @@
   "crates/wb-core/src/runtime.rs": 1,
   "crates/wb-core/src/scripture.rs": 23,
   "crates/wb-core/src/shelf.rs": 1,
-  "crates/wb-core/src/store.rs": 49,
+  "crates/wb-core/src/store.rs": 46,
   "crates/wb-core/src/studyapi.rs": 56,
   "crates/wb-core/src/tether/anchor.rs": 5,
   "crates/wb-core/src/tether/corpus.rs": 4,

@@ -3082,6 +3082,30 @@ fn a_chapter_counts_its_readings_and_mark_unread_takes_the_latest_off() {
 }
 
 #[test]
+fn findings_from_two_wb_runs_each_answer_to_their_own_short_id() {
+    // every `wb` run is its own process, so whatever ends an id must not start over in each run: a finding is named by
+    // its last four characters (`wb finding handled 1b2d`)
+    let Some(wb) = Wb::new() else { return };
+    let ids: Vec<String> = ["First thing seen", "Second thing seen"]
+        .iter()
+        .map(|t| {
+            wb.js(&["finding", "add", t, "--context", "{}"])["id"]
+                .as_str()
+                .unwrap()
+                .to_string()
+        })
+        .collect();
+    for id in &ids {
+        let short = &id[id.len() - 4..];
+        assert_eq!(
+            wb.js(&["finding", "handled", short])["id"],
+            json!(id),
+            "{short} names {id}"
+        );
+    }
+}
+
+#[test]
 fn findings_are_kept_apart_from_the_study() {
     // note 50c1: findings/<id>.md, not in the Notebook; handled, edited, deleted to .trash
     let Some(wb) = Wb::new() else { return };
