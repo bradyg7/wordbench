@@ -32,13 +32,24 @@ tests (Edge's `chromium-editor` and WebKit's `webkit-desktop`). Any other change
 configs, `package.json`, the lock files, `scripts/`, `datasets/`, a new folder) runs both, so nothing is silently
 untested; `docs/releases/` counts as Rust, because `wb-core`'s build reads it. A change to only docs, design, Markdown
 or the site runs nothing. If the file-choosing job itself fails, everything runs. Main and manual runs
-(`workflow_dispatch`) run every suite. The phone tests (`webkit-phone`) run only on a manual run (and the weekly job,
-once it exists), never on a pull request or on main. A test tagged `@flaky` is a known flake: it runs in a
+(`workflow_dispatch`) run every suite. The phone tests (`webkit-phone`) run only on a manual run (and the weekly job), never on a pull request or on main. A test tagged `@flaky` is a known flake: it runs in a
 last step of its own that is reported and never blocks a merge, and every blocking step skips it
 (`--grep-invert @flaky`). Tag a test with `test('name', { tag: '@flaky' }, ...)` and give it a parking-lot row; take
 the tag off only when the test is fixed and passes 20 times in a row under load. Nothing is ever retried until it
 passes. `scripts/ci-local.ps1` is the manual full run: it runs every suite, the phone tests included, with the
 `@flaky` tests last and not blocking.
+
+**The weekly flake job** (`.github/workflows/weekly-flakes.yml`, `ci-failures.md` Q2) is not part of any pull request or
+push and blocks nothing. It runs Sundays at 05:17 UTC (a schedule starts only from the default branch), and by hand with
+`gh workflow run weekly-flakes.yml` (`-f n=10` to repeat each test 10 times; 5 if left out; `--ref <branch>` runs a
+branch's copy). It runs the whole browser suite N times over with Playwright's `--repeat-each` and no retries, in
+`webkit-desktop`, `chromium-editor` and `webkit-phone`, the `@flaky` tests included, on Windows like `full`, one job per
+project. The jobs stay green when tests fail. Read the result on the run's page on GitHub: each project's section of
+the summary lists every test that failed as "failed K of N", most failures first, or says "no failures". The same list
+(`summary.md`) and the JSON report are in the run's `weekly-flakes-<project>-summary` artifacts, and a trace and
+screenshot of each failed repeat in `weekly-flakes-<project>-traces`. A test that fails again and again is fixed or
+tagged `@flaky`; one that fails once is only noted. `scripts/ci-local.ps1` has no weekly mode (it would run the suite N
+times over on this PC); `node scripts/flake-summary.mjs <report.json>` prints the list for any Playwright JSON report.
 
 ## The real app and ports
 
