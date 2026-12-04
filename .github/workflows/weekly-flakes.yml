@@ -58,6 +58,13 @@ jobs:
       # where Playwright's JSON reporter writes (outside test-results/, which Playwright empties when a run starts)
       PLAYWRIGHT_JSON_OUTPUT_NAME: weekly-report/report.json
     steps:
+      # a bad `n` fails the job first, clearly, before the long set-up and outside the step that is allowed to fail;
+      # past 20 the suite cannot finish inside the time limit anyway
+      - name: Check n
+        shell: bash
+        run: |
+          if ! [[ "$N" =~ ^[1-9][0-9]*$ ]] || (( N > 20 )); then echo "n must be a whole number from 1 to 20, got '$N'"; exit 1; fi
+
       - uses: actions/checkout@v4
 
       - uses: actions/setup-node@v4
@@ -94,12 +101,6 @@ jobs:
       - run: npm run fixtures
 
       - run: npx playwright install webkit
-
-      # a bad `n` fails the job here, clearly, rather than inside the step that is allowed to fail
-      - name: Check n
-        shell: bash
-        run: |
-          if ! [[ "$N" =~ ^[1-9][0-9]*$ ]]; then echo "n must be a whole number of 1 or more, got '$N'"; exit 1; fi
 
       # The whole project, @flaky included (no --grep-invert), N times over. --retries=0 so that a failed repeat is
       # never hidden by a retry; every repeat is its own result in the JSON report. A trace and screenshot are kept for

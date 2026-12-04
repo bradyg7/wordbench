@@ -30,6 +30,9 @@ export function collect(report) {
           status: t.status,
           // a global timeout stops the run: what was still going or waiting ends `interrupted`
           interrupted: t.results?.at(-1)?.status === 'interrupted',
+          // a repeat still queued when the global timeout fires is reported `skipped` with no result at all, unlike a
+          // test.skip(), which has one; it must be told apart or a cut-short run would quietly show smaller Ns
+          neverStarted: t.status === 'skipped' && (t.results ?? []).length === 0,
         });
       }
     }
@@ -44,12 +47,14 @@ export function summarize(report) {
   const perProject = new Map();
   const perTest = new Map();
   for (const e of collect(report)) {
-    if (e.status === 'skipped') continue;
-    const p = perProject.get(e.project) ?? { tests: new Set(), interrupted: 0 };
-    p.tests.add(`${e.where} ${e.name}`);
+    const p = perProject.get(e.project) ?? { tests: new Set(), interrupted: 0, neverStarted: 0 };
     perProject.set(e.project, p);
-    // an interrupted repeat did not finish, so it is neither a pass nor a failure and is left out of N
+    if (e.neverStarted) { p.neverStarted += 1; continue; }
+    // an interrupted repeat did not finish, so it is neither a pass nor a failure and is left out of N; checked before
+    // `skipped`, the status Playwright may give the whole entry
     if (e.interrupted) { p.interrupted += 1; continue; }
+    if (e.status === 'skipped') continue;
+    p.tests.add(`${e.where} ${e.name}`);
     const key = `${e.project}\u0000${e.where}\u0000${e.name}`;
     const t = perTest.get(key) ?? { project: e.project, name: e.name, where: e.where, failed: 0, of: 0 };
     t.of += 1;
@@ -61,7 +66,7 @@ export function summarize(report) {
     const failures = [...perTest.values()]
       .filter((t) => t.project === project && t.failed > 0)
       .sort((a, b) => b.failed - a.failed || a.where.localeCompare(b.where) || a.name.localeCompare(b.name));
-    result[project] = { tests: p.tests.size, interrupted: p.interrupted, failures };
+    result[project] = { tests: p.tests.size, interrupted: p.interrupted, neverStarted: p.neverStarted, failures };
   }
   return result;
 }
@@ -79,16 +84,17 @@ export function render(path, title, read = (f) => JSON.parse(readFileSync(f, 'ut
     return lines.join('\n');
   }
   const byProject = summarize(report);
-  for (const [project, { tests, interrupted, failures }] of Object.entries(byProject)) {
+  for (const [project, { tests, interrupted, neverStarted, failures }] of Object.entries(byProject)) {
     lines.push(`### ${project}`, '');
     if (failures.length === 0) {
-      lines.push(`no failures (${tests} tests)`, '');
+      lines.push(`no failures (${tests} ${tests === 1 ? 'test' : 'tests'})`, '');
     } else {
       lines.push(`${failures.length} of ${tests} tests failed at least once.`, '', '| Result | Test |', '|---|---|');
       for (const f of failures) lines.push(`| failed ${f.failed} of ${f.of} | ${cell(f.name)} (\`${cell(f.where)}\`) |`);
       lines.push('');
     }
     if (interrupted > 0) lines.push(`${interrupted} repeat(s) were interrupted when the run hit its time limit; they are in neither K nor N.`, '');
+    if (neverStarted > 0) lines.push(`**${neverStarted} repeat(s) never started: the run hit its time limit first. The Ns above are short of the full count.**`, '');
   }
   if (Object.keys(byProject).length === 0) lines.push('**The report holds no test that ran.**', '');
   if ((report.errors ?? []).length > 0) {

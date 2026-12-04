@@ -217,8 +217,8 @@ jobs:
       # which suites run (the steps read these); a failed `changes` job runs both
       RUST: ${{ needs.changes.result != 'success' || needs.changes.outputs.rust == 'true' }}
       UI: ${{ needs.changes.result != 'success' || needs.changes.outputs.ui == 'true' }}
-      # the phone project (ci-failures.md, Q7) runs only on a manual run (and the weekly job, weekly-flakes.yml), never on a pull
-      # request or a push to main
+      # the phone project (ci-failures.md, Q7) runs only on a manual run (and the weekly job, weekly-flakes.yml), never
+      # on a pull request or a push to main
       PHONE: ${{ github.event_name == 'workflow_dispatch' && '--project webkit-phone' || '' }}
       # no debug info in CI test builds: faster to compile and link, and a CI failure is read from its output
       CARGO_PROFILE_DEV_DEBUG: "0"

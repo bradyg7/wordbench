@@ -24,7 +24,16 @@ test('each failed test is listed as "failed K of N", most failures first', () =>
 });
 
 test('a run with no failure says so', () => {
-  assert.match(render('x', 'T', () => report(spec('a', 1, 'expected'), spec('a', 1, 'expected'))), /no failures \(1 tests\)/);
+  assert.match(render('x', 'T', () => report(spec('a', 1, 'expected'), spec('a', 1, 'expected'))), /no failures \(1 test\)/);
+});
+
+test('repeats the time limit kept from starting are counted and said, apart from test.skip()', () => {
+  const never = { title: 'a', file: 'a.spec.ts', line: 1, tests: [{ projectName: 'webkit-desktop', status: 'skipped', results: [] }] };
+  const r = report(spec('a', 1, 'expected'), never, never, spec('b', 2, 'skipped'));
+  const s = summarize(r)['webkit-desktop'];
+  assert.equal(s.neverStarted, 2);
+  assert.equal(s.tests, 1);
+  assert.match(render('x', 'T', () => r), /2 repeat\(s\) never started/);
 });
 
 test('interrupted repeats and skipped tests are in neither K nor N', () => {
