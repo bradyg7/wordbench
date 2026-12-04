@@ -58,7 +58,7 @@ public surface, no `any`). A rule is added or changed with the person's go-ahead
   `undocumented_unsafe_blocks`. Adding another is a normal edit to this list and to `Cargo.toml` together.
 - **No `unwrap()` or `expect()` on anything that comes from the person, the disk or the network** outside tests; return
   an error with a message instead. `unwrap()` is fine where failure is impossible by construction, with a comment saying
-  why. *Check: the `unwrap()` ratchet on non-test code, `node scripts/ratchet.mjs`: 439 `unwrap()` and 4 `expect(` today, and the counts only go down.*
+  why. *Check: the `unwrap()` ratchet on non-test code, `node scripts/ratchet.mjs`: 436 `unwrap()` and 4 `expect(` today, and the counts only go down.*
 - **The Bible database is opened read-only**, through `bible` in wb-core, never another way.
 
 ## TypeScript

@@ -407,7 +407,8 @@ pub fn has(bible: &Bible, store: &Store, id: &str) -> bool {
     find(bible, store, id).is_ok()
 }
 
-/// `m_`, the second, its millisecond (so notes of one second keep the order they were written), two random bytes.
+/// `m_`, the second, its millisecond (so notes of one second keep the order they were written), then the rest of `new_id`'s
+/// suffix (its counter and random part).
 fn stamped_id() -> String {
     let base = new_id("m");
     format!(
