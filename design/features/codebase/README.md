@@ -77,7 +77,8 @@ person approves each merge.
 2. **The core cleanup (Q5):** the Upkeep step. `/improve-codebase-architecture` runs on one module at a time, in Q5's
    order. The candidate the person picks enters at step 1 (grill), then goes through spec, tickets, build, review and a
    pull request. Each change behaves the same before and after. Code the new shell replaces is deleted, not improved
-   ([turnaround step 5](../../../docs/turnaround.md#step-5-deep-modules)).
+   ([turnaround step 5](../../../docs/turnaround.md#step-5-deep-modules)). Q5.1 is done; Q5.2 is paused until Q85
+   and #64 are settled ([Cleanup 2](#cleanup-2-q52-paused)).
 3. **The new shell (Q3):** [the frame](../frame/README.md) enters at step 3 (spec). Its *what must be true* items and
    seams come first, then its tickets. It is built once the person marks it accepted. The Bible app is the first app to
    move into it, after its own grill and prototype (the order is #65's).
@@ -120,6 +121,47 @@ Q5's first candidate. On main at 9a8c610, "Python" appears on 104 lines in 26 wb
 |---|---|---|---|
 | 1 | Kinds A and D, and C's comments: rewording and renames only, no behaviour or bytes change | `cargo test --workspace` unchanged in count and result; `cargo clippy` | none |
 | 2 | Kind B's visible words, C2's message, `python_reads`, `py_repr`'s rename, kind E's scripts | a test for each changed message and for `wb study check`'s output | 1 |
+
+## Cleanup 2 (Q5.2): paused
+
+**Paused** (the person, 2026-12-04), before its grill was answered. The folders and saves `shelf.rs` serves are core
+([scope](../principles/scope.md) rows 52 and 55), but how they work is still open: Q85 (saves, folder colors and
+highlight styles, one design session) and [#64](https://github.com/bradyg7/wordbench/issues/64) (the Notebook). The
+upkeep rule says code the redesign may replace waits ([how work is done](../../../docs/agents/how-work-is-done.md#the-main-flow)),
+for the reason the [bug-fix pause](../../../docs/turnaround.md#the-bug-fix-pause) gives. The new shell comes first:
+the frame's *what must be true* items, then its tickets. Q5.2 starts again once Q85 and #64 are settled; Q5.3 may go
+ahead before it.
+
+### What `/codebase-design` found (main at c4b44c7, 2026-12-04)
+
+`shelf.rs` (521 lines) does four jobs:
+
+1. **The folder tree:** which folder sits in which, in what order (kept order, then name), read from the folder's own
+   `parent:` or, for older files, `settings/shelf.json`; a parent that is gone, or a loop, puts the folder at the top.
+   New, move and remove folders.
+2. **Moving an item** between folders (`move_item`).
+3. **Open all:** a saved item as the old window's tab key and back (`pane_key`, `open_plan`, `item_from_key`). Only the
+   old Shelf pane (`ui/src/shelf.ts`) uses it, so it is Q5.4's or the new shell's to delete or replace.
+4. **`document_id`**, a pass-through to `docs::find`.
+
+The problems, in `codebase-design`'s words:
+
+- **Poor locality.** Folder knowledge is spread over `shelf.rs` (where folders sit), `library.rs` (saves, the folder
+  list), `folders.rs` (colors, eyes) and `store.rs` (the files).
+- **A shallow tree.** `library::folder_list` walks shelf's raw parent map itself, through two pass-throughs
+  (`parent_map`, `children_of`), instead of asking for the folders in tree order.
+- **A rule in the wrong layer.** `wb folder rm` puts a save that was only in the removed folder on the Shelf; the rule
+  is in the CLI (`crates/wb-cli/src/library.rs`, `folder rm`), so `wb shelf rm`, which the old Shelf pane uses, skips it.
+  Parked as a bug under the pause ([parking lot](../../../docs/turnaround-parked.md), 2026-12-04).
+- **The library leans on the old window's key format:** `library::item_of` saves a search through
+  `shelf::item_from_key("search|…")`.
+- **"Shelf" means two things:** the whole folder tree in `shelf.rs`, the saves in no folder in `library.rs` (the
+  glossary's **Unfiled**).
+- **`library.rs` is already 838 lines**, 475 of them the one search (`find`), which is not about folders.
+
+The shape proposed in round 1, not yet answered: `library/` as a folder module (saving, `tree.rs` with a small
+interface and the parent map private, `tabs.rs` for Open all, `find.rs` for the search), the remove-folder rule in the
+core, Rust tests at the tree's interface, every `wb` command unchanged. Q85 and #64 may change it.
 
 ## Out of scope
 

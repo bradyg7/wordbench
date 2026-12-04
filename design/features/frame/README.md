@@ -1,7 +1,7 @@
 # The frame: how things share the window
 
-**State:** decided as map issue #63's answer (the person, 2026-12-02); what must be true is written when the shell is
-built · **Prototype:** run `node design/features/frame/prototype/data.mjs` once (with `WB_STUDY_DIR` set to an empty
+**State:** decided as map issue #63's answer (the person, 2026-12-02); not yet marked accepted. #69 is answered
+(2026-12-02), so next: the person marks it accepted, then its *what must be true* items, then the shell's tickets · **Prototype:** run `node design/features/frame/prototype/data.mjs` once (with `WB_STUDY_DIR` set to an empty
 scratch folder and `WB_BIBLE_DB` to the database; it writes `data.js`, which is generated and not kept in git), then
 open `prototype/index.html` in a browser (prototype 2: a grid of panes built by dragging); `prototype/shapes.html` is
 prototype 1 (three shapes) · Nothing here is built yet. · **Map issue:**
@@ -139,8 +139,8 @@ How things share the window, as the person played it in prototype 2:
 - **Themes are core**: several ship, light and dark; the default is chosen with the look.
 - **Every open thing keeps its exact spot**, and opening, moving or closing one never redraws the others.
 
-**Carried to the build** (what must be true is written from these when the shell is built, after
-[#69](https://github.com/bradyg7/wordbench/issues/69)): dragging smooth everywhere, small panes included; text reflows
+**Carried to the build** (what must be true is written from these before the shell's tickets are cut, now that
+[#69](https://github.com/bradyg7/wordbench/issues/69) is answered): dragging smooth everywhere, small panes included; text reflows
 once per move, never on every frame; switching and scrolling tabs without lag; the grip plain to a newcomer; touch as
 good as the mouse.
 
@@ -206,7 +206,9 @@ The person kept to the shell; gripes with features (the entry, the page) wait fo
 
 ## What must be true
 
-Written when the shell is built (after #69), from *The answer* and *Carried to the build* above.
+Not written yet. Written once the person marks the frame accepted, before the shell's tickets are cut (the main flow:
+accepted, then what must be true, then tickets), from *The answer* and *Carried to the build* above. #69, which this
+waited on, is answered (2026-12-02).
 
 ## Out of scope / later
 
