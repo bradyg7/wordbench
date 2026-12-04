@@ -46,6 +46,18 @@ public surface, no `any`). A rule is added or changed with the person's go-ahead
 - **Tests go through the public surface**: the `wb` command, a wb-core function the app calls, or what the person sees
   in the window; not private helpers. A test that breaks when the inside is rearranged, with the behavior unchanged, is
   testing the wrong thing.
+- **A rule is tested where it lives** (the person, 2026-12-03, `ci-failures.md` Q10). Rules are tested in Rust or in
+  small TypeScript functions, with no browser. A browser test is only for a journey on the short named list (to start:
+  writing a page without losing words, opening a verse, returning to the reader's place) or to check the screen is wired
+  to the logic; each feature's *what must be true* items name which journeys need one. A test leaves with the code it
+  tests: the old window's tests go with the old window, not rewritten. *Check: the reviewer flags a browser test that
+  checks logic (a rule that belongs in Rust or a small TypeScript function), a browser test for a journey the feature's
+  design folder does not name, and a removed feature whose tests are still there.*
+- **A new test is stable** (the person, 2026-12-03, `ci-failures.md` Q4). It passes 20 times in a row under load before
+  its ticket is done, and uses no forced clicks (`force: true`), fixed sleeps (`waitForTimeout`, a `setTimeout` wait), or
+  route stand-ins that read the page. *Check: the reviewer asks for the proof in the pull request or ticket (the
+  command and result of `npx playwright test <spec> --repeat-each=20` run under load) and greps the new tests for
+  `force: true`, `waitForTimeout`, `setTimeout` and a `page.route` handler that reads the page; any is a finding.*
 - **One word, one thing.** Names in code use the words of [the glossary](GLOSSARY.md); a new word is added there
   first.
 - **Messages are for the person.** An error the window shows says what happened and what to do, in plain words, never a
