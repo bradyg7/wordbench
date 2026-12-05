@@ -230,6 +230,49 @@ Written as the grilling answers them, newest last.
 - **`wb` and on disk:** none in S2. Q55's list has no ← → line; S9 or the command bar (X-6) decides one. Steps are
   kept on disk with the arrangement in S8.
 
+### S3 build calls (the lead, 2026-12-05)
+
+- **Pointer events, never the browser's drag and drop (F7, F10, F13):** every drag in the shell is pointer events
+  with the pointer captured, so a mouse, a pen and (S10) a finger drag the same way, and the operating system's file
+  drop (which took the old window's drags, finding 64c7) never sees them. A drag starts only after the pointer moves
+  about 4 px, so a click on the grip or a chip still does what it did; Esc cancels a drag and puts everything back.
+- **`measure/real-drag.mjs`:** it drives the old window in the real app with the operating system's own mouse. The
+  shell is not in the build (Q54), so it cannot reach the shell yet, and the pointer-event call above removes the
+  risk it was written for. S3 is proven by Playwright's pointer drags; a real-mouse check of the shell joins the
+  frame's end desktop check if the shell can be loaded in the real app by then, else the Bible app's move-in.
+- **Where a drop lands (finding the drop):** over a pane's row, it joins that pane's tabs between the chips the
+  pointer is between (at the end when the pane shows no chips); over a pane's body, a band along each edge (a quarter
+  of the body's width or height, at most 96 px; the nearer edge wins at a corner) splits that side, and the middle
+  joins at the end; a band about 12 px wide along the grid's own edges makes a new column or row across the whole
+  window (S4 turns the top one into the layouts). Over the strip, over the dragged pane itself, or outside the grid,
+  there is no drop: letting go there puts it back as it was.
+- **A whole pane dropped on a body or a row** joins with all its tabs, in their order, its front tab in front. A tab
+  dropped on its own pane's edge becomes a pane of its own on that side; on its own body nothing changes; along its
+  own row, reordering is S5 (in S3 a chip's drag starts once it leaves its row).
+- **The others make room live (F7):** while dragging, the grid shows the arrangement as it will be after the drop,
+  with the space it will land in left blank: no outline, no tint. The pane or tab dragged is only its name (the front
+  tab's label) under the pointer, and its own text is hidden, so no ghost stays. Showing the drop and making it use
+  one piece of code, so what is shown is what lands; showing it changes nothing kept. Boxes jump to the new
+  arrangement (no animation in S3); smoothness is checked at play.
+- **The smallest pane (F8, F13, Q34):** 170 × 120 px. A drop on a pane's edge whose split would leave either part
+  smaller joins that pane's tabs instead, at the end of its row; the preview shows the space there among its chips.
+  A window edge whose new row or column would squeeze any pane below it is not offered (the pane under the pointer
+  answers instead). The rule bounds drops and resizing only: a window too small for its panes (phone widths) still
+  draws them smaller.
+- **A new pane's share:** split from a pane's edge it takes half of that pane (as S1's opening beside does); at the
+  window's edge it takes an equal share of that direction.
+- **After a drop:** the moved tab is in front in its pane and that pane has the focus; a pane left with no tabs is
+  removed and its neighbour takes the space, as closing does. The pane beside a reader stays the one its words go to
+  wherever it is moved, until it is gone. A tab's text is the same element after a move, at its own spot: moving
+  never redraws it, and the panes not touched are not redrawn.
+- **Hairlines and resizing (F13, Q36, Q50):** a 1 px line between panes, with an invisible grab strip about 8 px wide
+  that shows the resize cursor and lights on hover. Dragging it moves only the line between its two neighbours, live
+  with the pointer, never taking either below the smallest pane (nor smaller than it already is).
+- **Text reflows once (F7, F13, Q50):** while any drag is under way, each tab's text keeps the width it had when the
+  drag began (clipped, or with space beside it); letting go (or Esc) frees it, so the text reflows once per move.
+- **`wb` and on disk:** none in S3; S9 adds `move left|right|top|bottom` (Q55) and S8 keeps the arrangement. The way
+  to move a pane without dragging (WCAG 2.5.7) is Send to (S4) and the keys (S9).
+
 ### One pull request for the frame (the person, 2026-12-05)
 
 - No pull request per ticket. Each ticket is built, reviewed (`/code-review`, then the `reviewer` agent) and pushed on
