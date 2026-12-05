@@ -1,6 +1,6 @@
 // The frame's shell: Instant, and no redraw of what was not touched (design/features/frame, ticket S1: F1, F2, F3, F6,
 // F16, F22). The shell is not in the app, so this needs no Tauri: it starts this checkout's Vite on a free port and
-// opens /shell.html in Edge (the engine inside the app's WebView2) with the CPU slowed 4x.
+// opens /shell.html in Edge (the engine inside the app's WebView2) with the CPU slowed 4x, at a desktop and a phone width.
 //
 //   node measure/frame.mjs      results go to measure/out/frame.json
 //
@@ -122,15 +122,18 @@ const scenarios = [
 ];
 
 const median = (xs) => [...xs].sort((a, b) => a - b)[Math.floor(xs.length / 2)];
+const round = (n) => Math.round(n * 10) / 10;
+const widths = [{ name: 'desktop 1440x900', width: 1440, height: 900 }, { name: 'phone 390x844', width: 390, height: 844 }];
 const results = {};
 let failed = false;
-const browser = await chromium.launch({ channel: 'msedge' });
-try {
-  const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+
+async function measureAt(browser, size) {
+  const context = await browser.newContext({ viewport: { width: size.width, height: size.height } });
   await context.addInitScript(instrument);
   const page = await context.newPage();
   const cdp = await context.newCDPSession(page);
   await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
+  results[size.name] = {};
 
   // The first click after the browser starts waits for the page's first frame (seconds, once); that is the browser's
   // start, not the shell, so one throw-away click settles it before anything is timed.
@@ -144,34 +147,42 @@ try {
   await page.evaluate(() => document.querySelector('.tab-content')?.classList.add('control'));
   if ((await page.evaluate(collect)).length === 0) { console.error('The watch saw nothing when a tab was changed on purpose.'); process.exit(1); }
 
-  for (const s of scenarios) {
+  for (const scenario of scenarios) {
     const laps = [];
     const touched = [];
-    for (let i = 0; i < RUNS; i++) {
+    // the first pass of an action on a freshly loaded page also compiles the code it reaches, once; the app is long-lived, so that pass is not timed
+    for (let run = -1; run < RUNS; run++) {
       await page.goto(`${base}/shell.html`);
       await page.locator('.tab-content.front').waitFor();
-      await s.prepare(page);
-      const acted = await page.evaluate(s.acted);
-      await page.evaluate(watch, acted);
-      await s.act(page);
+      await scenario.prepare(page);
+      await page.evaluate(watch, await page.evaluate(scenario.acted));
+      await scenario.act(page);
       const lap = await page.evaluate(() => Promise.race([window.__m.lap, new Promise((r) => setTimeout(() => r(-1), 3000))]));
-      laps.push(lap);
-      touched.push(...(await page.evaluate(collect)));
+      const seen = await page.evaluate(collect);
+      // changes in untouched panes count on the warm-up pass too
+      touched.push(...seen);
+      if (run >= 0) laps.push(lap);
     }
-    const worst = Math.max(...laps);
-    const slow = laps.some((l) => l < 0 || l >= BUDGET_MS);
-    results[s.name] = { runsMs: laps.map((l) => Math.round(l * 10) / 10), medianMs: Math.round(median(laps) * 10) / 10, worstMs: Math.round(worst * 10) / 10, mutationsInPanesNotTouched: touched };
+    const slow = laps.some((lap) => lap < 0 || lap >= BUDGET_MS);
+    const row = { runsMs: laps.map(round), medianMs: round(median(laps)), worstMs: round(Math.max(...laps)), mutationsInPanesNotTouched: touched };
+    results[size.name][scenario.name] = row;
     const bad = slow || touched.length > 0;
     failed ||= bad;
-    console.log(`${bad ? 'FAIL' : 'ok  '} ${s.name}: median ${results[s.name].medianMs} ms, worst ${results[s.name].worstMs} ms, ${touched.length} changes in panes not touched${touched.length ? ` (${[...new Set(touched)].slice(0, 3).join('; ')})` : ''}`);
+    console.log(`${bad ? 'FAIL' : 'ok  '} [${size.name}] ${scenario.name}: median ${row.medianMs} ms, worst ${row.worstMs} ms, ${touched.length} changes in panes not touched${touched.length ? ` (${[...new Set(touched)].slice(0, 3).join('; ')})` : ''}`);
   }
   await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
+  await context.close();
+}
+
+const browser = await chromium.launch({ channel: 'msedge' });
+try {
+  for (const size of widths) await measureAt(browser, size);
 } finally {
   await browser.close();
   stopVite();
 }
 
 mkdirSync(file('measure/out'), { recursive: true });
-writeFileSync(file('measure/out/frame.json'), JSON.stringify({ browser: 'msedge', cpuSlowdown: 4, viewport: '1440x900', budgetMs: BUDGET_MS, runs: RUNS, results }, null, 2));
-console.log(failed ? `Over ${BUDGET_MS} ms, or panes not touched were redrawn.` : `Every action answered in under ${BUDGET_MS} ms and nothing in the panes not touched changed.`);
+writeFileSync(file('measure/out/frame.json'), JSON.stringify({ browser: 'msedge', cpuSlowdown: 4, budgetMs: BUDGET_MS, runs: RUNS, results }, null, 2));
+console.log(failed ? `Over ${BUDGET_MS} ms, or panes not touched were redrawn.` : `Every action answered in under ${BUDGET_MS} ms at both widths and nothing in the panes not touched changed.`);
 process.exit(failed ? 1 : 0);

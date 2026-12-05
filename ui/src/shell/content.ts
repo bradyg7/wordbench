@@ -1,10 +1,12 @@
 // The tab-content seam (design/features/frame, "Seams the shell's tests cross"): what an app gives the shell for a tab.
 // The shell's test app fills it now; the Bible app and the others fill it as they move in.
 
+import type { AppId } from './workspace';
+
 /** Where an app asks the shell to open something: a pane beside the one asking, or a new tab right after the asking tab. */
 export type Where = 'beside' | 'tab';
 
-export interface OpenRequest { where: Where; app: string; place: string }
+export interface OpenRequest { where: Where; app: AppId; place: string }
 
 /** What the shell hands an app for one tab. */
 export interface TabHost {
@@ -12,7 +14,7 @@ export interface TabHost {
 }
 
 export interface App {
-  id: string;
+  id: AppId;
   /** The app's name in the strip. */
   name: string;
   /** The inside of a 24 by 24 SVG icon (stroked paths), for the strip. */

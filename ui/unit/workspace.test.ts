@@ -125,7 +125,7 @@ test('an app with no tab open opens as a new pane to the right of the focused pa
   assert.equal(paneOf(ws, first).id, left.id);
   assert.equal(paneOf(ws, n).id, right.id);
   assert.equal(right.focused, true);
-  const s = ws.openFromStrip({ app: 'search', place: 'home' });
+  const s = ws.openFromStrip(entry('home'));
   const rows = panes(ws);
   assert.equal(rows.length, 3, 'beside the focused pane, which is now the Notes pane');
   assert.equal(rows[2].tabs[0].id, s);

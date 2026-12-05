@@ -5,17 +5,20 @@ export type PaneId = number;
 export type TabId = number;
 export type Side = 'left' | 'right' | 'top' | 'bottom';
 
+export const APP_IDS = ['reader', 'notes', 'entry'] as const;
+export type AppId = (typeof APP_IDS)[number];
+
 /** The app that must always have one tab open: the last reader cannot be closed (the frame's "The answer"). */
-export const READER = 'reader';
+export const READER: AppId = 'reader';
 
 /** What to open: an app and a place the app understands; the workspace never looks inside a place. */
-export interface Spec { app: string; place: string }
+export interface Spec { app: AppId; place: string }
 export interface Size { width: number; height: number }
 export interface Rect { x: number; y: number; width: number; height: number }
 
 export interface TabView {
   id: TabId;
-  app: string;
+  app: AppId;
   place: string;
   /** The scroll spot the tab was last left at. */
   spot: number;
@@ -33,10 +36,10 @@ export interface PaneView {
 }
 
 export interface Workspace {
-  /** A new tab in the pane beside the one holding `from`: made once, then reused (F1, F2). */
-  openBeside(from: TabId, spec: Spec): TabId;
-  /** A new tab in the same pane, just after `from`, in front (F3). */
-  openAfter(from: TabId, spec: Spec): TabId;
+  /** A new tab in the pane beside the one holding `origin`: made once, then reused (F1, F2). */
+  openBeside(origin: TabId, spec: Spec): TabId;
+  /** A new tab in the same pane, just after `origin`, in front (F3). */
+  openAfter(origin: TabId, spec: Spec): TabId;
   /** The app's most recently fronted tab to the front where it is, or a new pane beside the focused one (F6). */
   openFromStrip(spec: Spec): TabId;
   /** Always another one, in a new pane beside the focused one (F6's "New one"). */
@@ -60,7 +63,7 @@ interface Leaf { kind: 'pane'; id: PaneId }
 interface Split { kind: 'split'; dir: 'row' | 'column'; children: Node[]; weights: number[] }
 type Node = Leaf | Split;
 
-interface Tab { id: TabId; app: string; place: string; spot: number; from: TabId | null; touched: number }
+interface Tab { id: TabId; app: AppId; place: string; spot: number; cameFrom: TabId | null; touched: number }
 interface Pane { id: PaneId; tabs: TabId[]; front: TabId }
 interface Closed {
   tab: Tab;
@@ -93,7 +96,7 @@ function tidy(n: Node): Node {
   return children.length === 1 ? children[0] : { kind: 'split', dir: n.dir, children, weights };
 }
 
-function place(n: Node, rect: Rect, out: Map<PaneId, Rect>): void {
+function layout(n: Node, rect: Rect, out: Map<PaneId, Rect>): void {
   if (n.kind === 'pane') { out.set(n.id, rect); return; }
   const row = n.dir === 'row';
   const total = n.weights.reduce((a, b) => a + b, 0);
@@ -104,7 +107,7 @@ function place(n: Node, rect: Rect, out: Map<PaneId, Rect>): void {
     acc += n.weights[i];
     const end = i === n.children.length - 1 ? room : Math.round((room * acc) / total);
     const size = end - used;
-    place(c, row
+    layout(c, row
       ? { x: rect.x + used + HAIRLINE * i, y: rect.y, width: size, height: rect.height }
       : { x: rect.x, y: rect.y + used + HAIRLINE * i, width: rect.width, height: size }, out);
     used = end;
@@ -126,8 +129,8 @@ export function createWorkspace(first: Spec): Workspace {
 
   const emit = () => { for (const l of [...listeners]) l(); };
 
-  const makeTab = (spec: Spec, from: TabId | null): Tab => {
-    const t: Tab = { id: nextTab++, app: spec.app, place: spec.place, spot: 0, from, touched: ++clock };
+  const makeTab = (spec: Spec, cameFrom: TabId | null): Tab => {
+    const t: Tab = { id: nextTab++, app: spec.app, place: spec.place, spot: 0, cameFrom, touched: ++clock };
     tabs.set(t.id, t);
     return t;
   };
@@ -186,7 +189,7 @@ export function createWorkspace(first: Spec): Workspace {
     parent.weights.splice(index, 1);
     root = tidy(root);
     panes.delete(id);
-    for (const [from, to] of [...beside]) if (from === id || to === id) beside.delete(from);
+    for (const [source, target] of [...beside]) if (source === id || target === id) beside.delete(source);
     return out;
   };
 
@@ -204,10 +207,10 @@ export function createWorkspace(first: Spec): Workspace {
   focused = pane0.id;
 
   const api: Workspace = {
-    openBeside(from, spec) {
-      const src = paneOf(from);
-      if (!src) throw new Error(`tab ${from} is not open`);
-      const tab = makeTab(spec, from);
+    openBeside(origin, spec) {
+      const src = paneOf(origin);
+      if (!src) throw new Error(`tab ${origin} is not open`);
+      const tab = makeTab(spec, origin);
       const known = beside.get(src.id);
       const target = known === undefined ? undefined : panes.get(known);
       if (target) add(target, tab, target.tabs.length);
@@ -219,11 +222,11 @@ export function createWorkspace(first: Spec): Workspace {
       emit();
       return tab.id;
     },
-    openAfter(from, spec) {
-      const src = paneOf(from);
-      if (!src) throw new Error(`tab ${from} is not open`);
-      const tab = makeTab(spec, from);
-      add(src, tab, src.tabs.indexOf(from) + 1);
+    openAfter(origin, spec) {
+      const src = paneOf(origin);
+      if (!src) throw new Error(`tab ${origin} is not open`);
+      const tab = makeTab(spec, origin);
+      add(src, tab, src.tabs.indexOf(origin) + 1);
       emit();
       return tab.id;
     },
@@ -290,7 +293,7 @@ export function createWorkspace(first: Spec): Workspace {
     },
     where(size) {
       const rects = new Map<PaneId, Rect>();
-      place(root, { x: 0, y: 0, width: size.width, height: size.height }, rects);
+      layout(root, { x: 0, y: 0, width: size.width, height: size.height }, rects);
       const lastReader = readers() === 1;
       const out: PaneView[] = [];
       const walk = (n: Node) => {
@@ -304,7 +307,7 @@ export function createWorkspace(first: Spec): Workspace {
             const t = tabs.get(id)!;
             return {
               id, app: t.app, place: t.place, spot: t.spot,
-              cameFrom: t.from !== null && paneOf(t.from) ? t.from : null,
+              cameFrom: t.cameFrom !== null && paneOf(t.cameFrom) ? t.cameFrom : null,
               front: id === pane.front,
               closable: !(t.app === READER && lastReader),
             };

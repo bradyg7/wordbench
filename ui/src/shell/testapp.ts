@@ -1,5 +1,8 @@
 // The shell's test app: made-up words and places, no scripture at all. It stands in for every app until each one moves in.
 import type { App, TabHost } from './content';
+import { make } from './dom';
+import { APP_IDS } from './workspace';
+import type { AppId } from './workspace';
 
 const SYLLABLES = ['ba', 'ro', 'mi', 'tal', 'ven', 'dor', 'lu', 'sen', 'ki', 'ar', 'pho', 'nel', 'ta', 'ur', 'esh', 'mon'];
 const PLACE_NAMES = ['Orrin', 'Tavish', 'Elmar', 'Quill'];
@@ -21,24 +24,14 @@ function madeUpWord(next: () => number): string {
 const madeUpPlace = (next: () => number): string =>
   `${PLACE_NAMES[Math.floor(next() * PLACE_NAMES.length)]} ${1 + Math.floor(next() * 9)}:${1 + Math.floor(next() * 20)}`;
 
-function el<K extends keyof HTMLElementTagNameMap>(tag: K, className = '', text = ''): HTMLElementTagNameMap[K] {
-  const e = document.createElement(tag);
-  if (className) e.className = className;
-  if (text) e.textContent = text;
-  return e;
-}
-
 /** The three kinds of link an entry and a page hold: a place in a reader, a page, a word. */
 function links(seed: string, into: HTMLElement): void {
   const next = sequence(hash(seed));
-  const list = el('ul', 'links');
-  const add = (kind: string, app: string, place: string) => {
-    const li = el('li');
-    li.append(el('span', 'kind', `${kind} `));
-    const a = el('a', '', place);
-    a.href = '#';
-    a.dataset.app = app;
-    a.dataset.place = place;
+  const list = make('ul', 'links');
+  const add = (kind: string, app: AppId, place: string) => {
+    const li = make('li');
+    li.append(make('span', 'kind', {}, `${kind} `));
+    const a = make('a', '', { href: '#', 'data-app': app, 'data-place': place }, place);
     li.append(a);
     list.append(li);
   };
@@ -53,13 +46,14 @@ function followLinks(into: HTMLElement, host: TabHost): void {
     const a = e.target instanceof Element ? e.target.closest<HTMLAnchorElement>('a[data-app]') : null;
     if (!a) return;
     e.preventDefault();
-    host.open({ where: 'tab', app: a.dataset.app ?? '', place: a.dataset.place ?? '' });
+    const app = APP_IDS.find((id) => id === a.dataset.app);
+    if (app) host.open({ where: 'tab', app, place: a.dataset.place ?? '' });
   });
 }
 
 function sentences(seed: string, count: number): HTMLElement {
   const next = sequence(hash(seed) + 1);
-  const p = el('p');
+  const p = make('p');
   const words: string[] = [];
   for (let i = 0; i < count; i++) words.push(madeUpWord(next));
   p.textContent = words.join(' ') + '.';
@@ -75,12 +69,12 @@ const reader: App = {
   label: (place) => place,
   draw(place, into, host) {
     into.classList.add('reading');
-    into.append(el('h2', '', place));
+    into.append(make('h2', '', {}, place));
     const next = sequence(hash(place));
     for (let p = 0; p < 8; p++) {
-      const para = el('p');
+      const para = make('p');
       for (let i = 0; i < 30; i++) {
-        const w = el('span', 'w', madeUpWord(next));
+        const w = make('span', 'w', {}, madeUpWord(next));
         para.append(w, ' ');
       }
       into.append(para);
@@ -92,6 +86,15 @@ const reader: App = {
   },
 };
 
+/** An entry and a Notes page are the same kind of thing: a heading, the three kinds of link, then made-up text. */
+function drawPage(kind: string, place: string, into: HTMLElement, host: TabHost): void {
+  into.classList.add('page');
+  into.append(make('h2', '', {}, place), make('p', 'meta', {}, `${kind} in the test app`));
+  links(`${kind} ${place}`, into);
+  into.append(sentences(`${kind} ${place}`, 260));
+  followLinks(into, host);
+}
+
 const entry: App = {
   id: 'entry',
   name: 'Entry',
@@ -99,13 +102,7 @@ const entry: App = {
   inStrip: false,
   home: '',
   label: (place) => place,
-  draw(place, into, host) {
-    into.classList.add('page');
-    into.append(el('h2', '', place), el('p', 'meta', 'An entry in the test app'));
-    links(`entry ${place}`, into);
-    into.append(sentences(`entry ${place}`, 260));
-    followLinks(into, host);
-  },
+  draw: (place, into, host) => drawPage('entry', place, into, host),
 };
 
 const notes: App = {
@@ -115,13 +112,7 @@ const notes: App = {
   inStrip: true,
   home: 'Index',
   label: (place) => place,
-  draw(place, into, host) {
-    into.classList.add('page');
-    into.append(el('h2', '', place), el('p', 'meta', 'A page in the test app'));
-    links(`page ${place}`, into);
-    into.append(sentences(`page ${place}`, 260));
-    followLinks(into, host);
-  },
+  draw: (place, into, host) => drawPage('page', place, into, host),
 };
 
 export const testApps: App[] = [reader, notes, entry];

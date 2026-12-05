@@ -1,0 +1,39 @@
+// The strip: the apps on the window's edge, and the small menu a right-click on one opens.
+import type { App } from './content';
+import { icon, make } from './dom';
+import type { Workspace } from './workspace';
+
+const PLUS = icon('<path d="M12 5v14M5 12h14"/>');
+
+export function mountStrip(strip: HTMLElement, menuParent: HTMLElement, apps: App[], workspace: Workspace): void {
+  let menu: HTMLElement | null = null;
+  const closeMenu = () => { menu?.remove(); menu = null; };
+
+  const showMenu = (app: App, x: number, y: number) => {
+    closeMenu();
+    const shown = make('div', 'menu', { role: 'menu' });
+    const newOne = make('button', 'menu-item', { role: 'menuitem', type: 'button' });
+    newOne.innerHTML = `${PLUS}<span>New one</span>`;
+    newOne.addEventListener('click', () => { closeMenu(); workspace.openNewFromStrip({ app: app.id, place: app.home }); });
+    shown.append(newOne);
+    menuParent.append(shown);
+    // measured after it is in the page, so a menu opened near an edge stays inside the window
+    shown.style.left = `${Math.max(0, Math.min(x, menuParent.clientWidth - shown.offsetWidth))}px`;
+    shown.style.top = `${Math.max(0, Math.min(y, menuParent.clientHeight - shown.offsetHeight))}px`;
+    menu = shown;
+    newOne.focus();
+  };
+
+  for (const app of apps.filter((candidate) => candidate.inStrip)) {
+    const button = make('button', 'app', { type: 'button', 'aria-label': app.name, title: app.name, 'data-app': app.id });
+    button.innerHTML = icon(app.icon);
+    button.addEventListener('click', () => workspace.openFromStrip({ app: app.id, place: app.home }));
+    button.addEventListener('contextmenu', (e) => { e.preventDefault(); showMenu(app, e.clientX, e.clientY); });
+    strip.append(button);
+  }
+
+  document.addEventListener('pointerdown', (e) => {
+    if (menu && !(e.target instanceof Node && menu.contains(e.target))) closeMenu();
+  }, true);
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && menu) closeMenu(); });
+}
