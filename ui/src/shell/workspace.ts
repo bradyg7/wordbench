@@ -23,6 +23,27 @@ export interface Step { place: string; spot: number }
 export interface Size { width: number; height: number }
 export interface Rect { x: number; y: number; width: number; height: number }
 
+/** The smallest a pane may be made by a drop or by resizing (F8, F13, Q34): its row and its text stay usable. */
+export const MIN_PANE: Size = { width: 170, height: 120 };
+
+/** What is being moved: a whole pane (with all its tabs), or one tab out of its pane. */
+export type Moving = { kind: 'pane'; pane: PaneId } | { kind: 'tab'; tab: TabId };
+/**
+ * Where a move lands: between the chips of a pane's row, at the end of a pane's tabs (its body), as a new pane on one
+ * side of a pane (its edge), or as a new column or row across the whole window.
+ */
+export type Drop =
+  | { kind: 'row'; pane: PaneId; index: number }
+  | { kind: 'body'; pane: PaneId }
+  | { kind: 'edge'; pane: PaneId; side: Side }
+  | { kind: 'window'; side: Side };
+/** The space a move will land in: a pane of its own, or a spot among a pane's chips. */
+export type Landing = { kind: 'pane'; pane: PaneId } | { kind: 'row'; pane: PaneId; index: number };
+/** The arrangement as it would be after a drop, and where the moved thing lands in it. */
+export interface Preview { panes: PaneView[]; landing: Landing }
+/** The line between two neighbours: `axis` is the way it moves ('x' for a line between left and right). */
+export interface Hairline { id: string; axis: 'x' | 'y'; rect: Rect }
+
 export interface TabView {
   id: TabId;
   app: AppId;
@@ -78,6 +99,23 @@ export interface Workspace {
   reopen(): TabId | null;
   /** Where each pane is, for a window of this size, with its tabs. */
   where(size: Size): PaneView[];
+  /**
+   * Moves a pane or a tab to a drop (F7, F10). A split that would leave either part under the smallest pane joins the
+   * pane's tabs at the end instead (F8); a window edge that would squeeze a pane below it does nothing. The moved tab is
+   * in front and its pane focused; a pane left with no tabs is removed. False when nothing changed.
+   */
+  drop(moving: Moving, drop: Drop, size: Size): boolean;
+  /** What `drop` would make, by the same code, changing nothing and telling nobody; null when it would change nothing. */
+  preview(moving: Moving, drop: Drop, size: Size): Preview | null;
+  /** The window edges a move may be dropped on: those whose new row or column squeezes no pane below the smallest. */
+  windowSides(moving: Moving, size: Size): Side[];
+  /** The lines between panes, for a window of this size (F13). */
+  hairlines(size: Size): Hairline[];
+  /**
+   * Moves a hairline so it sits at `to` (along its axis), never taking either side below the smallest pane, nor
+   * smaller than it already is. False when it did not move.
+   */
+  resize(hairline: string, to: number, size: Size): boolean;
   /** Called after any command that changes what `where` answers. */
   subscribe(listener: () => void): () => void;
 }
@@ -129,23 +167,54 @@ function tidy(n: Node): Node {
   return children.length === 1 ? children[0] : { kind: 'split', dir: n.dir, children, weights };
 }
 
-function layout(n: Node, rect: Rect, out: Map<PaneId, Rect>): void {
-  if (n.kind === 'pane') { out.set(n.id, rect); return; }
+/** Where each child of a split sits in the split's own rect, a hairline between each two. */
+function childRects(n: Split, rect: Rect): Rect[] {
   const row = n.dir === 'row';
   const total = n.weights.reduce((a, b) => a + b, 0);
   const room = (row ? rect.width : rect.height) - HAIRLINE * (n.children.length - 1);
   let used = 0;
   let acc = 0;
-  n.children.forEach((c, i) => {
+  return n.children.map((_, i) => {
     acc += n.weights[i];
     const end = i === n.children.length - 1 ? room : Math.round((room * acc) / total);
     const size = end - used;
-    layout(c, row
-      ? { x: rect.x + used + HAIRLINE * i, y: rect.y, width: size, height: rect.height }
-      : { x: rect.x, y: rect.y + used + HAIRLINE * i, width: rect.width, height: size }, out);
+    const at = used + HAIRLINE * i;
     used = end;
+    return row
+      ? { x: rect.x + at, y: rect.y, width: size, height: rect.height }
+      : { x: rect.x, y: rect.y + at, width: rect.width, height: size };
   });
 }
+
+function layout(n: Node, rect: Rect, out: Map<PaneId, Rect>): void {
+  if (n.kind === 'pane') { out.set(n.id, rect); return; }
+  childRects(n, rect).forEach((r, i) => layout(n.children[i], r, out));
+}
+
+/** The least width ('x') or height ('y') a node needs so none of its panes is under the smallest pane. */
+function minAlong(n: Node, axis: 'x' | 'y'): number {
+  if (n.kind === 'pane') return axis === 'x' ? MIN_PANE.width : MIN_PANE.height;
+  const mins = n.children.map((c) => minAlong(c, axis));
+  return (n.dir === 'row') === (axis === 'x') ? mins.reduce((a, b) => a + b, 0) + HAIRLINE * (mins.length - 1) : Math.max(...mins);
+}
+
+/** A hairline's id is the path to its split and the index of the child before it, so it stays the same until the arrangement changes. */
+function hairlinesOf(n: Node, rect: Rect, path: number[], out: Hairline[]): void {
+  if (n.kind === 'pane') return;
+  const rects = childRects(n, rect);
+  const row = n.dir === 'row';
+  for (let i = 0; i < rects.length - 1; i++) {
+    const r = rects[i];
+    out.push({
+      id: `${path.join('.')}/${i}`,
+      axis: row ? 'x' : 'y',
+      rect: row ? { x: r.x + r.width, y: rect.y, width: HAIRLINE, height: rect.height } : { x: rect.x, y: r.y + r.height, width: rect.width, height: HAIRLINE },
+    });
+  }
+  n.children.forEach((c, i) => hairlinesOf(c, rects[i], [...path, i], out));
+}
+
+const SIDES: Side[] = ['left', 'right', 'top', 'bottom'];
 
 export function createWorkspace(first: Spec): Workspace {
   let nextTab = 1;
@@ -186,9 +255,8 @@ export function createWorkspace(first: Spec): Workspace {
   };
   const readers = () => [...tabs.values()].filter((t) => t.app === READER && paneOf(t.id)).length;
 
-  /** A new pane next to `target`, holding `tab`, with `id` when a closed pane is being brought back. */
-  const split = (target: PaneId, side: Side, tab: TabId, id?: PaneId): Pane => {
-    const pane: Pane = { id: id ?? nextPane++, tabs: [tab], front: tab };
+  /** `pane` as a new pane next to `target`, taking half of it. */
+  const insertPane = (target: PaneId, side: Side, pane: Pane): Pane => {
     panes.set(pane.id, pane);
     const dir = side === 'left' || side === 'right' ? 'row' : 'column';
     const before = side === 'left' || side === 'top';
@@ -208,7 +276,27 @@ export function createWorkspace(first: Spec): Workspace {
     return pane;
   };
 
-  const removePane = (id: PaneId): { neighbour: PaneId; side: Side } => {
+  /** A new pane next to `target`, holding `tab`, with `id` when a closed pane is being brought back. */
+  const split = (target: PaneId, side: Side, tab: TabId, id?: PaneId): Pane => insertPane(target, side, { id: id ?? nextPane++, tabs: [tab], front: tab });
+
+  /** `pane` as a new column or row across the whole window, taking an equal share with what is there. */
+  const insertAtWindow = (side: Side, pane: Pane): void => {
+    panes.set(pane.id, pane);
+    const dir = side === 'left' || side === 'right' ? 'row' : 'column';
+    const before = side === 'left' || side === 'top';
+    const leaf: Leaf = { kind: 'pane', id: pane.id };
+    if (root.kind === 'split' && root.dir === dir) {
+      const share = root.weights.reduce((a, b) => a + b, 0) / root.children.length;
+      const at = before ? 0 : root.children.length;
+      root.children.splice(at, 0, leaf);
+      root.weights.splice(at, 0, share);
+    } else {
+      root = { kind: 'split', dir, children: before ? [leaf, root] : [root, leaf], weights: [1, 1] };
+    }
+  };
+
+  /** Takes a pane out of the arrangement, its neighbour taking the space, and keeps the pane itself. */
+  const detach = (id: PaneId): { neighbour: PaneId; side: Side } => {
     const at = parentOf(id);
     if (!at) throw new Error('the only pane cannot be removed');
     const { parent, index } = at;
@@ -221,6 +309,12 @@ export function createWorkspace(first: Spec): Workspace {
     parent.children.splice(index, 1);
     parent.weights.splice(index, 1);
     root = tidy(root);
+    return out;
+  };
+
+  /** A pane that is gone: the pane beside it, or that it was beside, is forgotten too. */
+  const removePane = (id: PaneId): { neighbour: PaneId; side: Side } => {
+    const out = detach(id);
     panes.delete(id);
     for (const [source, target] of [...beside]) if (source === id || target === id) beside.delete(source);
     return out;
@@ -243,6 +337,119 @@ export function createWorkspace(first: Spec): Workspace {
     t.spot = next.spot;
     emit();
     return true;
+  };
+
+  const rectsOf = (size: Size): Map<PaneId, Rect> => {
+    const rects = new Map<PaneId, Rect>();
+    layout(root, { x: 0, y: 0, width: size.width, height: size.height }, rects);
+    return rects;
+  };
+
+  /** Saves everything a move can change; the returned function puts it all back (a preview, and trying a split, change nothing). */
+  const snapshot = (): (() => void) => {
+    const saved = {
+      root: structuredClone(root),
+      panes: [...panes.values()].map((p) => ({ ...p, tabs: [...p.tabs] })),
+      beside: [...beside],
+      focused, nextPane, clock,
+      touched: [...tabs.values()].map((t) => [t, t.touched] as const),
+    };
+    return () => {
+      root = saved.root;
+      panes.clear();
+      for (const p of saved.panes) panes.set(p.id, p);
+      beside.clear();
+      for (const [source, target] of saved.beside) beside.set(source, target);
+      focused = saved.focused;
+      nextPane = saved.nextPane;
+      clock = saved.clock;
+      for (const [t, touched] of saved.touched) t.touched = touched;
+    };
+  };
+
+  /** Makes the move, as the drop says, and tells where the moved thing landed; null when it would change nothing. */
+  const place = (moving: Moving, drop: Drop): Landing | null => {
+    const tab = moving.kind === 'tab' ? tabs.get(moving.tab) : undefined;
+    const from = moving.kind === 'pane' ? panes.get(moving.pane) : tab && paneOf(tab.id);
+    if (!from || (moving.kind === 'tab' && !tab)) return null;
+    if (panes.size === 1 && from.tabs.length === 1) return null;
+    const onto = drop.kind === 'window' ? undefined : panes.get(drop.pane);
+    if (drop.kind !== 'window' && !onto) return null;
+    // along its own row or body a tab only reorders (S5), and a pane cannot land on itself
+    if (onto === from && (drop.kind === 'row' || drop.kind === 'body' || moving.kind === 'pane')) return null;
+    if (onto === from && from.tabs.length === 1) return null;
+    const joinAt = (target: Pane) => Math.max(0, Math.min(drop.kind === 'row' ? drop.index : target.tabs.length, target.tabs.length));
+
+    if (moving.kind === 'pane') {
+      const front = tabs.get(from.front)!;
+      let landing: Landing;
+      if (drop.kind === 'edge' || drop.kind === 'window') {
+        detach(from.id);
+        if (drop.kind === 'edge') insertPane(drop.pane, drop.side, from);
+        else insertAtWindow(drop.side, from);
+        focused = from.id;
+        landing = { kind: 'pane', pane: from.id };
+      } else {
+        const target = onto!;
+        const at = joinAt(target);
+        const moved = from.tabs;
+        removePane(from.id);
+        target.tabs.splice(at, 0, ...moved);
+        target.front = front.id;
+        focused = target.id;
+        landing = { kind: 'row', pane: target.id, index: at };
+      }
+      front.touched = ++clock;
+      return landing;
+    }
+
+    const moved = tab!;
+    const index = from.tabs.indexOf(moved.id);
+    from.tabs.splice(index, 1);
+    if (from.tabs.length === 0) removePane(from.id);
+    else if (from.front === moved.id) from.front = from.tabs[Math.min(index, from.tabs.length - 1)];
+    if (drop.kind === 'row' || drop.kind === 'body') {
+      const target = onto!;
+      const at = joinAt(target);
+      add(target, moved, at);
+      return { kind: 'row', pane: target.id, index: at };
+    }
+    let made: Pane;
+    if (drop.kind === 'edge') made = split(drop.pane, drop.side, moved.id);
+    else {
+      made = { id: nextPane++, tabs: [moved.id], front: moved.id };
+      insertAtWindow(drop.side, made);
+    }
+    focused = made.id;
+    moved.touched = ++clock;
+    return { kind: 'pane', pane: made.id };
+  };
+
+  const tooSmall = (r: Rect, before?: Rect): boolean =>
+    (r.width < MIN_PANE.width && (!before || r.width < before.width)) || (r.height < MIN_PANE.height && (!before || r.height < before.height));
+
+  /** What a drop really is: a split that would leave a part under the smallest pane joins the pane's tabs instead (F8); a window edge that would squeeze a pane is not offered (null). */
+  const resolve = (moving: Moving, drop: Drop, size: Size): Drop | null => {
+    if (drop.kind === 'row' || drop.kind === 'body') return drop;
+    const before = rectsOf(size);
+    const restore = snapshot();
+    const landing = place(moving, drop);
+    const after = landing ? rectsOf(size) : null;
+    restore();
+    if (!landing || !after) return null;
+    if (drop.kind === 'window') {
+      for (const [id, r] of after) if (tooSmall(r, before.get(id))) return null;
+      return drop;
+    }
+    const parts = [after.get(landing.pane), after.get(drop.pane)];
+    if (parts.every((r) => r && !tooSmall(r))) return drop;
+    return { kind: 'row', pane: drop.pane, index: panes.get(drop.pane)?.tabs.length ?? 0 };
+  };
+
+  /** The one code path for showing a drop and making it. */
+  const attempt = (moving: Moving, drop: Drop, size: Size): Landing | null => {
+    const resolved = resolve(moving, drop, size);
+    return resolved ? place(moving, resolved) : null;
   };
 
   const first0 = makeTab(first, null);
@@ -383,6 +590,54 @@ export function createWorkspace(first: Spec): Workspace {
       };
       walk(root);
       return out;
+    },
+    drop(moving, drop, size) {
+      if (!attempt(moving, drop, size)) return false;
+      emit();
+      return true;
+    },
+    preview(moving, drop, size) {
+      const restore = snapshot();
+      const landing = attempt(moving, drop, size);
+      const views = landing ? api.where(size) : null;
+      restore();
+      return landing && views ? { panes: views, landing } : null;
+    },
+    windowSides: (moving, size) => SIDES.filter((side) => resolve(moving, { kind: 'window', side }, size) !== null),
+    hairlines(size) {
+      const out: Hairline[] = [];
+      hairlinesOf(root, { x: 0, y: 0, width: size.width, height: size.height }, [], out);
+      return out;
+    },
+    resize(hairline, to, size) {
+      const [path, at] = hairline.split('/');
+      let node = root;
+      let rect: Rect = { x: 0, y: 0, width: size.width, height: size.height };
+      for (const step of path ? path.split('.').map(Number) : []) {
+        if (node.kind !== 'split' || !node.children[step]) return false;
+        const rects = childRects(node, rect);
+        rect = rects[step];
+        node = node.children[step];
+      }
+      const i = Number(at);
+      if (node.kind !== 'split' || !Number.isInteger(i) || i < 0 || i + 1 >= node.children.length) return false;
+      const row = node.dir === 'row';
+      const [a, b] = childRects(node, rect).slice(i, i + 2);
+      const axis = row ? 'x' : 'y';
+      const start = row ? a.x : a.y;
+      const end = row ? b.x + b.width : b.y + b.height;
+      const was = (row ? a.width : a.height);
+      const minA = Math.min(minAlong(node.children[i], axis), was);
+      const minB = Math.min(minAlong(node.children[i + 1], axis), row ? b.width : b.height);
+      const line = Math.max(start + minA, Math.min(end - HAIRLINE - minB, Math.round(to)));
+      const sizeA = line - start;
+      if (sizeA === was) return false;
+      const sizeB = end - HAIRLINE - line;
+      const together = node.weights[i] + node.weights[i + 1];
+      node.weights[i] = (together * sizeA) / (sizeA + sizeB);
+      node.weights[i + 1] = together - node.weights[i];
+      emit();
+      return true;
     },
     subscribe(listener) {
       listeners.add(listener);

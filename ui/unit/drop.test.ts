@@ -1,0 +1,111 @@
+// Finding the drop (design/features/frame, items F7, F8, F10; S3 build calls): which place a pointer means, with no
+// window. Panes are plain boxes here: a 1001 by 600 grid of two panes side by side, each with a 34 px row.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { BAND_MAX, findDrop, WINDOW_BAND } from '../src/shell/drop.ts';
+import type { DropQuery, PaneBox } from '../src/shell/drop.ts';
+import type { Moving, Side } from '../src/shell/workspace.ts';
+
+const GRID = { width: 1001, height: 600 };
+const ALL: Side[] = ['left', 'right', 'top', 'bottom'];
+
+/** A pane at x, width w, full height, its row 34 px high, and chipCount chips 80 px wide with 4 px between, from x + 30. */
+function box(id: number, x: number, w: number, chipCount = 0): PaneBox {
+  const chips = Array.from({ length: chipCount }, (_, i) => ({ x: x + 30 + i * 84, y: 4, width: 80, height: 26 }));
+  return { id, rect: { x, y: 0, width: w, height: 600 }, row: { x, y: 0, width: w, height: 34 }, chips, tabCount: chipCount || 1 };
+}
+const left = box(1, 0, 500, 3);
+const right = box(2, 501, 500);
+
+/** The pane 2 (the right one) is dragged, unless said otherwise; no window edge is offered unless said so. */
+function ask(x: number, y: number, over: Partial<DropQuery> = {}) {
+  return findDrop({ point: { x, y }, grid: GRID, panes: [left, right], moving: { kind: 'pane', pane: 2 }, ownPane: 2, windowSides: [], ...over });
+}
+/** A tab of the right pane is dragged. */
+const tab: { moving: Moving; ownPane: number } = { moving: { kind: 'tab', tab: 9 }, ownPane: 2 };
+
+test('over a pane\'s row it means the spot between the chips the pointer is between (F10)', () => {
+  assert.deepEqual(ask(20, 15), { kind: 'row', pane: 1, index: 0 }, 'before the first chip');
+  assert.deepEqual(ask(30 + 20, 15), { kind: 'row', pane: 1, index: 0 }, 'on the first chip\'s left half');
+  assert.deepEqual(ask(30 + 60, 15), { kind: 'row', pane: 1, index: 1 }, 'on its right half');
+  assert.deepEqual(ask(30 + 84 + 60, 15), { kind: 'row', pane: 1, index: 2 }, 'on the second chip\'s right half');
+  assert.deepEqual(ask(450, 15), { kind: 'row', pane: 1, index: 3 }, 'past the last chip');
+});
+
+test('over the row of a pane that shows no chips it means the end of its tabs', () => {
+  assert.deepEqual(ask(300, 15, { moving: { kind: 'pane', pane: 1 }, ownPane: 1, panes: [box(1, 0, 500, 3), box(2, 501, 500)] }), null, 'the dragged pane\'s own row');
+  assert.deepEqual(ask(100, 15, { moving: { kind: 'pane', pane: 1 }, ownPane: 1, panes: [box(1, 0, 500), box(2, 501, 500)] }), null);
+  assert.deepEqual(ask(800, 15, { ...tab, ownPane: 1 }), { kind: 'row', pane: 2, index: 1 });
+});
+
+test('a pane\'s body has a band along each edge and a middle that joins at the end (F7, F10)', () => {
+  assert.deepEqual(ask(250, 300), { kind: 'body', pane: 1 });
+  assert.deepEqual(ask(10, 300), { kind: 'edge', pane: 1, side: 'left' });
+  assert.deepEqual(ask(490, 300), { kind: 'edge', pane: 1, side: 'right' });
+  assert.deepEqual(ask(250, 34 + 10), { kind: 'edge', pane: 1, side: 'top' });
+  assert.deepEqual(ask(250, 590), { kind: 'edge', pane: 1, side: 'bottom' });
+});
+
+test('the bands are a quarter of the body, at most 96 px', () => {
+  // the left pane is 500 wide, so a quarter is 125 and 96 holds; its body is 566 tall, so a quarter is 141 and 96 holds
+  assert.deepEqual(ask(BAND_MAX - 1, 300), { kind: 'edge', pane: 1, side: 'left' });
+  assert.deepEqual(ask(BAND_MAX + 1, 300), { kind: 'body', pane: 1 });
+  assert.deepEqual(ask(250, 600 - BAND_MAX + 1), { kind: 'edge', pane: 1, side: 'bottom' });
+  assert.deepEqual(ask(250, 600 - BAND_MAX - 1), { kind: 'body', pane: 1 });
+  // a body narrower than four bands uses a quarter of itself
+  const small = box(3, 0, 200);
+  const near = (x: number) => findDrop({ point: { x, y: 300 }, grid: GRID, panes: [small], moving: { kind: 'pane', pane: 9 }, ownPane: 9, windowSides: [] });
+  assert.deepEqual(near(49), { kind: 'edge', pane: 3, side: 'left' });
+  assert.deepEqual(near(51), { kind: 'body', pane: 3 });
+});
+
+test('at a corner the nearer edge wins', () => {
+  assert.deepEqual(ask(30, 34 + 60), { kind: 'edge', pane: 1, side: 'left' });
+  assert.deepEqual(ask(60, 34 + 30), { kind: 'edge', pane: 1, side: 'top' });
+  assert.deepEqual(ask(470, 560), { kind: 'edge', pane: 1, side: 'right' });
+  assert.deepEqual(ask(440, 570), { kind: 'edge', pane: 1, side: 'bottom' });
+});
+
+test('a band along the grid\'s own edge means a new column or row across the whole window', () => {
+  const all = { windowSides: ALL };
+  assert.deepEqual(ask(5, 300, all), { kind: 'window', side: 'left' });
+  assert.deepEqual(ask(995, 300, all), { kind: 'window', side: 'right' });
+  assert.deepEqual(ask(250, 5, all), { kind: 'window', side: 'top' });
+  assert.deepEqual(ask(250, 595, all), { kind: 'window', side: 'bottom' });
+  assert.deepEqual(ask(WINDOW_BAND - 1, 300, all), { kind: 'window', side: 'left' });
+  assert.deepEqual(ask(WINDOW_BAND + 1, 300, all), { kind: 'edge', pane: 1, side: 'left' }, 'just inside the band it is the pane\'s edge');
+  assert.deepEqual(ask(5, 8, all), { kind: 'window', side: 'left' }, 'the nearer edge at the grid\'s corner');
+  assert.deepEqual(ask(8, 3, all), { kind: 'window', side: 'top' });
+});
+
+test('a window edge the workspace does not offer is answered by the pane under the pointer', () => {
+  assert.deepEqual(ask(5, 300, { windowSides: ['top', 'bottom', 'right'] }), { kind: 'edge', pane: 1, side: 'left' });
+  assert.deepEqual(ask(20, 5, { windowSides: [] }), { kind: 'row', pane: 1, index: 0 });
+});
+
+test('over the dragged pane itself, outside the grid, or on a hairline there is no drop', () => {
+  assert.equal(ask(750, 300), null, 'its own body');
+  assert.equal(ask(800, 15), null, 'its own row');
+  assert.equal(ask(520, 300), null, 'its own edge band');
+  assert.equal(ask(-5, 300), null, 'over the strip, left of the grid');
+  assert.equal(ask(1001, 300), null);
+  assert.equal(ask(250, 700), null);
+  assert.equal(ask(500.5, 300), null, 'the hairline between the panes');
+});
+
+test('a pane can still be dropped on a window edge while it is over itself', () => {
+  assert.deepEqual(ask(995, 300, { windowSides: ALL }), { kind: 'window', side: 'right' });
+});
+
+test('a tab\'s own row and the middle of its own body mean no change; its own edges make a pane of its own', () => {
+  assert.equal(ask(800, 15, tab), null);
+  assert.equal(ask(750, 300, tab), null);
+  assert.deepEqual(ask(520, 300, tab), { kind: 'edge', pane: 2, side: 'left' });
+  assert.deepEqual(ask(750, 570, tab), { kind: 'edge', pane: 2, side: 'bottom' });
+});
+
+test('a tab over another pane means that pane\'s row, edges and body, as a pane does', () => {
+  assert.deepEqual(ask(250, 300, tab), { kind: 'body', pane: 1 });
+  assert.deepEqual(ask(250, 570, tab), { kind: 'edge', pane: 1, side: 'bottom' });
+  assert.deepEqual(ask(100, 15, tab), { kind: 'row', pane: 1, index: 1 });
+});

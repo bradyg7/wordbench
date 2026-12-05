@@ -481,3 +481,359 @@ test('New pane from a tab that is not open throws, as the other opens do', () =>
   const { ws } = start();
   assert.throws(() => ws.openInNewPane(99, reader('r2')), /not open/);
 });
+
+// ---- S3: moving a pane or a tab, the smallest pane, and hairlines (F7, F8, F10, F13) ----
+
+import { MIN_PANE } from '../src/shell/workspace.ts';
+
+const idOf = (ws: Workspace, tab: number) => paneOf(ws, tab).id;
+const rectOf = (ws: Workspace, tab: number) => paneOf(ws, tab).rect;
+/** The window, one reader, and its entry beside it: pane 1 and pane 2, each 500 wide. */
+function two() {
+  const { ws, first } = start();
+  const a = ws.openBeside(first, entry('baro'));
+  return { ws, first, a, left: idOf(ws, first), right: idOf(ws, a) };
+}
+/** [reader] [baro lumi]: the second pane holds two tabs. */
+function twoWithTabs(size = SIZE) {
+  const t = two();
+  const b = t.ws.openAfter(t.a, entry('lumi'));
+  return { ...t, b, size };
+}
+const widths = (ws: Workspace, size = SIZE) => ws.where(size).map((p) => p.rect.width);
+
+test('a pane dropped on another pane\'s edge becomes a pane on that side, keeps its id and tabs, and takes half of it (F7)', () => {
+  const { ws, first, a, left, right } = two();
+  assert.equal(ws.drop({ kind: 'pane', pane: right }, { kind: 'edge', pane: left, side: 'left' }, SIZE), true);
+  assert.deepEqual(panes(ws).map(places), [['baro'], ['r1']]);
+  assert.equal(idOf(ws, a), right, 'a moved pane keeps its id');
+  assert.equal(idOf(ws, first), left);
+  assert.deepEqual(panes(ws).map((p) => p.rect.width), [500, 500]);
+  assert.equal(paneOf(ws, a).focused, true);
+  assert.equal(paneOf(ws, a).tabs[0].front, true);
+
+  assert.equal(ws.drop({ kind: 'pane', pane: right }, { kind: 'edge', pane: left, side: 'bottom' }, SIZE), true);
+  const [reader, entryPane, ...rest] = panes(ws);
+  assert.equal(rest.length, 0);
+  assert.deepEqual([reader.rect.x, reader.rect.y, reader.rect.width, reader.rect.height], [0, 0, SIZE.width, 300]);
+  assert.deepEqual([entryPane.rect.x, entryPane.rect.y, entryPane.rect.width, entryPane.rect.height], [0, 301, SIZE.width, 299]);
+});
+
+test('a pane carries all its tabs to a body, in their order, its front tab in front; the pane it left is gone (F7)', () => {
+  const { ws, first, a, b, left, right } = twoWithTabs();
+  ws.front(a);
+  assert.equal(ws.drop({ kind: 'pane', pane: right }, { kind: 'body', pane: left }, SIZE), true);
+  const [only, ...rest] = panes(ws);
+  assert.equal(rest.length, 0);
+  assert.deepEqual(places(only), ['r1', 'baro', 'lumi']);
+  assert.equal(frontOf(only), 'baro');
+  assert.equal(only.focused, true);
+  assert.deepEqual(only.rect, { x: 0, y: 0, ...SIZE });
+  assert.deepEqual(only.tabs.map((t) => t.id), [first, a, b]);
+});
+
+test('a pane dropped on a row joins between the chips at that index (F7)', () => {
+  const { ws, first, a, b, left, right } = twoWithTabs();
+  ws.openAfter(first, reader('r2'));
+  ws.front(first);
+  assert.equal(ws.drop({ kind: 'pane', pane: right }, { kind: 'row', pane: left, index: 1 }, SIZE), true);
+  assert.deepEqual(places(panes(ws)[0]), ['r1', 'baro', 'lumi', 'r2']);
+  assert.equal(frontOf(panes(ws)[0]), 'lumi', 'the moved pane\'s front tab is in front');
+  assert.deepEqual(panes(ws)[0].tabs.slice(1, 3).map((t) => t.id), [a, b]);
+});
+
+test('a pane dropped on a window edge becomes a new column or row across the whole window, with an equal share (F7)', () => {
+  const { ws, first, a } = two();
+  const n = ws.openFromStrip(notes());
+  assert.deepEqual(panes(ws).map(places), [['r1'], ['baro'], ['Index']]);
+  assert.equal(ws.drop({ kind: 'pane', pane: idOf(ws, n) }, { kind: 'window', side: 'left' }, SIZE), true);
+  const rows = panes(ws);
+  assert.deepEqual(rows.map(places), [['Index'], ['r1'], ['baro']]);
+  assert.ok(Math.abs(rows[0].rect.width - (SIZE.width - 2) / 3) <= 1, `an equal share of three columns, was ${rows[0].rect.width}`);
+  assert.ok(rows.every((p) => p.rect.height === SIZE.height));
+  assert.equal(idOf(ws, first) === idOf(ws, a), false);
+
+  const { ws: ws2, a: a2 } = two();
+  assert.equal(ws2.drop({ kind: 'pane', pane: idOf(ws2, a2) }, { kind: 'window', side: 'bottom' }, SIZE), true);
+  const [top, bottom] = panes(ws2);
+  assert.deepEqual([top.rect.width, bottom.rect.width, bottom.rect.x], [SIZE.width, SIZE.width, 0]);
+  assert.ok(bottom.rect.y > top.rect.y);
+});
+
+test('a tab dropped on another pane\'s edge becomes a pane of its own on that side, in front, focused (F10)', () => {
+  const { ws, first, a, b, right } = twoWithTabs();
+  assert.equal(ws.drop({ kind: 'tab', tab: b }, { kind: 'edge', pane: idOf(ws, first), side: 'right' }, SIZE), true);
+  assert.deepEqual(panes(ws).map(places), [['r1'], ['lumi'], ['baro']]);
+  assert.equal(idOf(ws, a), right);
+  assert.equal(idOf(ws, b) === right, false);
+  assert.equal(paneOf(ws, b).focused, true);
+  assert.equal(frontOf(paneOf(ws, a)), 'baro', 'the pane it left shows what is left');
+});
+
+test('a tab dropped on a body joins at the end, in front; on a row, at that index (F10)', () => {
+  const { ws, first, a, b, left } = twoWithTabs();
+  assert.equal(ws.drop({ kind: 'tab', tab: b }, { kind: 'body', pane: left }, SIZE), true);
+  assert.deepEqual(panes(ws).map(places), [['r1', 'lumi'], ['baro']]);
+  assert.equal(frontOf(panes(ws)[0]), 'lumi');
+  assert.equal(panes(ws)[0].focused, true);
+  assert.equal(frontOf(panes(ws)[1]), 'baro');
+
+  const c = ws.openAfter(first, reader('r2'));
+  assert.equal(ws.drop({ kind: 'tab', tab: a }, { kind: 'row', pane: left, index: 1 }, SIZE), true, 'the last tab of its pane: that pane is removed');
+  assert.deepEqual(panes(ws).map(places), [['r1', 'baro', 'r2', 'lumi']]);
+  assert.equal(frontOf(panes(ws)[0]), 'baro');
+  assert.equal(ws.close(c), true);
+});
+
+test('a tab keeps its spot, steps and origin through a move', () => {
+  const { ws, a, b, left } = twoWithTabs();
+  ws.setSpot(b, 321);
+  ws.go(b, 'tesi');
+  ws.drop({ kind: 'tab', tab: b }, { kind: 'body', pane: left }, SIZE);
+  const view = paneOf(ws, b).tabs.find((t) => t.id === b)!;
+  assert.deepEqual([view.place, view.spot, view.cameFrom, view.back?.place], ['tesi', 0, a, 'lumi']);
+});
+
+test('a tab dropped on its own row or body changes nothing; on its own edge it becomes a pane of its own (F10)', () => {
+  const { ws, b, right } = twoWithTabs();
+  let told = 0;
+  ws.subscribe(() => told++);
+  assert.equal(ws.drop({ kind: 'tab', tab: b }, { kind: 'row', pane: right, index: 0 }, SIZE), false);
+  assert.equal(ws.drop({ kind: 'tab', tab: b }, { kind: 'body', pane: right }, SIZE), false);
+  assert.equal(told, 0);
+  assert.equal(ws.preview({ kind: 'tab', tab: b }, { kind: 'body', pane: right }, SIZE), null);
+  assert.equal(ws.drop({ kind: 'tab', tab: b }, { kind: 'edge', pane: right, side: 'bottom' }, SIZE), true);
+  assert.equal(told, 1);
+  const [, upper, lower] = panes(ws);
+  assert.deepEqual([places(upper), places(lower)], [['baro'], ['lumi']]);
+  assert.ok(lower.rect.y > upper.rect.y);
+});
+
+test('a pane, or the only tab of the only pane, cannot be dropped on itself, and a lone pane cannot move', () => {
+  const { ws, first } = start();
+  assert.equal(ws.drop({ kind: 'pane', pane: idOf(ws, first) }, { kind: 'window', side: 'left' }, SIZE), false);
+  assert.equal(ws.drop({ kind: 'tab', tab: first }, { kind: 'window', side: 'top' }, SIZE), false);
+  const { ws: two2, left, right } = two();
+  assert.equal(two2.drop({ kind: 'pane', pane: right }, { kind: 'edge', pane: right, side: 'left' }, SIZE), false);
+  assert.equal(two2.drop({ kind: 'pane', pane: right }, { kind: 'body', pane: right }, SIZE), false);
+  assert.equal(two2.drop({ kind: 'pane', pane: 99 }, { kind: 'body', pane: left }, SIZE), false);
+  assert.equal(two2.drop({ kind: 'tab', tab: 99 }, { kind: 'body', pane: left }, SIZE), false);
+  assert.equal(two2.drop({ kind: 'pane', pane: right }, { kind: 'body', pane: 99 }, SIZE), false);
+});
+
+test('a pane emptied by a move is removed as closing does, and its neighbour takes the space (F10)', () => {
+  const { ws, first, a, left } = two();
+  const n = ws.openFromStrip(notes());
+  assert.equal(ws.drop({ kind: 'tab', tab: a }, { kind: 'body', pane: left }, SIZE), true);
+  assert.deepEqual(panes(ws).map(places), [['r1', 'baro'], ['Index']]);
+  assert.equal(panes(ws).reduce((sum, p) => sum + p.rect.width, 0) + 1, SIZE.width);
+  assert.equal(idOf(ws, first), left);
+  assert.equal(paneOf(ws, n).focused, false);
+});
+
+test('showing a drop changes nothing kept and tells nobody; what it shows is what lands (F7)', () => {
+  const drops = (left: number) => [
+    { kind: 'edge', pane: left, side: 'top' },
+    { kind: 'edge', pane: left, side: 'left' },
+    { kind: 'row', pane: left, index: 0 },
+    { kind: 'body', pane: left },
+    { kind: 'window', side: 'right' },
+    { kind: 'window', side: 'top' },
+  ] as const;
+  for (const kind of ['tab', 'pane'] as const) {
+    for (let i = 0; i < drops(1).length; i++) {
+      const { ws, b, left, right } = twoWithTabs();
+      const moving = kind === 'tab' ? { kind, tab: b } as const : { kind, pane: right } as const;
+      const d = drops(left)[i];
+      const before = JSON.stringify(panes(ws));
+      let told = 0;
+      ws.subscribe(() => told++);
+      const shown = ws.preview(moving, d, SIZE);
+      const label = `${kind} on ${d.kind} ${'side' in d ? d.side : ''}`;
+      assert.ok(shown, label);
+      assert.equal(JSON.stringify(panes(ws)), before, label);
+      assert.equal(told, 0, label);
+      assert.equal(ws.drop(moving, d, SIZE), true, label);
+      assert.deepEqual(shown.panes, panes(ws), `${label}: the preview is the arrangement after the drop`);
+      const landing = shown.landing;
+      const landed = shown.panes.find((p) => p.id === landing.pane);
+      assert.ok(landed, label);
+      if (landing.kind === 'row') assert.ok(landed.tabs.length > landing.index, label);
+      else assert.ok(landed.tabs.some((t) => t.id === b), label);
+    }
+  }
+});
+
+test('a split that would leave either part under the smallest pane joins the pane\'s tabs at the end instead (F8)', () => {
+  assert.deepEqual(MIN_PANE, { width: 170, height: 120 });
+  for (const width of [400, 600, 683, 800]) {
+    for (const side of ['left', 'right'] as const) {
+      const { ws, first, a, b, left } = twoWithTabs();
+      const size = { width, height: 600 };
+      const shown = ws.preview({ kind: 'tab', tab: b }, { kind: 'edge', pane: left, side }, size);
+      assert.ok(shown, `${width} ${side}`);
+      const parts = shown.panes.filter((p) => p.tabs.some((t) => t.id === b || t.id === first));
+      if (shown.landing.kind === 'pane') assert.ok(shown.panes.every((p) => p.rect.width >= MIN_PANE.width), `${width}: a split offered leaves every part at least the smallest`);
+      else {
+        assert.equal(shown.panes.length, 2, `${width}: joined, so no new pane`);
+        assert.equal(shown.landing.index, 1, 'at the end of the pane\'s tabs');
+        assert.deepEqual(parts.map((p) => p.tabs.map((t) => t.id)), [[first, b]]);
+      }
+      void a;
+    }
+  }
+  // 400 wide: two panes of 200: a split of one gives parts of 100, so it joins; 800: parts of 200, so it splits
+  const narrow = twoWithTabs();
+  assert.equal(narrow.ws.preview({ kind: 'tab', tab: narrow.b }, { kind: 'edge', pane: narrow.left, side: 'right' }, { width: 400, height: 600 })?.landing.kind, 'row');
+  const wide = twoWithTabs();
+  assert.equal(wide.ws.preview({ kind: 'tab', tab: wide.b }, { kind: 'edge', pane: wide.left, side: 'right' }, { width: 900, height: 600 })?.landing.kind, 'pane');
+});
+
+test('the smallest pane is 170 wide and 120 tall: a split that leaves 170 by 120 lands, one pixel less joins (F8)', () => {
+  const sideways = (width: number) => {
+    const { ws, b, left } = twoWithTabs();
+    return ws.preview({ kind: 'tab', tab: b }, { kind: 'edge', pane: left, side: 'left' }, { width, height: 600 })?.landing.kind;
+  };
+  // the grid the pane under test sits in is shared with the other pane, so find where the answer turns and check it is where 170 is
+  let turn = 0;
+  for (let w = 300; w <= 1000; w++) if (sideways(w) === 'pane') { turn = w; break; }
+  assert.ok(turn > 0);
+  const { ws, b, left } = twoWithTabs();
+  const at = ws.preview({ kind: 'tab', tab: b }, { kind: 'edge', pane: left, side: 'left' }, { width: turn, height: 600 })!;
+  const widthsAt = at.panes.map((p) => p.rect.width);
+  assert.ok(widthsAt.slice(0, 2).every((w) => w >= 170), `at ${turn}: ${widthsAt}`);
+  const below = twoWithTabs().ws.preview({ kind: 'tab', tab: twoWithTabs().b }, { kind: 'edge', pane: 1, side: 'left' }, { width: turn - 1, height: 600 });
+  assert.equal(below?.landing.kind, 'row', 'one pixel narrower, the split would leave a part under 170');
+
+  const tall = (height: number) => {
+    const { ws: w2, b: b2, left: l2 } = twoWithTabs();
+    return w2.preview({ kind: 'tab', tab: b2 }, { kind: 'edge', pane: l2, side: 'bottom' }, { width: 1001, height })?.landing.kind;
+  };
+  assert.equal(tall(241), 'pane', 'two parts of 120');
+  assert.equal(tall(240), 'row', 'a part of 119');
+});
+
+test('a window edge whose new row or column would squeeze any pane below the smallest is not offered', () => {
+  const sides = (width: number) => {
+    const { ws, b } = twoWithTabs();
+    return ws.windowSides({ kind: 'tab', tab: b }, { width, height: 600 });
+  };
+  assert.deepEqual(sides(1001).sort(), ['bottom', 'left', 'right', 'top']);
+  assert.deepEqual(sides(512).sort(), ['bottom', 'left', 'right', 'top'], 'three columns of 170');
+  assert.deepEqual(sides(511).sort(), ['bottom', 'top'], 'one column would be 169');
+  const { ws, b } = twoWithTabs();
+  const small = { width: 500, height: 600 };
+  const before = JSON.stringify(ws.where(small));
+  assert.equal(ws.drop({ kind: 'tab', tab: b }, { kind: 'window', side: 'left' }, small), false);
+  assert.equal(ws.preview({ kind: 'tab', tab: b }, { kind: 'window', side: 'right' }, small), null);
+  assert.equal(JSON.stringify(ws.where(small)), before);
+  assert.equal(ws.drop({ kind: 'tab', tab: b }, { kind: 'window', side: 'bottom' }, small), true);
+  const { ws: ws2, b: b2 } = twoWithTabs();
+  assert.deepEqual(ws2.windowSides({ kind: 'tab', tab: b2 }, { width: 1001, height: 241 }).sort(), ['bottom', 'left', 'right', 'top'], 'two rows of 120');
+  assert.deepEqual(ws2.windowSides({ kind: 'tab', tab: b2 }, { width: 1001, height: 240 }).sort(), ['left', 'right'], 'a row of 119');
+});
+
+test('the hairlines are where the panes meet, each with the way it moves (F13)', () => {
+  const { ws, left, right } = two();
+  assert.deepEqual(ws.hairlines(SIZE).map((h) => [h.axis, h.rect]), [['x', { x: 500, y: 0, width: 1, height: 600 }]]);
+  const n = ws.openFromStrip(notes());
+  assert.equal(idOf(ws, n) === left || idOf(ws, n) === right, false);
+  const lines = ws.hairlines(SIZE);
+  assert.equal(lines.length, 2);
+  assert.equal(new Set(lines.map((h) => h.id)).size, 2);
+  assert.ok(lines[0].rect.x < lines[1].rect.x);
+  const { ws: ws2, a } = two();
+  const b = ws2.openAfter(a, entry('lumi'));
+  ws2.drop({ kind: 'tab', tab: b }, { kind: 'edge', pane: idOf(ws2, a), side: 'bottom' }, SIZE);
+  const mixed = ws2.hairlines(SIZE);
+  assert.deepEqual(mixed.map((h) => h.axis).sort(), ['x', 'y']);
+  const across = mixed.find((h) => h.axis === 'y')!;
+  assert.equal(across.rect.x, 501);
+  assert.equal(across.rect.width, 500, 'only across the column it parts');
+});
+
+test('dragging a hairline moves only the line between its two neighbours (F13)', () => {
+  const { ws, first } = two();
+  const n = ws.openFromStrip(notes());
+  const [one, two2] = ws.hairlines(SIZE);
+  const widthsBefore = widths(ws);
+  let told = 0;
+  ws.subscribe(() => told++);
+  assert.equal(ws.resize(one.id, 300, SIZE), true);
+  assert.equal(told, 1);
+  const after = widths(ws);
+  assert.equal(after[0], 300);
+  assert.equal(after[0] + after[1], widthsBefore[0] + widthsBefore[1], 'the two share what they had');
+  assert.ok(Math.abs(after[2] - widthsBefore[2]) <= 1, 'the third is as it was');
+  assert.equal(ws.resize(one.id, 300, SIZE), false, 'not moved, nobody told');
+  assert.equal(told, 1);
+  assert.equal(ws.resize(two2.id, 700, SIZE), true);
+  assert.equal(ws.where(SIZE)[0].rect.width, 300);
+  assert.equal(rectOf(ws, n).x + rectOf(ws, n).width, SIZE.width);
+  assert.equal(rectOf(ws, first).width, 300);
+});
+
+test('a hairline never takes a neighbour under the smallest pane, nor smaller than it already is (F13)', () => {
+  const { ws } = two();
+  const [line] = ws.hairlines(SIZE);
+  ws.resize(line.id, 5, SIZE);
+  assert.deepEqual(widths(ws), [MIN_PANE.width, SIZE.width - 1 - MIN_PANE.width]);
+  ws.resize(line.id, 990, SIZE);
+  assert.deepEqual(widths(ws), [SIZE.width - 1 - MIN_PANE.width, MIN_PANE.width]);
+
+  // a window too small for its panes draws them smaller: those are not made smaller still, but may grow
+  const small = { width: 301, height: 600 };
+  ws.resize(line.id, 100, SIZE);
+  const [now, other] = widths(ws, small);
+  assert.ok(now < MIN_PANE.width && other > MIN_PANE.width, `${now} ${other}`);
+  assert.equal(ws.resize(line.id, now - 30, small), false, 'smaller than it is: no');
+  assert.equal(ws.resize(line.id, now + 20, small), true, 'growing is allowed');
+  assert.equal(widths(ws, small)[0], now + 20);
+  assert.equal(ws.resize(line.id, 290, small), true);
+  assert.equal(widths(ws, small)[1], widths(ws, small)[1]);
+  assert.ok(widths(ws, small)[1] >= Math.min(MIN_PANE.width, other), 'the other keeps at least the smallest');
+});
+
+test('a hairline keeps a neighbour that is itself split at the size its own panes need (F13)', () => {
+  const { ws, a, left } = two();
+  const wide = { width: 2000, height: 1000 };
+  const b = ws.openAfter(a, entry('lumi'));
+  const c = ws.openAfter(a, entry('tesi'));
+  ws.drop({ kind: 'tab', tab: b }, { kind: 'edge', pane: idOf(ws, a), side: 'bottom' }, wide);
+  ws.drop({ kind: 'tab', tab: c }, { kind: 'edge', pane: idOf(ws, a), side: 'right' }, wide);
+  assert.equal(ws.where(wide).length, 4);
+  const root = ws.hairlines(wide).find((h) => h.axis === 'x' && h.rect.height === wide.height)!;
+  assert.ok(root, 'the line between the reader and the rest');
+  ws.resize(root.id, 1990, wide);
+  const rest = ws.where(wide).filter((p) => p.id !== left);
+  const widest = Math.max(...rest.map((p) => p.rect.x + p.rect.width)) - Math.min(...rest.map((p) => p.rect.x));
+  assert.ok(widest >= 2 * MIN_PANE.width + 1, `the two panes side by side inside need 341, have ${widest}`);
+});
+
+test('the pane beside survives a move, and is forgotten only when a pane is gone', () => {
+  const { ws, first, a, left, right } = two();
+  ws.drop({ kind: 'pane', pane: right }, { kind: 'window', side: 'bottom' }, SIZE);
+  assert.equal(idOf(ws, a), right);
+  ws.openBeside(first, entry('lumi'));
+  assert.deepEqual(panes(ws).map(places), [['r1'], ['baro', 'lumi']], 'the same pane, wherever it is');
+  ws.drop({ kind: 'pane', pane: right }, { kind: 'body', pane: left }, SIZE);
+  assert.equal(panes(ws).length, 1);
+  ws.openBeside(first, entry('tesi'));
+  assert.deepEqual(panes(ws).map(places), [['r1', 'baro', 'lumi'], ['tesi']], 'a pane that is gone is made again');
+});
+
+test('a tab closed from a pane that a drag later merged away comes back beside the focused pane (F16, the third case)', () => {
+  const { ws, first } = start();
+  const n = ws.openFromStrip(notes());
+  const e = ws.openBeside(first, entry('baro'));
+  const reader1 = idOf(ws, first);
+  const notesPane = idOf(ws, n);
+  assert.deepEqual(panes(ws).map(places), [['r1'], ['baro'], ['Index']]);
+  assert.equal(ws.close(e), true, 'its pane is gone, its neighbour is the reader\'s pane');
+  assert.equal(ws.drop({ kind: 'pane', pane: reader1 }, { kind: 'body', pane: notesPane }, SIZE), true);
+  assert.deepEqual(panes(ws).map(places), [['Index', 'r1']], 'the neighbour is gone too');
+  assert.equal(ws.reopen(), e);
+  assert.deepEqual(panes(ws).map(places), [['Index', 'r1'], ['baro']], 'beside the focused pane, in front');
+  assert.equal(paneOf(ws, e).focused, true);
+  assert.equal(paneOf(ws, e).rect.x > panes(ws)[0].rect.x, true);
+});
