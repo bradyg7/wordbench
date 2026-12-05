@@ -273,6 +273,43 @@ Written as the grilling answers them, newest last.
 - **`wb` and on disk:** none in S3; S9 adds `move left|right|top|bottom` (Q55) and S8 keeps the arrangement. The way
   to move a pane without dragging (WCAG 2.5.7) is Send to (S4) and the keys (S9).
 
+### S4 build calls (the lead, 2026-12-05)
+
+- **The layouts (F9, Q33, Q42, Q55):** five, in this order and by these names (the same words `layout` takes in S9):
+  halves (two columns), thirds (three columns), wide (a column twice as wide, then one), stack (one column, then a
+  column of two boxes, one above the other), quarters (two columns of two). They are prototype 2's, as played. A
+  layout's boxes are counted column by column, top to bottom within a column.
+- **Where they open:** S3's band along the grid's top edge (about 12 px) no longer makes a new row across the window; it
+  opens the layouts instead, for a pane dragged by its grip or a tab pulled off its row. They show as a small picture
+  of each layout, side by side, at the top centre of the grid, over the top panes (a window-wide thing, Q40), shrunk to
+  fit the grid's width at phone widths. They stay while the pointer is in the band or over the picture, and go once it
+  leaves both; the drops underneath then work as in S3. Esc cancels as in S3.
+- **Picking a box:** the box under the pointer lights (the accent), and the grid behind shows the arrangement as it will
+  land, by the same code as the drop (S3's preview); letting go there lands it. Over the picture but on no box, or in
+  the band, there is no drop: letting go puts everything back.
+- **Who goes where (Q33):** the moved pane (or the tab, as a pane of its own) takes the box picked. The other panes fill
+  the remaining boxes in their reading order (as the arrangement lists them, left to right and top to bottom), one per
+  box. Boxes left empty close up, their neighbours taking the space; panes beyond the boxes share the last box that is
+  not the moved one's, one above the other. Each layout's shares are its own (equal, or 2 : 1 for wide); the sizes from
+  before are forgotten. The moved tab is in front and its pane focused; text is the same element and reflows once.
+- **The smallest pane:** a layout that would leave any pane under 170 × 120 px at the window's size is shown dimmed and
+  offers no box (pointing at it lights nothing, letting go there puts it back), as S3's window edges that do not fit
+  are not offered.
+- **Send to moves the whole pane (F14):** the pane's row has a Send-to icon at its right end, shown only while there is
+  another pane to send to (Q40). Moving one tab is by dragging its chip, and later by the trail (S7).
+- **The picture (F14, Q13, Q18):** a click opens a picture of the person's own grid under the icon, kept inside the
+  window (it may cover other panes: window-wide, Q40), with the grid's shape, at most 260 × 160 px. Every other pane
+  has a band along each edge (a quarter of its picture, at most 14 px) and its middle, each clickable; the pane's own
+  place is shown, not clickable. No words in it: each place is named on hover and to a screen reader ("Left of …",
+  "Right of …", "Above …", "Below …", "With …", by the front tab's label of that pane), and lights on hover.
+- **As if dragged:** a pick moves the pane by the same code as a drop (S3), so an edge too small to split joins that
+  pane's tabs, and its name then says "With …". Afterwards the pane is focused and its text reflows once; the panes
+  not touched are not redrawn.
+- **Closing the picture:** a pick, Esc, or a click anywhere else. The first place takes the focus when it opens; Esc
+  gives it back to the Send-to icon. Tab and Enter work because each place is a button; the arrows are S9's (F25).
+- **`wb` and on disk:** none in S4. S9 adds `layout <name> [box]` and Send to by the arrows (Q55, F25); S8 keeps the
+  arrangement.
+
 ### One pull request for the frame (the person, 2026-12-05)
 
 - No pull request per ticket. Each ticket is built, reviewed (`/code-review`, then the `reviewer` agent) and pushed on
