@@ -12,7 +12,14 @@ export type AppId = (typeof APP_IDS)[number];
 export const READER: AppId = 'reader';
 
 /** What to open: an app and a place the app understands; the workspace never looks inside a place. */
-export interface Spec { app: AppId; place: string }
+export interface Spec {
+  app: AppId;
+  place: string;
+  /** Where the new tab starts scrolled to, when it opens a step of another tab; the top when absent. */
+  spot?: number;
+}
+/** One step of a tab: a place and the scroll spot it was left at. */
+export interface Step { place: string; spot: number }
 export interface Size { width: number; height: number }
 export interface Rect { x: number; y: number; width: number; height: number }
 
@@ -24,6 +31,10 @@ export interface TabView {
   spot: number;
   /** The tab it came from, only while that tab is still open (the row's ↖). */
   cameFrom: TabId | null;
+  /** The step ← goes to, null when there is none (the row shows ← only then). */
+  back: Step | null;
+  /** The step → goes to, null when there is none. */
+  forward: Step | null;
   front: boolean;
   closable: boolean;
 }
@@ -40,6 +51,8 @@ export interface Workspace {
   openBeside(origin: TabId, spec: Spec): TabId;
   /** A new tab in the same pane, just after `origin`, in front (F3). */
   openAfter(origin: TabId, spec: Spec): TabId;
+  /** A new tab in a new pane right of the one holding `origin`, always a new pane (F5's "New pane"). */
+  openInNewPane(origin: TabId, spec: Spec): TabId;
   /** The app's most recently fronted tab to the front where it is, or a new pane beside the focused one (F6). */
   openFromStrip(spec: Spec): TabId;
   /** Always another one, in a new pane beside the focused one (F6's "New one"). */
@@ -47,6 +60,16 @@ export interface Workspace {
   /** Brings a tab to the front of its pane and focuses the pane (F22). */
   front(tab: TabId): void;
   focus(pane: PaneId): void;
+  /**
+   * Goes to another place of the tab's own app, in place (F4): the spot the tab is at becomes a step to come back to,
+   * the steps ahead are dropped, and the new place starts at the top. False when the tab is not open or is already
+   * there.
+   */
+  go(tab: TabId, place: string): boolean;
+  /** ← to the step before, at its exact spot; false when there is none. */
+  back(tab: TabId): boolean;
+  /** → to the step after, at its exact spot; false when there is none. */
+  forward(tab: TabId): boolean;
   /** Remembers where a tab is scrolled to. Changes nothing the person sees, so it tells nobody. */
   setSpot(tab: TabId, spot: number): void;
   /** False when the tab is the last reader. */
@@ -63,7 +86,17 @@ interface Leaf { kind: 'pane'; id: PaneId }
 interface Split { kind: 'split'; dir: 'row' | 'column'; children: Node[]; weights: number[] }
 type Node = Leaf | Split;
 
-interface Tab { id: TabId; app: AppId; place: string; spot: number; cameFrom: TabId | null; touched: number }
+interface Tab {
+  id: TabId;
+  app: AppId;
+  place: string;
+  spot: number;
+  cameFrom: TabId | null;
+  touched: number;
+  /** Steps before this place, nearest last, and steps after it, nearest last; they stay with the tab through close and reopen. */
+  before: Step[];
+  after: Step[];
+}
 interface Pane { id: PaneId; tabs: TabId[]; front: TabId }
 interface Closed {
   tab: Tab;
@@ -130,7 +163,7 @@ export function createWorkspace(first: Spec): Workspace {
   const emit = () => { for (const l of [...listeners]) l(); };
 
   const makeTab = (spec: Spec, cameFrom: TabId | null): Tab => {
-    const t: Tab = { id: nextTab++, app: spec.app, place: spec.place, spot: 0, cameFrom, touched: ++clock };
+    const t: Tab = { id: nextTab++, app: spec.app, place: spec.place, spot: spec.spot ?? 0, cameFrom, touched: ++clock, before: [], after: [] };
     tabs.set(t.id, t);
     return t;
   };
@@ -230,6 +263,14 @@ export function createWorkspace(first: Spec): Workspace {
       emit();
       return tab.id;
     },
+    openInNewPane(origin, spec) {
+      const src = paneOf(origin);
+      if (!src) throw new Error(`tab ${origin} is not open`);
+      const tab = makeTab(spec, origin);
+      focused = split(src.id, 'right', tab.id).id;
+      emit();
+      return tab.id;
+    },
     openFromStrip(spec) {
       let best: Tab | undefined;
       for (const t of tabs.values()) if (t.app === spec.app && paneOf(t.id) && (!best || t.touched > best.touched)) best = t;
@@ -255,6 +296,36 @@ export function createWorkspace(first: Spec): Workspace {
       if (!panes.has(id) || focused === id) return;
       focused = id;
       emit();
+    },
+    go(tab, place) {
+      const t = tabs.get(tab);
+      if (!t || !paneOf(tab) || t.place === place) return false;
+      t.before.push({ place: t.place, spot: t.spot });
+      t.after = [];
+      t.place = place;
+      t.spot = 0;
+      emit();
+      return true;
+    },
+    back(tab) {
+      const t = tabs.get(tab);
+      const step = t && paneOf(tab) ? t.before.pop() : undefined;
+      if (!t || !step) return false;
+      t.after.push({ place: t.place, spot: t.spot });
+      t.place = step.place;
+      t.spot = step.spot;
+      emit();
+      return true;
+    },
+    forward(tab) {
+      const t = tabs.get(tab);
+      const step = t && paneOf(tab) ? t.after.pop() : undefined;
+      if (!t || !step) return false;
+      t.before.push({ place: t.place, spot: t.spot });
+      t.place = step.place;
+      t.spot = step.spot;
+      emit();
+      return true;
     },
     setSpot(tab, spot) {
       const t = tabs.get(tab);
@@ -308,6 +379,8 @@ export function createWorkspace(first: Spec): Workspace {
             return {
               id, app: t.app, place: t.place, spot: t.spot,
               cameFrom: t.cameFrom !== null && paneOf(t.cameFrom) ? t.cameFrom : null,
+              back: t.before.length ? { ...t.before[t.before.length - 1] } : null,
+              forward: t.after.length ? { ...t.after[t.after.length - 1] } : null,
               front: id === pane.front,
               closable: !(t.app === READER && lastReader),
             };

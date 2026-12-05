@@ -308,3 +308,176 @@ test('subscribers hear every change to what is drawn and can stop listening', ()
   ws.close(e);
   assert.equal(told, 3);
 });
+
+// ---- S2: a tab's steps (F4) and opening at a step's spot (F5) ----
+
+const viewOf = (ws: Workspace, tab: number) => {
+  const view = paneOf(ws, tab).tabs.find((t) => t.id === tab);
+  assert.ok(view, `tab ${tab} is not open`);
+  return view;
+};
+
+test('going somewhere in place changes the tab\'s place and nothing else; the new place starts at the top (F4)', () => {
+  const { ws, first } = start();
+  ws.openBeside(first, entry('baro'));
+  ws.setSpot(first, 300);
+  assert.equal(ws.go(first, 'r2'), true);
+  const view = viewOf(ws, first);
+  assert.equal(view.place, 'r2');
+  assert.equal(view.app, 'reader');
+  assert.equal(view.spot, 0);
+  assert.deepEqual(panes(ws).map(places), [['r2'], ['baro']]);
+});
+
+test('← returns to the step before at its exact spot, and → goes forward again at its exact spot (F4)', () => {
+  const { ws, first } = start();
+  ws.setSpot(first, 300);
+  ws.go(first, 'r2');
+  ws.setSpot(first, 125);
+  ws.go(first, 'r3');
+  assert.deepEqual(viewOf(ws, first).back, { place: 'r2', spot: 125 });
+  assert.equal(viewOf(ws, first).forward, null);
+
+  assert.equal(ws.back(first), true);
+  assert.deepEqual([viewOf(ws, first).place, viewOf(ws, first).spot], ['r2', 125]);
+  assert.deepEqual(viewOf(ws, first).forward, { place: 'r3', spot: 0 });
+  assert.equal(ws.back(first), true);
+  assert.deepEqual([viewOf(ws, first).place, viewOf(ws, first).spot], ['r1', 300]);
+  assert.equal(viewOf(ws, first).back, null);
+  assert.equal(ws.back(first), false, 'nothing before the first step');
+
+  assert.equal(ws.forward(first), true);
+  assert.deepEqual([viewOf(ws, first).place, viewOf(ws, first).spot], ['r2', 125]);
+  assert.equal(ws.forward(first), true);
+  assert.equal(viewOf(ws, first).place, 'r3');
+  assert.equal(ws.forward(first), false, 'nothing after the last step');
+});
+
+test('a spot left at while going back is the one → returns to', () => {
+  const { ws, first } = start();
+  ws.go(first, 'r2');
+  ws.setSpot(first, 80);
+  ws.back(first);
+  ws.setSpot(first, 40);
+  ws.forward(first);
+  assert.deepEqual([viewOf(ws, first).place, viewOf(ws, first).spot], ['r2', 80]);
+  ws.back(first);
+  assert.equal(viewOf(ws, first).spot, 40);
+});
+
+test('going somewhere clears the steps ahead, as a browser does (F4)', () => {
+  const { ws, first } = start();
+  ws.go(first, 'r2');
+  ws.go(first, 'r3');
+  ws.back(first);
+  assert.notEqual(viewOf(ws, first).forward, null);
+  ws.go(first, 'r4');
+  assert.equal(viewOf(ws, first).forward, null);
+  assert.equal(ws.forward(first), false);
+  assert.equal(viewOf(ws, first).back?.place, 'r2');
+});
+
+test('going to the place a tab is already at is not a step', () => {
+  const { ws, first } = start();
+  assert.equal(ws.go(first, 'r1'), false);
+  assert.equal(viewOf(ws, first).back, null);
+});
+
+test('there is no limit to the steps', () => {
+  const { ws, first } = start();
+  for (let i = 2; i <= 300; i++) ws.go(first, `r${i}`);
+  for (let i = 0; i < 299; i++) assert.equal(ws.back(first), true);
+  assert.equal(viewOf(ws, first).place, 'r1');
+  assert.equal(ws.back(first), false);
+});
+
+test('each tab has its own steps, and a step tells the window once', () => {
+  const { ws, first } = start();
+  const e = ws.openBeside(first, entry('baro'));
+  ws.go(e, 'lumi');
+  assert.equal(viewOf(ws, first).back, null);
+  assert.equal(viewOf(ws, e).back?.place, 'baro');
+  let told = 0;
+  ws.subscribe(() => told++);
+  ws.back(e);
+  assert.equal(told, 1);
+  ws.back(e);
+  assert.equal(told, 1, 'no step, nothing to draw');
+});
+
+test('steps of a tab that is not open do nothing', () => {
+  const { ws } = start();
+  assert.equal(ws.go(99, 'x'), false);
+  assert.equal(ws.back(99), false);
+  assert.equal(ws.forward(99), false);
+});
+
+test('a tab closed and reopened keeps its steps, both ways (F4, F16)', () => {
+  const { ws, first } = start();
+  const e = ws.openBeside(first, entry('baro'));
+  ws.setSpot(e, 90);
+  ws.go(e, 'lumi');
+  ws.go(e, 'tesi');
+  ws.back(e);
+  ws.close(e);
+  assert.equal(ws.reopen(), e);
+  const view = viewOf(ws, e);
+  assert.equal(view.place, 'lumi');
+  assert.deepEqual(view.back, { place: 'baro', spot: 90 });
+  assert.equal(view.forward?.place, 'tesi');
+});
+
+test('↖ brings the tab it came from forward as that tab is now; its own ← gets back (F3, F4)', () => {
+  const { ws, first } = start();
+  const a = ws.openBeside(first, entry('baro'));
+  const b = ws.openAfter(a, entry('lumi'));
+  ws.front(b);
+  ws.go(a, 'tesi');
+  assert.equal(viewOf(ws, b).cameFrom, a);
+  ws.front(viewOf(ws, b).cameFrom!);
+  assert.equal(viewOf(ws, a).front, true);
+  assert.equal(viewOf(ws, a).place, 'tesi');
+  ws.back(a);
+  assert.equal(viewOf(ws, a).place, 'baro');
+});
+
+test('a step opens as a new tab just after the tab, with its spot, its origin and no steps of its own (F5)', () => {
+  const { ws, first } = start();
+  const a = ws.openBeside(first, entry('baro'));
+  ws.setSpot(a, 210);
+  ws.go(a, 'lumi');
+  const step = viewOf(ws, a).back!;
+  const c = ws.openAfter(a, { app: 'entry', place: step.place, spot: step.spot });
+  const view = viewOf(ws, c);
+  assert.deepEqual([view.place, view.spot, view.cameFrom, view.back, view.forward], ['baro', 210, a, null, null]);
+  assert.deepEqual(places(paneOf(ws, a)), ['lumi', 'baro']);
+  assert.equal(view.front, true);
+});
+
+test('a step opens beside, at its spot, in the pane beside', () => {
+  const { ws, first } = start();
+  ws.go(first, 'r2');
+  const c = ws.openBeside(first, { app: READER, place: 'r1', spot: 64 });
+  assert.equal(viewOf(ws, c).spot, 64);
+  assert.deepEqual(panes(ws).map(places), [['r2'], ['r1']]);
+});
+
+test('New pane is always a new pane right of the tab\'s pane, never the pane beside (F5)', () => {
+  const { ws, first } = start();
+  ws.openBeside(first, entry('baro'));
+  const c = ws.openInNewPane(first, { app: READER, place: 'r9', spot: 12 });
+  assert.deepEqual(panes(ws).map(places), [['r1'], ['r9'], ['baro']], 'between the reader and the pane beside');
+  const view = viewOf(ws, c);
+  assert.deepEqual([view.spot, view.cameFrom, view.back, view.forward], [12, first, null, null]);
+  assert.equal(paneOf(ws, c).focused, true);
+  const d = ws.openInNewPane(first, reader('r10'));
+  assert.deepEqual(panes(ws).map(places), [['r1'], ['r10'], ['r9'], ['baro']]);
+  ws.openBeside(first, entry('lumi'));
+  assert.deepEqual(panes(ws).map(places), [['r1'], ['r10'], ['r9'], ['baro', 'lumi']], 'the pane beside is still the first one made');
+  assert.ok(ws.close(d));
+});
+
+test('New pane from a tab that is not open throws, as the other opens do', () => {
+  const { ws } = start();
+  assert.throws(() => ws.openInNewPane(99, reader('r2')), /not open/);
+});
