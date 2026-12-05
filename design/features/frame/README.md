@@ -192,6 +192,16 @@ Written as the grilling answers them, newest last.
 - **The strip (F6):** a click brings the app's most recently fronted tab forward where it is, or opens it beside the focused pane; a right-click offers one choice, "New one", which always opens another beside the focused pane, and closes on Esc or a click elsewhere.
 - **Closing (F16):** a chip's ✕ closes that tab and redraws nothing else; a pane whose last tab closes is removed and its neighbour takes the space; Ctrl+Shift+T reopens the last closed tab in its pane at its old place, else as a new pane on the same side of the same neighbour, else beside the focused pane, in front, at its spot, with its origin remembered; the closed list lives in the workspace and nothing is kept on disk until S8; the last reader shows no ✕ and cannot be closed.
 - **The row (F22):** a click on a chip brings that tab to the front at its own spot at once; chips show only when a pane holds more than one tab; the row is one slim line with the grip drawn (not draggable until S3) and a ✕ on each chip; the count, Send to, full screen and the pane's ✕ are later tickets.
+- **Accepted gaps (S1 review):** closing a pane's last tab (the pane removed, and its reopen cases) is proven by unit
+  tests only, since a one-tab pane shows no ✕ until the pane's ✕ (S6), whose spec covers it in the window; the third
+  reopen case (pane and neighbour both gone) cannot happen until S3's dragging, which tests it.
+
+### One pull request for the frame (the person, 2026-12-05)
+
+- No pull request per ticket. Each ticket is built, reviewed (`/code-review`, then the `reviewer` agent) and pushed on
+  `feature/frame` (the quick checks run on every push); one pull request to `main` opens after S10, with the frame's
+  end checks (`measure/frame.mjs`, the 20-run proof on GitHub, the desktop check), and merges on the person's yes.
+- Each ticket's session starts the next ticket's session when its work and review are done, until S10.
 
 ## The answer (map issue #63, 2026-12-02)
 
@@ -570,7 +580,7 @@ feature"). The shell stays hidden (Q54) through all of them.
 
 | Ticket | Items | What | Blocked by | What proves it | State |
 |---|---|---|---|---|---|
-| S1 | F1, F2, F3, F6, F16, F22 | The skeleton: the workspace module, the window drawing it, the strip, the tab-content seam with the shell's test app; open beside, a new tab, a link as a tab, switching chips, closing and Ctrl+Shift+T | none | Unit tests on the workspace (open, close, reopen where it was); a spec that opens, switches and closes, and shows the panes not touched never redraw (the 0.1 s timing moves to the frame's end, 2026-12-05) | built, in review (feature/frame) |
+| S1 | F1, F2, F3, F6, F16, F22 | The skeleton: the workspace module, the window drawing it, the strip, the tab-content seam with the shell's test app; open beside, a new tab, a link as a tab, switching chips, closing and Ctrl+Shift+T | none | Unit tests on the workspace (open, close, reopen where it was); a spec that opens, switches and closes, and shows the panes not touched never redraw (the 0.1 s timing moves to the frame's end, 2026-12-05) | done 2026-12-05: built, reviewed, pushed (feature/frame 01eb52d; quick checks passed, run 47550808931) |
 | S2 | F4, F5 | Going in place with ← → to the exact spot, ↖ back to where a tab came from; the right-click menu inside its pane, icons only in [small pane] | S1 | Unit tests on each tab's steps; a spec on ← → keeping the scroll spot and the menu staying inside a small pane | |
 | S3 | F7, F8, F10, F13 | Dragging: the drop-finding module, a pane by its grip, a tab off its row, the space opening live with no outline, the join when a split will not fit, hairlines and resizing that reflows once on letting go | S1 | Unit tests on finding the drop and on the smallest size; specs driving real pointer drags (`measure/real-drag.mjs`); a check that text reflows once per move | |
 | S4 | F9, F14 | Layouts at the window's top edge, the box under the pointer as the place; Send to's picture of the grid | S3 | Unit tests on each layout and box; specs on picking a box and on Send to | |
