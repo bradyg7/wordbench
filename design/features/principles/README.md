@@ -185,7 +185,7 @@ were never accepted. The words are in [the glossary](../../../GLOSSARY.md).
 | Part | What it is |
 |---|---|
 | **Strip** | The slim bar of apps on the window's edge, left by default on a computer or tablet, movable, with its own space so it never covers the text: Bible, Notebook, Search, Words, Legend, Reading plans, a place for saved setups ([#71](https://github.com/bradyg7/wordbench/issues/71)), the trail, Settings. Always shown by default; hiding it is a setting. |
-| **Pane** | A part of the window holding one or more tabs, built by dragging a tab or a pane (by its **grip**) onto any pane's left, right, top or bottom edge, or onto its row to join its tabs; the window's edges make a new column or row; the top edge offers layouts. The others make room live, with no outline; no place that would squeeze a pane too small is offered. Nothing floats. The reader is a pane like any other. |
+| **Pane** | A part of the window holding one or more tabs, built by dragging a tab or a pane (by its **grip**) onto any pane's left, right, top or bottom edge, or onto its row to join its tabs; the window's edges make a new column or row; the top edge offers layouts, each box of which is its own place. The others make room live, with no outline; where a split would squeeze a pane too small, that edge joins the pane's tabs instead, so every drop lands. Panes are parted by a hairline, with a wider grab strip to resize. Nothing floats. The reader is a pane like any other. Anything in a list that opens a thing (the trail, a pane's tab list, later the apps' lists) drags into the grid the same way. |
 | **Pane row** | One slim row per pane, no title bar: the grip (always shown), plain text labels for its tabs when it holds more than one, a count that lists every tab when they do not fit, ← →, ↖ where it came from, **send to**, **full screen**, ✕. |
 | **Tab** | One open thing. No limit; only the person closes them; several of the same thing may be open. ✕ on a pane of several asks "Close all?" (a setting stops asking). At least one reader always stays open. |
 | **Opening** | A word in the reader opens its entry as a new tab in the pane beside the reader (made once, then reused): the text is never replaced. A link in a page or entry opens as a new tab in the same pane (a setting may make it in place or beside). Going somewhere (a chapter, a page from a list, an entry from an A–Z) happens in place, with ←. A right-click gives the choices, an icon and one to three words each. |
@@ -194,6 +194,12 @@ were never accepted. The words are in [the glossary](../../../GLOSSARY.md).
 | **Trail** | The record of every step: each tab's ← → and ↖, and reopening anything closed where it was (Ctrl+Shift+T, or the trail's list, which also opens as a tab). The whole trail (scrubber, branches, map) is later, in its own issue. "History" is not used in the window. |
 | **Themes** | Core: several themes, light and dark (identity's twelve are the start); the default is chosen with the look. The marks and folder colors stay the person's own in every theme. |
 | **Saved setups** | A named setup ("devotional": only the reader; "study": the reader, the Notebook, the Concordance) is [#71](https://github.com/bradyg7/wordbench/issues/71)'s, after the main features exist. Until then Wordbench reopens exactly as it was left. |
+
+**Usable space comes first** (the person, 2026-12-04, frame round 7). No pixel goes to chrome a hairline, a hover or
+nothing could do instead. What a pane opens (its tab list, its right-click menu) stays inside that pane's edges; in a
+pane too small for it, a menu drops its words for icons and a list scrolls inside the pane. Only window-wide things
+(Send to's picture of the grid, the trail list, Settings) may cover more than one pane, and they close as soon as they
+are used.
 
 **How the rules carry over.** G1–G5 stand. R1 holds for panes (full screen is the one moment that covers, X-19). R2's
 limit is replaced: tabs have no limit, and a pane is never squeezed below a readable size. R3 (the tray) is retired:

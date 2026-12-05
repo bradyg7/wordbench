@@ -1,7 +1,7 @@
 # The frame: how things share the window
 
-**State:** decided as map issue #63's answer (the person, 2026-12-02); not yet marked accepted. #69 is answered
-(2026-12-02), so next: the person marks it accepted, then its *what must be true* items, then the shell's tickets · **Prototype:** run `node design/features/frame/prototype/data.mjs` once (with `WB_STUDY_DIR` set to an empty
+**State:** **accepted** (the person, 2026-12-04, after play 5 and rounds 7–8); decided as map issue #63's answer
+(2026-12-02). Next: its *what must be true* items, then the shell's tickets · **Prototype:** run `node design/features/frame/prototype/data.mjs` once (with `WB_STUDY_DIR` set to an empty
 scratch folder and `WB_BIBLE_DB` to the database; it writes `data.js`, which is generated and not kept in git), then
 open `prototype/index.html` in a browser (prototype 2: a grid of panes built by dragging); `prototype/shapes.html` is
 prototype 1 (three shapes) · Nothing here is built yet. · **Map issue:**
@@ -107,6 +107,47 @@ Written as the grilling answers them, newest last.
   and go to each app's design.
 - **The grid of panes, as played, is #63's answer (Q32).**
 
+### Round 7, after play 4 (the person, 2026-12-04)
+
+- **Each box of a layout is its own place (Q33).** Dragging to the top edge shows the layouts; the box under the
+  pointer lights, the pane lands there, and the others fill the remaining boxes in their order. (Prototype 2 always
+  put the pane in the first box.)
+- **Every drop lands; no "No room here" (Q34).** A pane keeps a minimum size (about 170 × 120 px, so its row and text
+  stay usable). Where splitting an edge would squeeze a pane below it, that edge joins the pane's tabs instead, shown
+  by the label appearing in its row. The red chip is dropped.
+- **A pane's tab list opens inside the pane (Q35)**, right under the count, as wide as the pane and never past its
+  edges, with no empty margin; it covers only that pane's text while a tab is picked, and closes on a pick, Esc or a
+  click elsewhere.
+- **Panes are parted by a hairline (Q36)**, not a 6 px gap: a 1 px line, with an invisible grab strip about 8 px wide
+  that shows the resize cursor and lights on hover.
+- **Send to from the trail opens beside the trail list (Q37)**, level with the entry clicked; the list stays open until
+  a place is picked.
+- **Trail entries drag straight into the grid (Q38)**: the whole row, no grip icon. Pressing and dragging turns it into
+  its name under the pointer and the list fades so every pane is reachable; a plain click still reopens it where it
+  was. The same drop places as dragging a pane.
+- **One rule for every list (Q39):** anything in a list that opens a thing (a pane's tab list, later the Notebook's
+  page list, Search results) drags into the grid the same way. The shell provides it once.
+- **Usable space comes first (Q40)**, a new principle ([principles §2](../principles/README.md#2-the-frame)): no
+  pixel goes to chrome a hairline, a hover or nothing could do; what a pane opens stays inside its edges; only
+  window-wide things (Send to, the trail list, Settings) may cover more than one pane, and they close once used.
+- **In a pane too small for its menu (Q41)**, the right-click menu drops its words for icons (name on hover) and the
+  tab list scrolls inside the pane; nothing spills out.
+
+### Round 8, after play 5 (the person, 2026-12-04)
+
+- **Tabs reorder by dragging (Q42).** A tab's label dragged along its pane's row, or within the pane's tab list, lands
+  between the labels the pointer is between; the others slide apart live to show where. A tab dropped on another
+  pane's row lands at that spot too, not at the end. The layouts now open only at the window's very top edge (as
+  Windows' Snap does), so the top panes' rows stay free for tabs.
+- **Tab groups stay later (Q43)**, as Q23 set: what a group is depends on saved setups
+  ([#71](https://github.com/bradyg7/wordbench/issues/71)) and folders and saves (Q85,
+  [#64](https://github.com/bradyg7/wordbench/issues/64)), so they are designed after those. Reordering does not block
+  them.
+- **Reordering is a browser's (Q44).** A tab's chip pressed and moved along its row stays on the bar and follows the
+  pointer, and the other chips slide aside smoothly; nothing else in the pane moves or tints, and no name floats under
+  the pointer. Pulled off the row, it becomes an ordinary drag to anywhere in the grid. **Tabs are chips**, each
+  plainly its own; their text is never grayed or hidden; the front one stands out by its fill and edge.
+
 ## The answer (map issue #63, 2026-12-02)
 
 How things share the window, as the person played it in prototype 2:
@@ -115,11 +156,16 @@ How things share the window, as the person played it in prototype 2:
   never covers the text. It holds the Bible, the Notebook, Search, Words, the Legend, Reading plans, a place for saved
   setups (#71), the trail and Settings. No colour dots.
 - **Panes** fill the rest, built by dragging. A tab or a pane dropped on any pane's left, right, top or bottom edge
-  splits it, and dropped on its row joins its tabs; the window's own edges make a new column or row; dragging to the
-  top edge offers layouts (halves, thirds, wide, quarters). The others make room live, with no outline; a place that
-  would make any pane too small is not offered. A pane picked up by its grip becomes just its name under the pointer.
-  Dividers resize. Nothing floats. Touch drags as the mouse does.
-- **Each pane has one slim row**: the grip (always shown), its tabs' plain text labels (when it holds more than one),
+  splits it, and dropped on its row joins its tabs at that spot (so tabs reorder by dragging, in the row or the tab
+  list); the window's own edges make a new column or row; dragging to the window's very top edge offers layouts (halves, thirds, wide, quarters), each box its own place. The others make room live, with no
+  outline; where a split would make a pane too small, that edge joins its tabs instead, so every drop lands. A pane
+  picked up by its grip becomes just its name under the pointer. Panes are parted by a hairline with a wider grab
+  strip to resize. Nothing floats. Touch drags as the mouse does. Anything in a list that opens a thing (the trail,
+  a pane's tab list) drags into the grid the same way, with no grip.
+- **Usable space comes first**: what a pane opens (its tab list, its right-click menu) stays inside its edges, shrinking
+  to icons or scrolling in a small pane; only window-wide things (Send to, the trail list, Settings) cover more.
+- **Each pane has one slim row**: the grip (always shown), its tabs as plain text chips (when it holds more than one;
+  dragged along the row they reorder in place, as in a browser),
   a count listing every tab when they do not fit, ← →, ↖ where it came from, send to, full screen, and ✕. No title
   bar.
 - **Tabs** have no limit and only the person closes them. ✕ on a pane of several asks "Close all?" (a setting stops
@@ -133,7 +179,8 @@ How things share the window, as the person played it in prototype 2:
 - **Send to** shows a picture of the person's own grid: click any pane's edge or middle.
 - **Full screen** is a moment: one tab fills the window, Esc returns it; clicking an app ends it first.
 - **The trail** reopens anything closed, where it was (Ctrl+Shift+T, or its list in the strip, which scrolls, sends
-  each entry to a place, and opens as a tab). The whole trail (scrubber, branches, map) is later, in its own issue.
+  each entry to a place, with the picture of the grid opening beside the list, drags each entry into the grid, and
+  opens as a tab). The whole trail (scrubber, branches, map) is later, in its own issue.
 - **The reader underlines** every place of a Greek or Hebrew word while its entry is in front.
 - **Scrolling** takes no space: a thin thumb shows only while scrolling or at a pane's right edge.
 - **Themes are core**: several ship, light and dark; the default is chosen with the look.
@@ -203,6 +250,20 @@ The person kept to the shell; gripes with features (the entry, the page) wait fo
 - **Next: how it is built into the app.** The person asked whether the rebuild question should have come first. The
   prototype decides only what the frame is; whether the code is cleaned up or rebuilt is
   [#69](https://github.com/bradyg7/wordbench/issues/69), which waits on this issue.
+
+### Play 4 (2026-12-04): the grid, before acceptance
+
+- **The layouts always put the pane in the first box**: on halves, the right side could not be chosen.
+- **"No room here" is unclear**, and may be a workaround for the code rather than a help to the person.
+- **The tab list (the count) spills over other panes**, covers content, sits badly under its arrow and has empty space
+  on its left. What a pane opens should stay within it, which raised a principle on usable space.
+- **The gray gaps between panes** waste pixels.
+- **The trail's Send to** should open beside the trail list, and its entries should drag straight into the grid
+  (with no grip icon needed).
+
+### Play 5 (2026-12-04): round 7 built in
+
+- **Tabs should reorder within a pane**; whether this opens tab grouping was asked (Q42, Q43). Nothing else was raised.
 
 ## What must be true
 

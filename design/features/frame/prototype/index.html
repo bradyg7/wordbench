@@ -1,7 +1,9 @@
 <!doctype html>
 <!-- PROTOTYPE 2 for map issue #63 (the frame): a grid of panes built by dragging. Throwaway: no tests, no persistence,
      nothing here is built into the app. Open this file in a browser. Scripture comes from data.js (data.mjs, via `wb`).
-     Prototype 1 (three shapes) is shapes.html. -->
+     Prototype 1 (three shapes) is shapes.html. Round 7 (2026-12-04, Q33–Q41): layout boxes are each a place; every
+     drop lands (a split too small joins the tabs); the tab list and menus stay inside their pane; hairlines between
+     panes; the trail's Send to opens beside its list; any list that opens a thing drags into the grid. -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -24,11 +26,11 @@ body.dragging,body.dragging *{cursor:grabbing!important;user-select:none}
 .ib.later{opacity:.5}
 .ib svg{width:19px;height:19px;stroke:currentColor;fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
 /* The grid */
-#grid{position:relative;flex:1;min-width:0;min-height:0}
-.pane{position:absolute;display:flex;flex-direction:column;background:var(--paper);border:1px solid var(--line);border-radius:9px;overflow:hidden;transition:left .26s var(--ease),top .26s var(--ease),width .26s var(--ease),height .26s var(--ease),box-shadow .15s}
+#grid{position:relative;flex:1;min-width:0;min-height:0;background:var(--line)}
+.pane{position:absolute;display:flex;flex-direction:column;background:var(--paper);border:0;border-radius:0;overflow:hidden;transition:left .26s var(--ease),top .26s var(--ease),width .26s var(--ease),height .26s var(--ease),box-shadow .15s}
 .pane.new{animation:pop .26s var(--ease)}
 @keyframes pop{from{opacity:0;transform:scale(.97)}}
-.pane.focus{border-color:color-mix(in srgb,var(--accent) 45%,var(--line))}
+.pane.focus .row{background:color-mix(in srgb,var(--accent) 7%,var(--paper))}
 .pane.joining{box-shadow:inset 0 0 0 9999px color-mix(in srgb,var(--accent) 7%,transparent)}
 .pane.lifted{opacity:0;transform:scale(.92);pointer-events:none;transition:opacity .15s,transform .15s}
 *{scrollbar-width:none}
@@ -38,7 +40,7 @@ body.dragging,body.dragging *{cursor:grabbing!important;user-select:none}
 .more[hidden]{display:none}
 .menu{max-height:55vh;overflow-y:auto}
 .row2{display:flex;align-items:center;gap:4px;padding:0}
-.row2 > span{flex:1;padding:6px 10px;border-radius:6px;cursor:pointer}
+.row2 > span{flex:1;padding:6px 10px;border-radius:6px;cursor:grab}
 .row2 > span:hover{background:var(--accent-soft)}
 .row2 .ib{width:26px;height:26px}
 .head .ib{width:22px;height:22px;float:right;margin:-3px -4px 0 0}
@@ -46,23 +48,39 @@ body.dragging,body.dragging *{cursor:grabbing!important;user-select:none}
 .pane.full{z-index:20;box-shadow:0 20px 60px rgba(0,0,0,.25)}
 .pane.ring{animation:ring .7s}
 @keyframes ring{40%{box-shadow:0 0 0 4px var(--accent)}}
-.ghost{position:absolute;border-radius:9px;background:color-mix(in srgb,var(--accent) 12%,transparent);transition:left .26s var(--ease),top .26s var(--ease),width .26s var(--ease),height .26s var(--ease)}
+.ghost{position:absolute;background:color-mix(in srgb,var(--accent) 14%,var(--paper));transition:left .26s var(--ease),top .26s var(--ease),width .26s var(--ease),height .26s var(--ease)}
 .div{position:absolute;z-index:5}
 .div.h{cursor:col-resize}.div.v{cursor:row-resize}
-.div::after{content:"";position:absolute;inset:0;margin:auto;border-radius:2px;background:transparent;transition:background .15s}
-.div.h::after{width:2px;height:36px}.div.v::after{height:2px;width:36px}
+/* A hairline between panes; the grab strip around it is wider than the line and lights on hover. */
+.div::after{content:"";position:absolute;inset:0;margin:auto;background:transparent;transition:background .15s}
+.div.h::after{width:2px;height:100%}.div.v::after{height:2px;width:100%}
 .div:hover::after{background:var(--accent)}
+/* A pane's tab list opens inside the pane, under its row, never past its edges. */
+.tablist{position:absolute;left:0;right:0;top:28px;max-height:calc(100% - 28px);z-index:6;overflow-y:auto;background:var(--card);border-bottom:1px solid var(--line);box-shadow:0 8px 18px rgba(0,0,0,.10);padding:2px 0;animation:fade .12s}
+@keyframes fade{from{opacity:0}}
+.tablist div{padding:5px 10px;cursor:grab;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border-left:2px solid transparent}
+.tablist div:hover{background:var(--accent-soft)}
+.tablist div.front{border-left-color:var(--accent);font-weight:600}
+.faded{opacity:.12!important;pointer-events:none;transition:opacity .15s}
+.lab.picked,.tablist .picked{display:none}
+.tlghost{height:3px;margin:1px 8px;border-radius:2px;background:var(--accent)}
+.menu.icons{display:flex;flex-wrap:wrap;min-width:0;padding:3px}
+.menu.icons .head,.menu.icons span{display:none}
+.menu.icons div{padding:6px}
 /* A pane's one slim row */
 .row{flex:0 0 28px;display:flex;align-items:center;gap:1px;padding:0 4px 0 2px;border-bottom:1px solid var(--line);min-width:0}
 .grip{flex:0 0 18px;height:22px;display:grid;place-items:center;color:var(--soft);cursor:grab;border-radius:5px}
 .grip:hover{background:var(--accent-soft);color:var(--ink)}
 .grip svg{width:12px;height:16px;fill:currentColor}
-.labels{flex:1;min-width:0;display:flex;align-items:stretch;gap:2px;overflow:hidden;height:100%}
-.lab{flex:0 1 auto;min-width:36px;max-width:180px;padding:0 8px;display:flex;align-items:center;color:var(--soft);cursor:grab;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:12.5px;border-bottom:2px solid transparent;transition:transform .2s var(--ease)}
+.labels{flex:1;min-width:0;display:flex;align-items:center;gap:3px;overflow:hidden;height:100%;padding:0 2px}
+/* Tabs are chips: each plainly its own, text always readable; the front one stands out by its fill and edge. */
+.lab{flex:0 1 auto;min-width:36px;max-width:180px;height:21px;padding:0 4px 0 8px;display:flex;align-items:center;color:var(--ink);cursor:grab;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:12.5px;border:1px solid var(--line);border-radius:6px;background:color-mix(in srgb,var(--ink) 4%,var(--paper));transition:transform .18s var(--ease)}
 .lab span{overflow:hidden;text-overflow:ellipsis}
-.lab:hover{color:var(--ink)}
-.lab.front{color:var(--ink);border-bottom-color:var(--accent)}
-.lab.ghostlab{color:transparent;background:color-mix(in srgb,var(--accent) 14%,transparent);border-radius:5px;min-width:60px}
+.lab:hover{background:color-mix(in srgb,var(--ink) 8%,var(--paper))}
+.lab.front{background:var(--card);border-color:color-mix(in srgb,var(--accent) 55%,var(--line));box-shadow:0 1px 2px rgba(0,0,0,.07)}
+/* Reordering in the row: the chip stays on the bar and follows the pointer; the others slide aside. */
+.lab.lifting{transition:none;position:relative;z-index:2;box-shadow:0 2px 8px rgba(0,0,0,.18);cursor:grabbing}
+.lab.ghostlab{color:transparent;background:color-mix(in srgb,var(--accent) 14%,transparent);border-style:dashed;min-width:60px}
 .row .ib{width:24px;height:24px;border-radius:6px}
 .row .ib svg{width:15px;height:15px}
 .row .ib[disabled]{opacity:.28;pointer-events:none}
@@ -89,11 +107,10 @@ body.dragging,body.dragging *{cursor:grabbing!important;user-select:none}
 .menu div{display:flex;align-items:center;gap:8px}
 .menu svg{width:15px;height:15px;stroke:currentColor;fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;flex:0 0 15px;color:var(--soft)}
 .menu .row2{display:flex;align-items:center;gap:4px;padding:0}
-.menu .row2 > span{flex:1;padding:6px 10px;border-radius:6px;cursor:pointer}
+.menu .row2 > span{flex:1;padding:6px 10px;border-radius:6px;cursor:grab}
 .menu .row2 > span:hover{background:var(--accent-soft)}
 .menu .row2 .ib{width:26px;height:26px}
 .menu .row2 .ib svg{color:var(--soft)}
-.dragtag.no{background:#8a3b3b}
 /* Content */
 .scripture{font:17px/1.75 Georgia,"Source Serif 4",serif;max-width:40em}
 .vn{font:600 11px/1 "Segoe UI",sans-serif;color:var(--accent);vertical-align:super;margin-right:3px}
@@ -114,7 +131,7 @@ h2{font-size:17px;margin:0 0 6px}
 @container (max-width:430px){.nb .side{display:none}}
 .nb{display:flex;position:absolute;inset:0}
 .nb .side{flex:0 0 160px;border-right:1px solid var(--line);padding:10px 6px;overflow:auto}
-.nb .side div{padding:4px 8px;border-radius:6px;cursor:pointer;font-size:13px}
+.nb .side div{padding:4px 8px;border-radius:6px;cursor:grab;font-size:13px}
 .nb .side div:hover{background:var(--accent-soft)}
 .nb .side div.on{background:var(--accent-soft);font-weight:600}
 .nb .page{flex:1;padding:16px 24px;overflow:auto}
@@ -136,10 +153,11 @@ h2{font-size:17px;margin:0 0 6px}
 .pic .cap{font-size:11.5px;color:var(--soft);margin-top:6px;min-height:16px}
 .layouts{position:absolute;left:50%;top:6px;transform:translateX(-50%);z-index:30;display:flex;gap:8px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px;box-shadow:0 10px 30px rgba(0,0,0,.16);animation:drop .2s var(--ease)}
 @keyframes drop{from{opacity:0;transform:translate(-50%,-8px)}}
-.layouts .lo{width:64px;height:42px;display:flex;gap:2px;padding:2px;border-radius:6px;border:1px solid var(--line)}
-.layouts .lo.hot{border-color:var(--accent);background:var(--accent-soft)}
-.layouts .lo i{display:block;background:var(--line);border-radius:2px}
-.layouts .lo.hot i:first-child{background:var(--accent)}
+.layouts .lo{width:84px;height:54px;display:flex;gap:3px;padding:3px;border-radius:6px;border:1px solid var(--line)}
+.layouts .lo:has(i.hot){border-color:var(--accent);background:var(--accent-soft)}
+.layouts .lo .c{display:flex;flex-direction:column;gap:3px}
+.layouts .lo i{display:block;flex:1;background:var(--line);border-radius:2px}
+.layouts .lo i.hot{background:var(--accent)}
 .dragtag{position:fixed;z-index:60;pointer-events:none;background:var(--ink);color:var(--paper);font-size:12px;padding:3px 9px;border-radius:7px;opacity:.9;white-space:nowrap}
 .tip{position:fixed;z-index:70;background:var(--ink);color:var(--paper);padding:3px 8px;border-radius:6px;font-size:12px;pointer-events:none;white-space:nowrap}
 .toast{position:fixed;left:50%;top:12px;transform:translateX(-50%);z-index:80;background:var(--ink);color:var(--paper);padding:6px 12px;border-radius:8px;font-size:13px}
@@ -190,7 +208,8 @@ const THEMES = { Sage: ['#F4F6F1', '#20261F', '#5E7D63'], Plum: ['#F9F6F8', '#24
 const q = new URLSearchParams(location.search);
 const S = { strip: q.get('strip') || 'left', theme: q.get('theme') || 'Sage', dark: q.get('dark') === '1', showState: false, links: 'tab', askClose: true };
 let T = {}, P = {}, tree = null, seq = 0, focus = null, full = null, closed = [], besideOf = {};
-const GAP = 6, MIN = 180;
+// Panes are parted by a 1 px hairline; the grab strip to resize is HIT px wide. No pane goes below MINW × MINH.
+const GAP = 1, HIT = 9, MINW = 170, MINH = 120;
 
 function newThing(app, loc, from) { const id = 't' + (++seq); T[id] = { id, app, hist: [loc], i: 0, from }; return id; }
 function newPane(tabs) { const id = 'p' + (++seq); P[id] = { id, tabs: [...tabs], front: tabs[tabs.length - 1] }; return id; }
@@ -247,11 +266,20 @@ function measure(node, r, out = { panes: {}, divs: [] }) {
     const sz = len * node.sizes[i];
     measure(c, hz ? { x: at, y: r.y, w: sz, h: r.h } : { x: r.x, y: at, w: r.w, h: sz }, out);
     at += sz;
-    if (i < node.kids.length - 1) { out.divs.push({ node, i, len, hz, rect: hz ? { x: at, y: r.y, w: GAP, h: r.h } : { x: r.x, y: at, w: r.w, h: GAP } }); at += GAP; }
+    if (i < node.kids.length - 1) { const c = at + GAP / 2 - HIT / 2; out.divs.push({ node, i, len, hz, rect: hz ? { x: c, y: r.y, w: HIT, h: r.h } : { x: r.x, y: c, w: r.w, h: HIT } }); at += GAP; }
   });
   return out;
 }
-function area() { const g = $('#grid'); return { x: GAP, y: GAP, w: g.clientWidth - 2 * GAP, h: g.clientHeight - 2 * GAP }; }
+function area() { const g = $('#grid'); return { x: 0, y: 0, w: g.clientWidth, h: g.clientHeight }; }
+// Whether splitting target's side keeps every pane at least MINW × MINH.
+function fits(t, target, side) {
+  if (!t) return false; const m = measure(ins(t, target, side, { k: 'pane', id: '#ghost' }), area());
+  return !Object.values(m.panes).some(r => r.w < MINW || r.h < MINH);
+}
+function paneAt(t, gx, gy) {
+  if (!t) return null; const m = measure(t, area()), a = area(), x = Math.max(1, Math.min(a.w - 1, gx)), y = Math.max(1, Math.min(a.h - 1, gy));
+  return Object.entries(m.panes).find(([, r]) => x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h)?.[0] || null;
+}
 
 // ---------------- render (only what changed) ----------------
 function placePanes(t = tree, ghost = null) {
@@ -270,7 +298,7 @@ function placePanes(t = tree, ghost = null) {
   }
   return m;
 }
-function sizeStage(el, r) { const s = el.querySelector('.stage'); const w = Math.round(r.w - 2), h = Math.round(r.h - 31); if (s.dataset.size !== w + 'x' + h) { s.style.width = w + 'px'; s.style.height = h + 'px'; s.dataset.size = w + 'x' + h; requestAnimationFrame(() => thumb(s)); setTimeout(() => overflow(el.dataset.p), 300); } }
+function sizeStage(el, r) { const s = el.querySelector('.stage'); const w = Math.round(r.w), h = Math.round(r.h - 28); if (s.dataset.size !== w + 'x' + h) { s.style.width = w + 'px'; s.style.height = h + 'px'; s.dataset.size = w + 'x' + h; requestAnimationFrame(() => thumb(s)); setTimeout(() => overflow(el.dataset.p), 300); } }
 function paneEl(pid) {
   let el = $(`.pane[data-p="${pid}"]`);
   if (!el) {
@@ -439,9 +467,8 @@ function closeThing(tid) {
 }
 function reopen(k = closed.length - 1, target, side) {
   const c = closed.splice(k, 1)[0]; if (!c) return toast('Nothing closed yet.');
-  if (target && side !== 'mid') { const pid = newPane([c.tid]); tree = ins(tree, target, side, { k: 'pane', id: pid }); setFocus(pid); }
-  else if (target) { P[target].tabs.push(c.tid); P[target].front = c.tid; setFocus(target); }
-  else if (P[c.pane] && panesIn(tree).includes(c.pane)) { P[c.pane].tabs.push(c.tid); P[c.pane].front = c.tid; setFocus(c.pane); }
+  if (target) return moveTo([c.tid], null, target, side);
+  if (P[c.pane] && panesIn(tree).includes(c.pane)) { P[c.pane].tabs.push(c.tid); P[c.pane].front = c.tid; setFocus(c.pane); }
   else { const pid = newPane([c.tid]); tree = ins(tree, focus, 'right', { k: 'pane', id: pid }); setFocus(pid); }
   renderAll(); if (!target) toast(`Reopened ${label(c.tid)}, where you left it`);
 }
@@ -451,7 +478,9 @@ function closePane(pid, btn) {
   if (!S.askClose) return doit();
   closeMenus(); const c = document.createElement('div'); c.className = 'confirm';
   c.innerHTML = `Close all ${p.tabs.length} tabs?<div class="btns"><button class="go" data-ok>Close all</button><button data-no>Cancel</button></div><label><input type="checkbox" data-never> Don't ask again (Settings)</label>`;
-  document.body.append(c); const r = btn.getBoundingClientRect(); c.style.left = Math.min(r.left - 120, innerWidth - 230) + 'px'; c.style.top = r.bottom + 6 + 'px';
+  // It stays inside its pane, like everything a pane opens.
+  const pr = paneEl(pid).getBoundingClientRect(); c.style.maxWidth = pr.width - 8 + 'px'; document.body.append(c); const r = btn.getBoundingClientRect();
+  c.style.left = Math.max(pr.left + 4, Math.min(r.right - c.offsetWidth, pr.right - c.offsetWidth - 4)) + 'px'; c.style.top = r.bottom + 4 + 'px';
   c.querySelector('[data-ok]').onclick = () => { if (c.querySelector('[data-never]').checked) { S.askClose = false; drawSwitch(); } c.remove(); doit(); };
   c.querySelector('[data-no]').onclick = () => c.remove();
 }
@@ -459,108 +488,178 @@ function exitFull() { const f = full; full = null; if (P[f]) renderRow(f); place
 function ring(pid) { const el = paneEl(pid); el.classList.remove('ring'); void el.offsetWidth; el.classList.add('ring'); }
 function toast(msg) { const t = document.createElement('div'); t.className = 'toast'; t.textContent = msg; document.body.append(t); setTimeout(() => t.remove(), 1800); }
 // Move things (one tab, or a whole pane) to a place: an edge of a pane, its middle, or an edge of the window.
-function moveTo(tids, fromPid, target, side, layoutName) {
-  const src = P[fromPid];
-  if (target === fromPid && side === 'mid') return;
-  if (target === fromPid && src.tabs.length === tids.length) return;
+// fromPid is null for something not in a pane yet (a closed one from the trail, or an item dragged out of a list).
+// at: where among the target pane's tabs it lands (counted without the ones being moved); the end when not given.
+function moveTo(tids, fromPid, target, side, layoutName, slot = 0, at = null) {
+  const src = fromPid ? P[fromPid] : null;
+  if (src && target === fromPid && side === 'mid' && at == null) return;
+  if (src && target === fromPid && src.tabs.length === tids.length) return;
   tids.forEach(saveScroll);
-  src.tabs = src.tabs.filter(x => !tids.includes(x));
   let t = tree;
-  if (!src.tabs.length) t = rm(t, fromPid); else src.front = src.tabs[src.tabs.length - 1];
+  if (src) { src.tabs = src.tabs.filter(x => !tids.includes(x)); if (!src.tabs.length) t = rm(t, fromPid); else src.front = src.tabs[src.tabs.length - 1]; }
+  // Every drop lands: where a split would squeeze a pane too small, it joins that pane's tabs instead.
+  if (!layoutName && side !== 'mid' && !fits(t, target, side)) {
+    if (target === '#root') { const ids = panesIn(t); target = side === 'left' || side === 'top' ? ids[0] : ids[ids.length - 1]; }
+    side = 'mid';
+  }
   let dest;
-  if (layoutName) { dest = newPane(tids); t = applyLayout(layoutName, dest, t); }
-  else if (side === 'mid') { dest = target; P[dest].tabs.push(...tids); P[dest].front = tids[tids.length - 1]; }
+  if (layoutName) { dest = newPane(tids); t = applyLayout(layoutName, dest, slot, t); }
+  else if (side === 'mid') { dest = target; const tabs = P[dest].tabs; tabs.splice(at == null ? tabs.length : Math.min(at, tabs.length), 0, ...tids); P[dest].front = tids[tids.length - 1]; }
   else { dest = newPane(tids); t = ins(t, target, side, { k: 'pane', id: dest }); }
   tree = t; focus = dest; renderAll();
 }
-const LAYOUTS = { halves: [1, 1], thirds: [1, 1, 1], wide: [2, 1], quarters: 'q' };
-function applyLayout(name, first, t) {
-  const ids = [first, ...panesIn(t)], spec = LAYOUTS[name];
-  if (spec === 'q') {
-    const col = xs => xs.length === 1 ? { k: 'pane', id: xs[0] } : { k: 'split', dir: 'v', kids: xs.map(id => ({ k: 'pane', id })), sizes: xs.map(() => 1 / xs.length) };
-    const left = [ids[0], ids[2]].filter(Boolean), right = [ids[1], ...ids.slice(3)].filter(Boolean);
-    return right.length ? { k: 'split', dir: 'h', kids: [col(left), col(right)], sizes: [.5, .5] } : col(left);
-  }
-  const n = spec.length, tot = spec.reduce((a, b) => a + b, 0);
-  const slots = ids.slice(0, n - 1).map(id => ({ k: 'pane', id })); const last = ids.slice(n - 1);
-  if (last.length) slots.push(last.length === 1 ? { k: 'pane', id: last[0] } : { k: 'split', dir: 'v', kids: last.map(id => ({ k: 'pane', id })), sizes: last.map(() => 1 / last.length) });
-  const sizes = spec.slice(0, slots.length); const st = sizes.reduce((a, b) => a + b, 0);
-  return slots.length === 1 ? slots[0] : { k: 'split', dir: 'h', kids: slots, sizes: sizes.map(s => s / st) };
+// Each layout: its columns' widths and how many boxes each column holds. Every box is its own place (Q33).
+const LAYOUTS = { halves: { cols: [1, 1], rows: [1, 1] }, thirds: { cols: [1, 1, 1], rows: [1, 1, 1] }, wide: { cols: [2, 1], rows: [1, 1] }, stack: { cols: [1, 1], rows: [1, 2] }, quarters: { cols: [1, 1], rows: [2, 2] } };
+function layoutsHtml() {
+  return Object.entries(LAYOUTS).map(([k, L]) => { let s = 0;
+    return `<div class="lo" data-lo="${k}">` + L.cols.map((w, c) => `<span class="c" style="flex:${w}">` + Array.from({ length: L.rows[c] }, () => `<i data-lo="${k}" data-slot="${s++}"></i>`).join('') + '</span>').join('') + '</div>'; }).join('');
+}
+// The dragged pane takes the box chosen; the others fill the remaining boxes in their order; any left over stack
+// in the last box that is not the dragged one's.
+function applyLayout(name, dest, slot, t) {
+  const L = LAYOUTS[name], n = L.rows.reduce((a, b) => a + b, 0), others = t ? panesIn(t) : [];
+  const boxes = Array.from({ length: n }, () => []); boxes[slot] = [dest]; let k = 0;
+  for (let b = 0; b < n && k < others.length; b++) if (b !== slot) boxes[b].push(others[k++]);
+  boxes[slot === n - 1 ? n - 2 : n - 1].push(...others.slice(k));
+  const col = xs => xs.length === 1 ? { k: 'pane', id: xs[0] } : { k: 'split', dir: 'v', kids: xs.map(id => ({ k: 'pane', id })), sizes: xs.map(() => 1 / xs.length) };
+  let at = 0; const cols = [], sizes = [];
+  L.cols.forEach((w, c) => {
+    const mine = boxes.slice(at, at + L.rows[c]).filter(b => b.length); at += L.rows[c]; if (!mine.length) return;
+    cols.push(mine.length === 1 ? col(mine[0]) : { k: 'split', dir: 'v', kids: mine.map(col), sizes: mine.map(() => 1 / mine.length) }); sizes.push(w);
+  });
+  const st = sizes.reduce((a, b) => a + b, 0);
+  return cols.length === 1 ? cols[0] : { k: 'split', dir: 'h', kids: cols, sizes: sizes.map(s => s / st) };
 }
 
 // ---------------- dragging ----------------
-let drag = null;
-function dragStart(e, tids, fromPid, name) {
+// What can be dragged: tabs or a whole pane (tids, fromPid), a closed one from the trail (extra.closedK), or an item
+// in any list that opens a thing (extra.make: a new one made where it is dropped). One rule for every list (Q39).
+let drag = null, justDragged = false;
+function dragStart(e, tids, fromPid, name, extra = {}) {
   if (e.button !== 0) return;
   const sx = e.clientX, sy = e.clientY;
   const mv = ev => {
-    if (!drag) { if (Math.hypot(ev.clientX - sx, ev.clientY - sy) < 6) return; beginDrag(tids, fromPid, name); }
+    if (!drag) { if (Math.hypot(ev.clientX - sx, ev.clientY - sy) < 6) return; beginDrag(tids, fromPid, name, extra); }
     dragMove(ev);
   };
   const up = ev => { removeEventListener('pointermove', mv); removeEventListener('pointerup', up); if (drag) dragEnd(ev); };
   addEventListener('pointermove', mv); addEventListener('pointerup', up);
 }
-function beginDrag(tids, fromPid, name) {
-  const whole = P[fromPid].tabs.length === tids.length;
-  drag = { tids, fromPid, whole, name, base: measure(tree, area()), drop: null, tag: document.createElement('div'), ghost: null };
+// A tab's chip pressed: while the pointer stays on the row it reorders in place, like a browser's tabs (nothing
+// else in the pane moves); pulled off the row, it becomes an ordinary drag to anywhere in the grid (Q44).
+function labDown(e, lab) {
+  if (e.button !== 0) return;
+  const tid = lab.dataset.lab, pid = paneOf(tid).id, row = lab.closest('.labels'), rr = row.getBoundingClientRect();
+  const labs = $$('.lab', row), i0 = labs.indexOf(lab), rects = labs.map(l => l.getBoundingClientRect()), w = rects[i0].width + 3, sx = e.clientX, sy = e.clientY;
+  let mode = null, to = i0;
+  const reset = () => labs.forEach(l => { l.style.transform = ''; l.classList.remove('lifting'); });
+  const mv = ev => {
+    if (!mode) { if (Math.hypot(ev.clientX - sx, ev.clientY - sy) < 5) return; mode = 'row'; lab.classList.add('lifting'); document.body.classList.add('dragging'); getSelection().removeAllRanges(); }
+    if (mode === 'out') return dragMove(ev);
+    if (Math.abs(ev.clientY - (rr.top + rr.height / 2)) > rr.height / 2 + 22) { reset(); mode = 'out'; beginDrag([tid], pid, label(tid), {}); return dragMove(ev); }
+    const dx = Math.max(rects[0].left - rects[i0].left, Math.min(rects[rects.length - 1].right - rects[i0].right, ev.clientX - sx));
+    lab.style.transform = `translateX(${dx}px)`;
+    const c = rects[i0].left + rects[i0].width / 2 + dx;
+    to = labs.filter((l, k) => k !== i0 && rects[k].left + rects[k].width / 2 < c).length;
+    labs.forEach((l, k) => { if (k === i0) return; const s = k > i0 && k <= to ? -w : k < i0 && k >= to ? w : 0; l.style.transform = s ? `translateX(${s}px)` : ''; });
+  };
+  const up = ev => {
+    removeEventListener('pointermove', mv); removeEventListener('pointerup', up); document.body.classList.remove('dragging');
+    if (mode === 'out') { if (drag) dragEnd(ev); return; }
+    if (mode !== 'row') return;
+    justDragged = true; setTimeout(() => { justDragged = false; }, 60);
+    const p = P[pid]; p.tabs.splice(i0, 1); p.tabs.splice(to, 0, tid); p.front = tid; reset(); renderRow(pid); renderStage(pid); underline();
+  };
+  addEventListener('pointermove', mv); addEventListener('pointerup', up);
+}
+function beginDrag(tids, fromPid, name, extra) {
+  const whole = !!fromPid && P[fromPid].tabs.length === tids.length;
+  drag = { tids, fromPid, whole, name, closedK: extra.closedK, make: extra.make, fromList: extra.fromList, base: measure(tree, area()), drop: null, tag: document.createElement('div'), ghost: null };
   drag.tag.className = 'dragtag'; drag.tag.textContent = name; document.body.append(drag.tag); document.body.classList.add('dragging');
+  // A list dragged from gets out of the way, so every pane is reachable; a pane's own tab list stays, to reorder in.
+  $$(extra.fromList ? '.menu' : '.menu,.tablist').forEach(m => m.classList.add('faded')); $$('.pic').forEach(m => m.remove());
+  // A tab picked up leaves its place, so the others close up and its new place can open among them (Q42).
+  if (!whole && tids.length === 1) $$(`.lab[data-lab="${tids[0]}"],.tablist [data-tl="${tids[0]}"]`).forEach(l => l.classList.add('picked'));
   // A pane picked up by its grip becomes just its name under the pointer; the others close the gap at once.
   if (whole) { paneEl(fromPid).classList.add('lifted'); const t = rm(tree, fromPid); if (t) { drag.base = measure(t, area()); placePanes(t, null); $$('.div').forEach(d => d.remove()); } }
 }
 function hit(x, y) {
   const g = $('#grid').getBoundingClientRect(), gx = x - g.left, gy = y - g.top, E = 18;
-  if (gy < E && gy > -4) return { layouts: true };
+  // Layouts only at the very top edge (as Windows' Snap), so the top panes' rows stay free for tabs.
+  if (gy < 3 && gy > -60) return { layouts: true };
   if (gx < E) return { target: '#root', side: 'left' }; if (gx > g.width - E) return { target: '#root', side: 'right' };
   if (gy > g.height - E) return { target: '#root', side: 'bottom' };
   for (const [pid, r] of Object.entries(drag.base.panes)) {
     if (gx < r.x || gx > r.x + r.w || gy < r.y || gy > r.y + r.h) continue;
     const fx = (gx - r.x) / r.w, fy = (gy - r.y) / r.h;
-    if (gy - r.y < 30) return { target: pid, side: 'mid' };
+    if (gy - r.y < 30) return { target: pid, side: 'mid', row: true };
     const d = { left: fx, right: 1 - fx, top: fy, bottom: 1 - fy }; const [side, v] = Object.entries(d).sort((a, b) => a[1] - b[1])[0];
     return v < .28 ? { target: pid, side } : { target: pid, side: 'mid' };
   }
   return null;
 }
+// Layouts across the top, like Windows' Snap: the box under the pointer lights, and that box is where it lands.
+function pickLayout(ev, h) {
+  let lay = $('.layouts'); const over = document.elementFromPoint(ev.clientX, ev.clientY);
+  if (!h?.layouts && !(lay && over?.closest?.('.layouts'))) { lay?.remove(); return h; }
+  if (!lay) { lay = document.createElement('div'); lay.className = 'layouts'; lay.innerHTML = layoutsHtml(); $('#grid').append(lay); }
+  const box = over?.closest?.('i[data-slot]'); $$('.layouts i').forEach(x => x.classList.toggle('hot', x === box));
+  return box ? { layout: box.dataset.lo, slot: +box.dataset.slot } : { layouts: true };
+}
 function dragMove(ev) {
   drag.tag.style.left = ev.clientX + 12 + 'px'; drag.tag.style.top = ev.clientY + 10 + 'px';
   let h = hit(ev.clientX, ev.clientY);
   if (h && h.target === drag.fromPid && drag.whole) h = null;
-  // Layouts across the top, like Windows' Snap: the one under the pointer lights.
-  let lay = $('.layouts');
-  if (h?.layouts) {
-    if (!lay) { lay = document.createElement('div'); lay.className = 'layouts'; lay.innerHTML = Object.entries({ halves: '<i style="flex:1"></i><i style="flex:1"></i>', thirds: '<i style="flex:1"></i><i style="flex:1"></i><i style="flex:1"></i>', wide: '<i style="flex:2"></i><i style="flex:1"></i>', quarters: '<i style="flex:1"></i><span style="flex:1;display:flex;flex-direction:column;gap:2px"><i style="flex:1"></i><i style="flex:1"></i></span>' }).map(([k, v]) => `<div class="lo" data-lo="${k}">${v}</div>`).join(''); $('#grid').append(lay); }
-    const el = document.elementFromPoint(ev.clientX, ev.clientY)?.closest?.('.lo'); $$('.lo').forEach(x => x.classList.toggle('hot', x === el));
-    h = el ? { layout: el.dataset.lo } : { layouts: true };
-  } else if (lay && !document.elementFromPoint(ev.clientX, ev.clientY)?.closest?.('.layouts')) lay.remove();
-  else if (lay) { const el = document.elementFromPoint(ev.clientX, ev.clientY)?.closest?.('.lo'); $$('.lo').forEach(x => x.classList.toggle('hot', x === el)); h = el ? { layout: el.dataset.lo } : { layouts: true }; }
+  h = pickLayout(ev, h);
+  // Over a pane's row: the tab lands between the labels the pointer is between (reordering, Q42).
+  if (h?.row) {
+    const labs = $$(`.pane[data-p="${h.target}"] .lab:not(.ghostlab):not(.picked)`);
+    if (labs.length) { const k = labs.findIndex(l => { const r = l.getBoundingClientRect(); return ev.clientX < r.left + r.width / 2; }); h.at = k < 0 ? labs.length : k; }
+  }
+  // Over the pane's own tab list: the same, top to bottom.
+  const li = drag.fromList && document.elementFromPoint(ev.clientX, ev.clientY)?.closest?.('.tablist');
+  if (li) {
+    const items = $$('[data-tl]:not(.picked)', li), k = items.findIndex(d => { const r = d.getBoundingClientRect(); return ev.clientY < r.top + r.height / 2; });
+    h = { target: drag.fromPid, side: 'mid', at: k < 0 ? items.length : k, inList: true };
+  }
+  let t = drag.whole ? rm(tree, drag.fromPid) : tree;
+  if (!t && h?.target) h = null;
+  // Every drop lands: where a split would squeeze a pane too small, that edge joins the pane's tabs instead (Q34).
+  if (h && h.target && h.side !== 'mid' && !fits(t, h.target, h.side)) {
+    const g = $('#grid').getBoundingClientRect(), id = h.target === '#root' ? paneAt(t, ev.clientX - g.left, ev.clientY - g.top) : h.target;
+    h = id ? { target: id, side: 'mid' } : null;
+  }
   const key = JSON.stringify(h); if (key === drag.key) return; drag.key = key; drag.drop = h;
   // The others make room live: a soft space opens where it will land (no outline).
-  $$('.pane.joining').forEach(p => p.classList.remove('joining')); $$('.ghostlab').forEach(x => x.remove());
-  let t = drag.whole ? rm(tree, drag.fromPid) : tree;
-  if (h && h.target && h.side !== 'mid') {
-    const tryT = ins(t, h.target, h.side, { k: 'pane', id: '#ghost' }), m = measure(tryT, area());
-    // Never squeeze: a place that would make any pane too small is not offered.
-    if (Object.values(m.panes).some(r => r.w < 170 || r.h < 120)) { h = null; drag.drop = null; drag.tag.classList.add('no'); drag.tag.textContent = 'No room here'; }
-    else { drag.tag.classList.remove('no'); drag.tag.textContent = drag.name; }
-  } else { drag.tag.classList.remove('no'); drag.tag.textContent = drag.name; }
+  $$('.pane.joining').forEach(p => p.classList.remove('joining')); $$('.ghostlab,.tlghost').forEach(x => x.remove());
   if (h && h.target && h.side !== 'mid') {
     t = ins(t, h.target, h.side, { k: 'pane', id: '#ghost' });
     if (!drag.ghost) { drag.ghost = document.createElement('div'); drag.ghost.className = 'ghost'; $('#grid').append(drag.ghost); const r = drag.base.panes[h.target === '#root' ? panesIn(tree)[0] : h.target]; if (r) drag.ghost.style.cssText = `left:${r.x + r.w / 2}px;top:${r.y + r.h / 2}px;width:0;height:0`; }
   } else if (drag.ghost) { drag.ghost.remove(); drag.ghost = null; }
-  if (h && h.side === 'mid') { const el = paneEl(h.target); el.classList.add('joining'); const g = document.createElement('div'); g.className = 'lab ghostlab'; g.textContent = '.'; el.querySelector('.labels').append(g); }
-  placePanes(t, drag.ghost);
+  if (h && h.inList) { const items = $$('.tablist [data-tl]:not(.picked)'), g = document.createElement('div'); g.className = 'tlghost'; items[h.at] ? items[h.at].before(g) : $('.tablist').append(g); }
+  else if (h && h.side === 'mid') {
+    // On a row, only a chip-shaped space opens among the tabs; the whole pane tints only when dropped on its body.
+    const el = paneEl(h.target), g = document.createElement('div'); if (!h.row) el.classList.add('joining'); g.className = 'lab ghostlab'; g.textContent = drag.name;
+    const labs = $$('.lab:not(.picked)', el); h.at != null && labs[h.at] ? labs[h.at].before(g) : el.querySelector('.labels').append(g); g.scrollIntoView({ inline: 'nearest', block: 'nearest' });
+  }
+  if (t) placePanes(t, drag.ghost);
 }
 function dragEnd() {
   const d = drag; drag = null; d.tag.remove(); d.ghost?.remove(); $('.layouts')?.remove(); document.body.classList.remove('dragging');
-  $$('.pane.joining').forEach(p => p.classList.remove('joining')); $$('.ghostlab').forEach(x => x.remove()); paneEl(d.fromPid).classList.remove('lifted');
+  justDragged = true; setTimeout(() => { justDragged = false; }, 60);
+  $$('.pane.joining').forEach(p => p.classList.remove('joining')); $$('.ghostlab,.tlghost').forEach(x => x.remove()); $$('.picked').forEach(x => x.classList.remove('picked')); if (d.fromPid) paneEl(d.fromPid).classList.remove('lifted');
   const h = d.drop;
-  if (h?.layout) moveTo(d.tids, d.fromPid, null, null, h.layout);
-  else if (h?.target) moveTo(d.tids, d.fromPid, h.target, h.side);
-  else placePanes();
+  if (!h?.layout && !h?.target) { $$('.faded').forEach(x => x.classList.remove('faded')); return placePanes(); }
+  closeMenus();
+  let tids = d.tids;
+  if (d.closedK != null) tids = [closed.splice(d.closedK, 1)[0].tid];
+  if (d.make) tids = [newThing(d.make.app, d.make.loc, d.make.from)];
+  if (h.layout) moveTo(tids, d.fromPid, null, null, h.layout, h.slot);
+  else moveTo(tids, d.fromPid, h.target, h.side, null, 0, h.at);
 }
 function resizeStart(e, d) {
   e.preventDefault(); const s0 = [...d.node.sizes], p0 = d.hz ? e.clientX : e.clientY;
-  const mv = ev => { const df = ((d.hz ? ev.clientX : ev.clientY) - p0) / d.len, mn = MIN / d.len;
+  const mv = ev => { const df = ((d.hz ? ev.clientX : ev.clientY) - p0) / d.len, mn = (d.hz ? MINW : MINH) / d.len;
     const a = Math.max(mn, Math.min(s0[d.i] + s0[d.i + 1] - mn, s0[d.i] + df)); d.node.sizes[d.i] = a; d.node.sizes[d.i + 1] = s0[d.i] + s0[d.i + 1] - a;
     $$('.pane').forEach(p => p.style.transition = 'none'); placePanes(); };
   const up = () => { removeEventListener('pointermove', mv); removeEventListener('pointerup', up); $$('.pane').forEach(p => p.style.transition = ''); placePanes(); };
@@ -568,8 +667,9 @@ function resizeStart(e, d) {
 }
 
 // ---------------- Send to: a picture of your own grid ----------------
-function sendPicture(pid, btn, onPick) {
-  closeMenus(); const W = 260, H = 160, a = area(), m = measure(tree, a), sx = W / a.w, sy = H / a.h;
+// beside: open level with btn, to the right of the list it sits in (the trail's list stays open until a place is picked).
+function sendPicture(pid, btn, onPick, beside) {
+  if (beside) $$('.pic').forEach(x => x.remove()); else closeMenus(); const W = 260, H = 160, a = area(), m = measure(tree, a), sx = W / a.w, sy = H / a.h;
   const box = document.createElement('div'); box.className = 'pic';
   let html = `<div class="box" style="width:${W}px;height:${H}px">`;
   for (const [id, r] of Object.entries(m.panes)) {
@@ -581,7 +681,17 @@ function sendPicture(pid, btn, onPick) {
   }
   html += `</div><div class="cap">Click a place: an edge of a pane, or its middle</div>`;
   box.innerHTML = html; box.dataset.for = pid; box._pick = onPick || ((target, side) => moveTo([P[pid].front], pid, target, side)); document.body.append(box);
-  const r = btn.getBoundingClientRect(); box.style.left = Math.min(r.left, innerWidth - W - 30) + 'px'; box.style.top = Math.min(r.bottom + 6, innerHeight - H - 90) + 'px';
+  const r = btn.getBoundingClientRect();
+  if (beside) { const hr = (btn.closest('.menu') || btn).getBoundingClientRect(); let x = hr.right + 6; if (x + W + 20 > innerWidth) x = hr.left - W - 22;
+    box.style.left = x + 'px'; box.style.top = Math.max(4, Math.min(r.top - 8, innerHeight - H - 90)) + 'px'; return; }
+  box.style.left = Math.min(r.left, innerWidth - W - 30) + 'px'; box.style.top = Math.min(r.bottom + 6, innerHeight - H - 90) + 'px';
+}
+// A pane's tab list: inside the pane, right under its row, as wide as the pane (Q35). Each item drags like a tab.
+function tabList(pid) {
+  const el = paneEl(pid), was = el.querySelector('.tablist'); closeMenus(); if (was) return;
+  const p = P[pid], l = document.createElement('div'); l.className = 'tablist';
+  l.innerHTML = p.tabs.map(t => `<div data-tl="${t}" class="${t === p.front ? 'front' : ''}">${esc(label(t))}</div>`).join('');
+  el.append(l);
 }
 // A menu: each item an icon and one to three words.
 const MI = {
@@ -591,10 +701,16 @@ const MI = {
   pane: '<rect x="3.5" y="5" width="7" height="14" rx="1.5"/><rect x="13.5" y="5" width="7" height="14" rx="1.5"/>',
   reader: ICON.bible, reopen: '<path d="M4 12a8 8 0 1 0 2.3-5.7"/><path d="M4 4v4h4"/>',
 };
-function menu(x, y, items, head) {
+// within: the pane it belongs to. It stays inside that pane; where it does not fit, it drops its words for icons
+// (the name shows on hover) and wraps (Q40, Q41).
+function menu(x, y, items, head, within) {
   closeMenus(); const m = document.createElement('div'); m.className = 'menu';
-  m.innerHTML = (head ? `<div class="head">${esc(head)}</div>` : '') + items.map((it, k) => `<div data-mi="${k}">${svg(MI[it[2]] || '')}${esc(it[0])}</div>`).join('');
-  m._items = items; document.body.append(m); m.style.left = Math.min(x, innerWidth - 200) + 'px'; m.style.top = Math.max(4, Math.min(y, innerHeight - m.offsetHeight - 50)) + 'px';
+  m.innerHTML = (head ? `<div class="head">${esc(head)}</div>` : '') + items.map((it, k) => `<div data-mi="${k}">${svg(MI[it[2]] || '')}<span>${esc(it[0])}</span></div>`).join('');
+  m._items = items; document.body.append(m);
+  const b = within ? within.getBoundingClientRect() : { left: 0, top: 0, right: innerWidth, bottom: innerHeight - 46 }, bw = b.right - b.left - 8, bh = b.bottom - b.top - 8;
+  if (within) { m.style.maxHeight = bh + 'px'; if (m.offsetWidth > bw || m.scrollHeight > bh) { m.classList.add('icons'); m.style.maxWidth = bw + 'px'; m.querySelectorAll('[data-mi]').forEach((d, k) => { d.dataset.tip = items[k][0]; }); } }
+  m.style.left = Math.max(b.left + 4, Math.min(x, b.right - m.offsetWidth - 4)) + 'px';
+  m.style.top = Math.max(b.top + 4, Math.min(y, b.bottom - m.offsetHeight - 4)) + 'px';
 }
 const trailRows = () => closed.map((c, k) => [c, k]).reverse().map(([c, k]) => `<div class="row2"><span data-reopen="${k}" data-tip="Reopen where it was">${esc(label(c.tid))}</span><button class="ib" data-tsend="${k}" data-tip="Send to a place">${svg(ICON.send)}</button></div>`).join('');
 function trailList(btn) {
@@ -604,24 +720,34 @@ function trailList(btn) {
   document.body.append(m); const r = btn.getBoundingClientRect();
   if (S.strip === 'left') { m.style.left = r.right + 6 + 'px'; m.style.top = Math.max(4, Math.min(r.top, innerHeight - m.offsetHeight - 50)) + 'px'; } else { m.style.left = r.left + 'px'; m.style.top = r.top - m.offsetHeight - 6 + 'px'; }
 }
-function closeMenus() { $$('.menu,.pic').forEach(m => m.remove()); }
+function closeMenus() { $$('.menu,.pic,.tablist').forEach(m => m.remove()); }
 
 // ---------------- events ----------------
 document.addEventListener('pointerdown', e => {
   const grip = e.target.closest('[data-grip]'), lab = e.target.closest('[data-lab]');
+  const tl = e.target.closest('[data-tl]'), ro = e.target.closest('[data-reopen]'), gp = e.target.closest('[data-gopage]'), ge = e.target.closest('[data-goentry]');
+  const from = e.target.closest('.thing')?.dataset.t;
+  // Pressing something draggable never starts a text selection (no blue highlight while dragging).
+  if ((grip || lab || tl || ro || gp || ge) && !e.target.closest('.x')) { e.preventDefault(); getSelection().removeAllRanges(); }
   if (grip) { const p = P[grip.dataset.grip]; dragStart(e, [...p.tabs], p.id, p.tabs.length > 1 ? `${p.tabs.length} things` : label(p.front)); }
-  else if (lab) { const tid = lab.dataset.lab; dragStart(e, [tid], paneOf(tid).id, label(tid)); }
+  else if (lab && !e.target.closest('.x')) labDown(e, lab);
+  // Any list that opens a thing drags into the grid the same way, with no grip (Q38, Q39).
+  else if (tl) { const tid = tl.dataset.tl; dragStart(e, [tid], paneOf(tid).id, label(tid), { fromList: true }); }
+  else if (ro) { const k = +ro.dataset.reopen; dragStart(e, [], null, label(closed[k].tid), { closedK: k }); }
+  else if (gp) dragStart(e, [], null, PAGES[gp.dataset.gopage].title, { make: { app: 'notebook', loc: { kind: 'page', p: gp.dataset.gopage }, from } });
+  else if (ge) { const s = ge.dataset.goentry; dragStart(e, [], null, `${s} ${D.strong[s].lemma}`, { make: { app: 'words', loc: { kind: 'entry', s }, from } }); }
   const pane = e.target.closest('.pane'); if (pane && !e.target.closest('.row .ib')) setFocus(pane.dataset.p);
 });
 document.addEventListener('click', e => {
+  if (justDragged) return;
+  if (e.target.closest('[data-tl]')) { const tid = e.target.closest('[data-tl]').dataset.tl, p = paneOf(tid); closeMenus(); p.front = tid; renderStage(p.id); renderRow(p.id); underline(); return; }
   if (e.target.closest('.menu [data-mi]')) { const el = e.target.closest('[data-mi]'); const fn = el.parentElement._items[+el.dataset.mi][1]; closeMenus(); return fn(); }
   if (e.target.closest('.pic .z')) { const z = e.target.closest('.z'), pick = e.target.closest('.pic')._pick; closeMenus(); return pick(z.dataset.zt, z.dataset.zs); }
   if (e.target.closest('[data-reopen]')) { const k = +e.target.closest('[data-reopen]').dataset.reopen; closeMenus(); return reopen(k); }
-  if (e.target.closest('[data-tsend]')) { const b = e.target.closest('[data-tsend]'), k = +b.dataset.tsend; e.stopPropagation(); return sendPicture(null, b, (target, side) => reopen(k, target, side)); }
-  if (!e.target.closest('.menu,.pic,.confirm')) { closeMenus(); $$('.confirm').forEach(c => c.remove()); }
+  if (e.target.closest('[data-tsend]')) { const b = e.target.closest('[data-tsend]'), k = +b.dataset.tsend; e.stopPropagation(); return sendPicture(null, b, (target, side) => reopen(k, target, side), true); }
+  if (!e.target.closest('.menu,.pic,.confirm,.tablist')) { closeMenus(); $$('.confirm').forEach(c => c.remove()); }
   if (e.target.closest('[data-trailtab]')) { closeMenus(); const tid = newThing('trail', { kind: 'trail' }, null), p = P[focus] || P[panesIn(tree)[0]]; p.tabs.push(tid); p.front = tid; return renderAll(); }
-  if (e.target.closest('[data-more]')) { const b = e.target.closest('[data-more]'), p = P[b.dataset.more], r = b.getBoundingClientRect(); e.stopPropagation();
-    return menu(r.left - 120, r.bottom + 4, p.tabs.map(t => [label(t), () => { p.front = t; renderStage(p.id); renderRow(p.id); underline(); }, t === p.front ? 'here' : '']), 'Every tab in this pane'); }
+  if (e.target.closest('[data-more]')) { e.stopPropagation(); return tabList(e.target.closest('[data-more]').dataset.more); }
   if (e.target.closest('[data-closepane]')) { const b = e.target.closest('[data-closepane]'); e.stopPropagation(); return closePane(b.dataset.closepane, b); }
   if (e.target.closest('.lab .x')) { e.stopPropagation(); return closeThing(e.target.closest('.x').dataset.close); }
   const el = e.target.closest('[data-app],[data-lab],[data-back],[data-fwd],[data-from],[data-send],[data-full],[data-close],[data-trail],[data-setups],[data-gopage],[data-goentry],[data-s],[data-ref],[data-page],[data-sw]');
@@ -649,17 +775,17 @@ document.addEventListener('click', e => {
 });
 document.addEventListener('contextmenu', e => {
   const el = e.target.closest('[data-s],[data-ref],[data-page],[data-back],[data-fwd],[data-app]'); if (!el) return;
-  e.preventDefault(); const d = el.dataset, tid = e.target.closest('.thing')?.dataset.t, x = e.clientX, y = e.clientY;
+  e.preventDefault(); const d = el.dataset, tid = e.target.closest('.thing')?.dataset.t, x = e.clientX, y = e.clientY, pane = e.target.closest('.pane');
   if (d.app) return menu(x, y, [['New one', () => openApp(d.app, true), d.app === 'bible' ? 'reader' : 'pane']]);
   if (d.back || d.fwd) { const id = d.back || d.fwd, t = T[id], k = t.i + (d.back ? -1 : 1); if (!t.hist[k]) return; const loc = { ...t.hist[k], scroll: 0 };
-    return menu(x, y, [['New tab', () => openBeside(id, t.app, loc, 'tab'), 'tab'], ['Beside', () => openBeside(id, t.app, loc), 'beside'], ['New pane', () => openBeside(id, t.app, loc, 'new'), 'pane']]); }
+    return menu(x, y, [['New tab', () => openBeside(id, t.app, loc, 'tab'), 'tab'], ['Beside', () => openBeside(id, t.app, loc), 'beside'], ['New pane', () => openBeside(id, t.app, loc, 'new'), 'pane']], null, pane); }
   const [app, loc, name] = d.s ? ['words', { kind: 'entry', s: d.s }, `${d.s} ${D.strong[d.s].lemma}`] : d.ref ? ['bible', verseLoc(d.ref), d.ref] : ['notebook', { kind: 'page', p: d.page }, PAGES[d.page].title];
   const inReader = cur(tid).kind === 'chapter';
   const items = [['New tab', () => openBeside(tid, app, loc, 'tab'), 'tab'], ['Beside', () => openBeside(tid, app, loc), 'beside']];
   if (app !== 'bible') items.push(['New pane', () => openBeside(tid, app, loc, 'new'), 'pane']);
   if (!inReader) items.splice(1, 0, ['Here', () => openBeside(tid, app, loc, 'here'), 'here']);
   if (app === 'bible') items.push(['New reader', () => openBeside(tid, 'bible', loc, 'new'), 'reader']);
-  menu(x, y, items, name);
+  menu(x, y, items, name, pane);
 });
 document.addEventListener('change', e => { const t = e.target.dataset.pick; if (t) go(t, { kind: 'chapter', key: e.target.value }); });
 document.addEventListener('keydown', e => {
@@ -692,7 +818,7 @@ function switcher(what, el) {
   drawSwitch(); theme(); renderStrip(); renderState(); requestAnimationFrame(() => placePanes());
 }
 function drawSwitch() {
-  $('#switch').innerHTML = `<span style="opacity:.7">Prototype 2 · not the app:</span>
+  $('#switch').innerHTML = `<span style="opacity:.7">Prototype 2, round 7 · not the app:</span>
     <select data-theme>${Object.keys(THEMES).map(k => `<option ${k === S.theme ? 'selected' : ''}>${k}</option>`).join('')}</select>
     <button data-sw="dark" class="${S.dark ? 'on' : ''}">Dark</button><span class="gap"></span>
     <button data-sw="strip">Strip ${S.strip === 'left' ? 'left' : 'bottom'}</button><span class="gap"></span>
