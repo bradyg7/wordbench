@@ -1,0 +1,14 @@
+// The shell's icons, each written once: the window's row, the strip and the right-click menu share them.
+import { icon } from './dom';
+
+export const GRIP = '<svg viewBox="0 0 12 16" aria-hidden="true"><circle cx="3.5" cy="3" r="1.4"/><circle cx="8.5" cy="3" r="1.4"/><circle cx="3.5" cy="8" r="1.4"/><circle cx="8.5" cy="8" r="1.4"/><circle cx="3.5" cy="13" r="1.4"/><circle cx="8.5" cy="13" r="1.4"/></svg>';
+export const CAME_FROM = icon('<path d="M17 17 7 7M7 15V7h8"/>');
+export const CLOSE = icon('<path d="M7 7l10 10M17 7 7 17"/>');
+export const PLUS = icon('<path d="M12 5v14M5 12h14"/>');
+/** ← in the row. */
+export const BACK = icon('<path d="M19 12H5M11 6l-6 6 6 6"/>');
+/** → in the row, and "Here" in the menu: going on in the same tab. */
+export const FORWARD = icon('<path d="M5 12h14M13 6l6 6-6 6"/>');
+export const NEW_TAB = icon('<rect x="4" y="7" width="16" height="12" rx="2"/><path d="M12 10v6M9 13h6"/>');
+export const BESIDE = icon('<rect x="3.5" y="5" width="17" height="14" rx="2"/><path d="M12 5v14"/>');
+export const NEW_PANE = icon('<rect x="3.5" y="5" width="17" height="14" rx="2"/><path d="M15 9v6M12 12h6"/>');

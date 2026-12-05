@@ -33,6 +33,7 @@ button { font: inherit; color: inherit; }
 .stage { position: relative; flex: 1; min-height: 0; }
 .tab-content { position: absolute; inset: 0; overflow: auto; padding: var(--space-3) var(--space-5) var(--space-6); visibility: hidden; scrollbar-width: none; }
 .tab-content::-webkit-scrollbar { display: none; }
+.tab-content:focus:not(:focus-visible) { outline: none; }
 .tab-content.front { visibility: visible; }
 
 .tab-content h2 { margin: 0 0 var(--space-2); font: var(--type-heading); }
@@ -53,7 +54,7 @@ button { font: inherit; color: inherit; }
 .menu-item svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; color: var(--muted); }
 
 /* The menu a pane opens sits inside the pane, as words or one row of icons when the words do not fit (F5, Q41). */
-.menu.in-pane { position: absolute; min-width: 0; }
+.menu.in-pane { position: absolute; min-width: 0; white-space: nowrap; }
 .menu.icons { display: flex; gap: var(--space-1); }
 .menu.icons .menu-item { width: 28px; height: 28px; padding: 0; justify-content: center; }
 .menu-item:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }

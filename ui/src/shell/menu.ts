@@ -1,16 +1,13 @@
 // The right-click menu a pane opens (F5): drawn inside the pane's own box, as words or one row of icons (menuplan.ts
 // decides which and where), one open at a time. The first choice takes focus, ↑ ↓ move, Enter picks, Esc closes and
-// gives the focus back, and a pick or a click anywhere else closes it.
-import { icon, make } from './dom';
+// gives the focus back to what was right-clicked, Tab closes it and lets the focus move on, and a pick or a click
+// anywhere else closes it (after a pick the caller moves the focus to the tab it opened).
+import { make } from './dom';
+import { BESIDE, FORWARD, NEW_PANE, NEW_TAB } from './icons';
 import { menuForm, menuPlace } from './menuplan';
 import type { Choice, MenuItem } from './menuplan';
 
-const ICONS: Record<Choice, string> = {
-  tab: icon('<rect x="4" y="7" width="16" height="12" rx="2"/><path d="M12 10v6M9 13h6"/>'),
-  here: icon('<path d="M5 12h14M13 6l6 6-6 6"/>'),
-  beside: icon('<rect x="3.5" y="5" width="17" height="14" rx="2"/><path d="M12 5v14"/>'),
-  pane: icon('<rect x="3.5" y="5" width="17" height="14" rx="2"/><path d="M15 9v6M12 12h6"/>'),
-};
+const ICONS: Record<Choice, string> = { tab: NEW_TAB, here: FORWARD, beside: BESIDE, pane: NEW_PANE };
 
 export interface MenuRequest {
   /** The pane the menu opens in; it is drawn inside this element and never past its edges. */
@@ -18,17 +15,19 @@ export interface MenuRequest {
   /** Where the pointer was, in the page's coordinates. */
   at: { x: number; y: number };
   items: MenuItem[];
+  /** What the focus goes back to on Esc and Tab: the thing right-clicked when it can take focus, else the tab's own content. */
+  restore: HTMLElement;
   onPick(choice: Choice): void;
 }
 
-let open: { element: HTMLElement; restore: Element | null } | null = null;
+let open: { element: HTMLElement; restore: HTMLElement } | null = null;
 
 export function closeMenu(restoreFocus = false): void {
   if (!open) return;
   const { element, restore } = open;
   open = null;
   element.remove();
-  if (restoreFocus && restore instanceof HTMLElement && restore.isConnected) restore.focus();
+  if (restoreFocus && restore.isConnected) restore.focus({ preventScroll: true });
 }
 
 function draw(request: MenuRequest, form: 'words' | 'icons'): HTMLElement {
@@ -44,7 +43,10 @@ function draw(request: MenuRequest, form: 'words' | 'icons'): HTMLElement {
     button.addEventListener('click', () => { closeMenu(); request.onPick(item.choice); });
     menu.append(button);
   }
+  // the browser's own menu would sit over ours
+  menu.addEventListener('contextmenu', (e) => e.preventDefault());
   menu.addEventListener('keydown', (e) => {
+    if (e.key === 'Tab') { closeMenu(true); return; }
     const buttons = [...menu.querySelectorAll<HTMLElement>('.menu-item')];
     const at = buttons.indexOf(document.activeElement as HTMLElement);
     const step = e.key === 'ArrowDown' || e.key === 'ArrowRight' ? 1 : e.key === 'ArrowUp' || e.key === 'ArrowLeft' ? -1 : 0;
@@ -56,17 +58,20 @@ function draw(request: MenuRequest, form: 'words' | 'icons'): HTMLElement {
 }
 
 export function showMenu(request: MenuRequest): void {
-  const restore = document.activeElement;
   closeMenu();
   const box = request.pane.getBoundingClientRect();
   // the words are measured where they will sit, hidden, since only the browser knows how wide they are
   let element = draw(request, 'words');
   element.style.visibility = 'hidden';
+  element.style.left = '0';
+  element.style.top = '0';
   request.pane.append(element);
   if (menuForm({ width: box.width, height: box.height }, { width: element.offsetWidth, height: element.offsetHeight }) === 'icons') {
     element.remove();
     element = draw(request, 'icons');
     element.style.visibility = 'hidden';
+    element.style.left = '0';
+    element.style.top = '0';
     request.pane.append(element);
   }
   const place = menuPlace(
@@ -77,7 +82,7 @@ export function showMenu(request: MenuRequest): void {
   element.style.left = `${place.x}px`;
   element.style.top = `${place.y}px`;
   element.style.visibility = '';
-  open = { element, restore };
+  open = { element, restore: request.restore };
   element.querySelector<HTMLElement>('.menu-item')?.focus();
 }
 

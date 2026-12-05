@@ -233,6 +233,18 @@ export function createWorkspace(first: Spec): Workspace {
     focused = pane.id;
   };
 
+  /** ← and → are one move in two directions: the nearest step on one side becomes the place, and the place becomes the nearest step on the other. */
+  const step = (tab: TabId, from: 'before' | 'after', to: 'before' | 'after'): boolean => {
+    const t = tabs.get(tab);
+    const next = t && paneOf(tab) ? t[from].pop() : undefined;
+    if (!t || !next) return false;
+    t[to].push({ place: t.place, spot: t.spot });
+    t.place = next.place;
+    t.spot = next.spot;
+    emit();
+    return true;
+  };
+
   const first0 = makeTab(first, null);
   const pane0: Pane = { id: nextPane++, tabs: [first0.id], front: first0.id };
   panes.set(pane0.id, pane0);
@@ -307,26 +319,8 @@ export function createWorkspace(first: Spec): Workspace {
       emit();
       return true;
     },
-    back(tab) {
-      const t = tabs.get(tab);
-      const step = t && paneOf(tab) ? t.before.pop() : undefined;
-      if (!t || !step) return false;
-      t.after.push({ place: t.place, spot: t.spot });
-      t.place = step.place;
-      t.spot = step.spot;
-      emit();
-      return true;
-    },
-    forward(tab) {
-      const t = tabs.get(tab);
-      const step = t && paneOf(tab) ? t.after.pop() : undefined;
-      if (!t || !step) return false;
-      t.before.push({ place: t.place, spot: t.spot });
-      t.place = step.place;
-      t.spot = step.spot;
-      emit();
-      return true;
-    },
+    back: (tab) => step(tab, 'before', 'after'),
+    forward: (tab) => step(tab, 'after', 'before'),
     setSpot(tab, spot) {
       const t = tabs.get(tab);
       if (t) t.spot = spot;

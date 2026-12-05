@@ -1,9 +1,8 @@
 // The strip: the apps on the window's edge, and the small menu a right-click on one opens.
 import type { App } from './content';
 import { icon, make } from './dom';
+import { PLUS } from './icons';
 import type { Workspace } from './workspace';
-
-const PLUS = icon('<path d="M12 5v14M5 12h14"/>');
 
 export function mountStrip(strip: HTMLElement, menuParent: HTMLElement, apps: App[], workspace: Workspace): void {
   let menu: HTMLElement | null = null;

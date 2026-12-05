@@ -1,10 +1,11 @@
 // The right-click menu's rules, with no page: which choices a target offers, whether the menu is words or icons in the
-// pane it opens in, and where it sits. Plain TypeScript with erasable syntax and no imports, so the unit tests run it
+// pane it opens in, and where it sits. Plain TypeScript with erasable syntax and only a type import (erased), so the unit tests run it
 // with `node --experimental-strip-types` (design/features/frame, F5; Q40: what a pane opens stays inside its edges).
+
+import type { Size } from './workspace';
 
 export type Choice = 'tab' | 'here' | 'beside' | 'pane';
 export interface MenuItem { choice: Choice; words: string }
-export interface Size { width: number; height: number }
 export interface Point { x: number; y: number }
 /** Words in a column, or one row of icons (named by `title` and `aria-label`) in a pane too small for the words (Q41). */
 export type Form = 'words' | 'icons';

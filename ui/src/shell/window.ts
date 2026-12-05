@@ -3,7 +3,8 @@
 // Every write to the page is guarded by the value last written: setting a class or a style to what it already is still
 // counts as a change to anything watching, and a pane the person did not touch must see none.
 import type { App, OpenRequest } from './content';
-import { icon, make } from './dom';
+import { make } from './dom';
+import { BACK, CAME_FROM, CLOSE, FORWARD, GRIP } from './icons';
 import { showMenu } from './menu';
 import { menuItems } from './menuplan';
 import type { Choice } from './menuplan';
@@ -26,12 +27,6 @@ interface PaneEls {
   stepsKey: string;
 }
 interface ContentEls { content: HTMLElement; place: string; front: boolean }
-
-const GRIP = '<svg viewBox="0 0 12 16" aria-hidden="true"><circle cx="3.5" cy="3" r="1.4"/><circle cx="8.5" cy="3" r="1.4"/><circle cx="3.5" cy="8" r="1.4"/><circle cx="8.5" cy="8" r="1.4"/><circle cx="3.5" cy="13" r="1.4"/><circle cx="8.5" cy="13" r="1.4"/></svg>';
-const CAME_FROM = icon('<path d="M17 17 7 7M7 15V7h8"/>');
-const CLOSE = icon('<path d="M7 7l10 10M17 7 7 17"/>');
-const BACK = icon('<path d="M19 12H5M11 6l-6 6 6 6"/>');
-const FORWARD = icon('<path d="M5 12h14M13 6l6 6-6 6"/>');
 
 export function mountWindow(root: HTMLElement, apps: App[], workspace: Workspace): void {
   const appById = new Map(apps.map((app) => [app.id, app]));
@@ -63,42 +58,61 @@ export function mountWindow(root: HTMLElement, apps: App[], workspace: Workspace
     else workspace.openAfter(origin, spec);
   };
 
+  const sizeOfGrid = () => ({ width: grid.clientWidth, height: grid.clientHeight });
+  const tabView = (id: TabId): TabView | undefined => workspace.where(sizeOfGrid()).flatMap((view) => view.tabs).find((tab) => tab.id === id);
   const frontTabOf = (pane: HTMLElement): TabView | undefined =>
-    workspace.where({ width: grid.clientWidth, height: grid.clientHeight })
-      .find((view) => view.id === Number(pane.dataset.pane))?.tabs.find((tab) => tab.front);
+    workspace.where(sizeOfGrid()).find((view) => view.id === Number(pane.dataset.pane))?.tabs.find((tab) => tab.front);
 
-  /** What each choice of the right-click menu does with a spec, from the tab that was right-clicked in. */
-  const choose = (origin: TabView, choice: Choice, spec: Spec) => {
+  /** The tab the person is now looking at takes the focus (not scrolling it, so its spot stays exact). */
+  const focusTab = (id: TabId) => contentEls.get(id)?.content.focus({ preventScroll: true });
+
+  /** What each choice of the right-click menu does with a spec, from the tab that was right-clicked in; the tab it opened or went to. */
+  const choose = (origin: TabView, choice: Choice, spec: Spec): TabId => {
     flushSpot(origin.id);
-    if (choice === 'tab') workspace.openAfter(origin.id, spec);
-    else if (choice === 'here') workspace.go(origin.id, spec.place);
-    else if (choice === 'beside') workspace.openBeside(origin.id, spec);
-    else workspace.openInNewPane(origin.id, spec);
+    if (choice === 'tab') return workspace.openAfter(origin.id, spec);
+    if (choice === 'beside') return workspace.openBeside(origin.id, spec);
+    if (choice === 'pane') return workspace.openInNewPane(origin.id, spec);
+    workspace.go(origin.id, spec.place);
+    return origin.id;
+  };
+
+  /** A right-click on ← or →: that step opened as a new tab, beside or in a new pane, never Here (a click already goes there). */
+  const stepMenu = (e: MouseEvent, pane: HTMLElement, step: HTMLElement) => {
+    const origin = frontTabOf(pane);
+    const to = origin && (step.dataset.step === 'back' ? origin.back : origin.forward);
+    if (!origin || !to) return;
+    e.preventDefault();
+    const spec = { app: origin.app, place: to.place, spot: to.spot };
+    showMenu({
+      pane, at: { x: e.clientX, y: e.clientY }, restore: step,
+      items: menuItems({ sameApp: true, step: true, reader: origin.app === READER }),
+      onPick: (choice) => focusTab(choose(origin, choice, spec)),
+    });
+  };
+
+  /** A right-click on something its app marks as openable; elsewhere the browser's own menu shows. */
+  const contentMenu = (e: MouseEvent, pane: HTMLElement, target: Element, content: HTMLElement) => {
+    const origin = tabView(Number(content.dataset.tab));
+    const found = origin && appById.get(origin.app)?.openableAt?.(target);
+    if (!origin || !found) return;
+    e.preventDefault();
+    // a word cannot take the focus, so the tab's own content gets it back
+    const restore = target.closest<HTMLElement>('a[href],button') ?? content;
+    showMenu({
+      pane, at: { x: e.clientX, y: e.clientY }, restore,
+      items: menuItems({ sameApp: found.app === origin.app, step: false, reader: found.app === READER }),
+      onPick: (choice) => focusTab(choose(origin, choice, { app: found.app, place: found.place })),
+    });
   };
 
   grid.addEventListener('contextmenu', (e) => {
     const target = e.target instanceof Element ? e.target : null;
     const pane = target?.closest<HTMLElement>('[data-pane]');
     if (!target || !pane) return;
-    const at = { x: e.clientX, y: e.clientY };
     const step = target.closest<HTMLElement>('[data-step]');
-    if (step) {
-      const origin = frontTabOf(pane);
-      const to = origin && (step.dataset.step === 'back' ? origin.back : origin.forward);
-      if (!origin || !to) return;
-      e.preventDefault();
-      const spec = { app: origin.app, place: to.place, spot: to.spot };
-      showMenu({ pane, at, items: menuItems({ sameApp: true, step: true, reader: origin.app === READER }), onPick: (choice) => choose(origin, choice, spec) });
-      return;
-    }
     const content = target.closest<HTMLElement>('.tab-content');
-    const origin = content ? workspace.where({ width: grid.clientWidth, height: grid.clientHeight })
-      .flatMap((view) => view.tabs).find((tab) => tab.id === Number(content.dataset.tab)) : undefined;
-    const found = origin ? appById.get(origin.app)?.openableAt?.(target) : null;
-    if (!origin || !found) return;
-    e.preventDefault();
-    const items = menuItems({ sameApp: found.app === origin.app, step: false, reader: found.app === READER });
-    showMenu({ pane, at, items, onPick: (choice) => choose(origin, choice, { app: found.app, place: found.place }) });
+    if (step) stepMenu(e, pane, step);
+    else if (content) contentMenu(e, pane, target, content);
   });
 
   // preventDefault because Ctrl+Shift+T is also a browser's own key for a closed tab
@@ -127,6 +141,13 @@ export function mountWindow(root: HTMLElement, apps: App[], workspace: Workspace
     }
   });
 
+  const stepButton = (which: 'back' | 'forward', picture: string): HTMLButtonElement => {
+    const button = make('button', 'ib', { type: 'button', 'data-step': which });
+    button.innerHTML = picture;
+    button.hidden = true;
+    return button;
+  };
+
   const makePane = (view: PaneView): PaneEls => {
     const pane = make('section', 'pane', { 'data-pane': String(view.id) });
     const row = make('div', 'row');
@@ -136,12 +157,8 @@ export function mountWindow(root: HTMLElement, apps: App[], workspace: Workspace
     const cameFromButton = make('button', 'ib', { type: 'button' });
     cameFromButton.innerHTML = CAME_FROM;
     cameFromButton.hidden = true;
-    const backButton = make('button', 'ib', { type: 'button', 'data-step': 'back' });
-    backButton.innerHTML = BACK;
-    backButton.hidden = true;
-    const forwardButton = make('button', 'ib', { type: 'button', 'data-step': 'forward' });
-    forwardButton.innerHTML = FORWARD;
-    forwardButton.hidden = true;
+    const backButton = stepButton('back', BACK);
+    const forwardButton = stepButton('forward', FORWARD);
     row.append(grip, chips, backButton, forwardButton, cameFromButton);
     const stage = make('div', 'stage');
     pane.append(row, stage);
@@ -157,7 +174,7 @@ export function mountWindow(root: HTMLElement, apps: App[], workspace: Workspace
   };
 
   const makeContent = (tab: TabView, inPane: PaneEls): ContentEls => {
-    const content = make('div', 'tab-content', { 'data-tab': String(tab.id), 'data-app': tab.app, 'data-place': tab.place });
+    const content = make('div', 'tab-content', { 'data-tab': String(tab.id), 'data-app': tab.app, 'data-place': tab.place, tabindex: '-1' });
     appById.get(tab.app)?.draw(tab.place, content, { open: (request) => openFrom(tab.id, tab.app, request) });
     content.addEventListener('scroll', () => workspace.setSpot(tab.id, content.scrollTop), { passive: true });
     inPane.stage.append(content);
@@ -229,7 +246,7 @@ export function mountWindow(root: HTMLElement, apps: App[], workspace: Workspace
   };
 
   const render = () => {
-    const views = workspace.where({ width: grid.clientWidth, height: grid.clientHeight });
+    const views = workspace.where(sizeOfGrid());
     const labels = new Map<TabId, string>();
     for (const view of views) for (const tab of view.tabs) labels.set(tab.id, labelOf(tab));
     const livePanes = new Set(views.map((view) => view.id));
