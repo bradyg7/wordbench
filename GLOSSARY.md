@@ -491,7 +491,18 @@ Whether it is one place or several stays open, so it is never clunky to find one
 
 Every *before* and *after* in a *what must be true* item uses a name from this list, in brackets. A new state is added
 here first, one line each, grouped by area; names that mean the same state are merged. If the list grows large it may
-move to its own file. **Empty for now**: the first names come from the first grillings and prototypes.
+move to its own file.
 
 *An example of the form, not a real state:* `[narrow Notebook]`: the Notebook pane narrower than its side list needs,
 so the list is hidden.
+
+### The frame (the person, 2026-12-04, frame Q45)
+
+- `[one reader]`: only the strip and one pane, holding one reader.
+- `[reader and entry beside]`: the reader's pane and, beside it, a pane holding one entry.
+- `[several panes]`: three or more panes in the grid.
+- `[pane of several tabs]`: a pane holding more than one tab, its chips shown in its row.
+- `[crowded row]`: a pane whose chips do not all fit its row, so the count shows.
+- `[small pane]`: a pane at or near the smallest size (about 170 × 120 px), too small to split further.
+- `[full screen]`: one tab fills the window for a moment; the rest waits untouched behind it.
+- `[trail list open]`: the trail's list open from the strip, with closed things in it.
