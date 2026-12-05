@@ -196,6 +196,40 @@ Written as the grilling answers them, newest last.
   tests only, since a one-tab pane shows no ✕ until the pane's ✕ (S6), whose spec covers it in the window; the third
   reopen case (pane and neighbour both gone) cannot happen until S3's dragging, which tests it.
 
+### S2 build calls (the lead, 2026-12-05)
+
+- **A tab's steps (F4):** each tab keeps a list of steps, each a place and its scroll spot. Going somewhere in place
+  saves the spot it leaves, makes the new place the tab's current step, and clears the steps ahead (as a browser
+  does). ← returns to the step before at its exact spot; → goes forward again at its exact spot. There is no limit.
+  A tab closed and reopened (Ctrl+Shift+T) keeps its steps both ways.
+- **Going in place stays in the tab's app (F4, F5):** a reader goes to other places in a reader, a page to other
+  pages, an entry to other entries. So a tab's app never changes, its label follows its place, and the last reader is
+  always a reader. "Here" is offered only for something of the tab's own app.
+- **The test app's lists:** each test-app view shows a short "Go to" list of three places of its own app (chapters in
+  a reader, pages in Notes, words in an entry, standing in for the A–Z); a click on one goes there in place. Made-up
+  words only.
+- **← and → in the row (F4):** each shows only while the front tab has a step that way, as ↖ shows only while it has
+  an origin (Q40: no pixel to chrome that does nothing). Keys for ← → wait for S9 (F25 does not list them).
+- **Redrawing a step:** a new place gets a fresh content element in the same tab (the old one is removed, so an app's
+  listeners never pile up) and its spot is set; no other tab or pane is touched.
+- **↖ (S1's call, finished):** brings the tab it came from to the front as that tab is now, at its own spot; if that
+  tab has since gone elsewhere in place, its own ← gets back.
+- **The right-click menu (F5):** a right-click on anything an app marks as openable (a word, a verse-style link, a
+  page link, a word link) opens a menu at the pointer, kept wholly inside the pane: New tab (just after this tab, in
+  front, ↖ to it), Here (in place, with ←), Beside (the pane beside, made once then reused, as a click on a word),
+  New pane (always a new pane right of this one; called "New reader" when the thing is a place in a reader). Each is
+  an icon and its words. The app tells the shell what is openable through the tab-content seam; the browser's own
+  menu shows elsewhere.
+- **A right-click on ← or →:** the same menu without Here (a click on ← or → already goes there): that step opens
+  as a new tab, beside, or in a new pane, at that step's spot, with ↖ to the tab it came from, and no steps of its own.
+- **[small pane] (F5):** when the menu's words do not fit inside the pane, it becomes one row of icons, each named on
+  hover (`title`) and to a screen reader (`aria-label`); four icons fit the smallest pane (about 170 × 120 px). Which
+  form, and where it sits, is a small function unit-tested on its own (rules tested where they live).
+- **Closing the menu:** a pick, Esc, or a click anywhere else; the first item takes focus, ↑ ↓ move, Enter picks,
+  and Esc returns the focus where it was.
+- **`wb` and on disk:** none in S2. Q55's list has no ← → line; S9 or the command bar (X-6) decides one. Steps are
+  kept on disk with the arrangement in S8.
+
 ### One pull request for the frame (the person, 2026-12-05)
 
 - No pull request per ticket. Each ticket is built, reviewed (`/code-review`, then the `reviewer` agent) and pushed on
