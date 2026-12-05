@@ -1,5 +1,5 @@
 // The shell's test app: made-up words and places, no scripture at all. It stands in for every app until each one moves in.
-import type { App, TabHost } from './content';
+import type { App, Openable, TabHost } from './content';
 import { make } from './dom';
 import { APP_IDS } from './workspace';
 import type { AppId } from './workspace';
@@ -41,6 +41,31 @@ function links(seed: string, into: HTMLElement): void {
   into.append(list);
 }
 
+/** The "Go to" list: three places of the app's own, which go in place (F4), standing in for a chapter list or an A-Z. */
+function goTo(app: AppId, places: string[], into: HTMLElement, host: TabHost): void {
+  const nav = make('nav', 'goto', { 'aria-label': 'Go to' });
+  nav.append(make('span', 'kind', {}, 'Go to'));
+  for (const place of places) nav.append(make('a', '', { href: '#', 'data-go': place }, place));
+  nav.addEventListener('click', (e) => {
+    const a = e.target instanceof Element ? e.target.closest<HTMLAnchorElement>('a[data-go]') : null;
+    if (!a) return;
+    e.preventDefault();
+    host.open({ where: 'here', app, place: a.dataset.go ?? '' });
+  });
+  into.append(nav);
+}
+
+/** What a right-click opens: a reader's word (as an entry), a link, or one of the "Go to" places (as the app's own). */
+function openable(app: AppId, target: Element): Openable | null {
+  const word = target.closest<HTMLElement>('.w');
+  if (word) return { app: 'entry', place: word.textContent ?? '' };
+  const go = target.closest<HTMLElement>('a[data-go]');
+  if (go) return { app, place: go.dataset.go ?? '' };
+  const link = target.closest<HTMLElement>('a[data-app]');
+  const linked = APP_IDS.find((id) => id === link?.dataset.app);
+  return link && linked ? { app: linked, place: link.dataset.place ?? '' } : null;
+}
+
 function followLinks(into: HTMLElement, host: TabHost): void {
   into.addEventListener('click', (e) => {
     const a = e.target instanceof Element ? e.target.closest<HTMLAnchorElement>('a[data-app]') : null;
@@ -67,8 +92,10 @@ const reader: App = {
   inStrip: true,
   home: 'Orrin 1:1',
   label: (place) => place,
+  openableAt: (target) => openable('reader', target),
   draw(place, into, host) {
     into.classList.add('reading');
+    goTo('reader', ['Tavish 2:1', 'Elmar 3:4', 'Quill 5:6'], into, host);
     into.append(make('h2', '', {}, place));
     const next = sequence(hash(place));
     for (let p = 0; p < 14; p++) {
@@ -87,8 +114,9 @@ const reader: App = {
 };
 
 /** An entry and a Notes page are the same kind of thing: a heading, the three kinds of link, then made-up text. */
-function drawPage(kind: string, place: string, into: HTMLElement, host: TabHost): void {
+function drawPage(kind: string, app: AppId, goPlaces: string[], place: string, into: HTMLElement, host: TabHost): void {
   into.classList.add('page');
+  goTo(app, goPlaces, into, host);
   into.append(make('h2', '', {}, place), make('p', 'meta', {}, `${kind} in the test app`));
   links(`${kind} ${place}`, into);
   into.append(sentences(`${kind} ${place}`, 260));
@@ -102,7 +130,8 @@ const entry: App = {
   inStrip: false,
   home: '',
   label: (place) => place,
-  draw: (place, into, host) => drawPage('entry', place, into, host),
+  openableAt: (target) => openable('entry', target),
+  draw: (place, into, host) => drawPage('entry', 'entry', ['bamiro', 'dorlu', 'kiphonel'], place, into, host),
 };
 
 const notes: App = {
@@ -112,7 +141,8 @@ const notes: App = {
   inStrip: true,
   home: 'Index',
   label: (place) => place,
-  draw: (place, into, host) => drawPage('page', place, into, host),
+  openableAt: (target) => openable('notes', target),
+  draw: (place, into, host) => drawPage('page', 'notes', ['Lanterns', 'Harbor', 'Moss'], place, into, host),
 };
 
 export const testApps: App[] = [reader, notes, entry];

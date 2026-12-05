@@ -4,25 +4,34 @@
 // counts as a change to anything watching, and a pane the person did not touch must see none.
 import type { App, OpenRequest } from './content';
 import { icon, make } from './dom';
+import { showMenu } from './menu';
+import { menuItems } from './menuplan';
+import type { Choice } from './menuplan';
 import { mountStrip } from './strip';
-import type { PaneId, PaneView, TabId, TabView, Workspace } from './workspace';
+import { READER } from './workspace';
+import type { AppId, PaneId, PaneView, Spec, TabId, TabView, Workspace } from './workspace';
 
 interface ChipEls { chip: HTMLElement; name: HTMLButtonElement; label: string; front: boolean; closable: boolean }
 interface PaneEls {
   pane: HTMLElement;
   chips: HTMLElement;
   cameFromButton: HTMLButtonElement;
+  backButton: HTMLButtonElement;
+  forwardButton: HTMLButtonElement;
   stage: HTMLElement;
   chipEls: Map<TabId, ChipEls>;
   rect: string;
   focused: boolean;
   cameFromKey: string;
+  stepsKey: string;
 }
-interface ContentEls { content: HTMLElement; front: boolean }
+interface ContentEls { content: HTMLElement; place: string; front: boolean }
 
 const GRIP = '<svg viewBox="0 0 12 16" aria-hidden="true"><circle cx="3.5" cy="3" r="1.4"/><circle cx="8.5" cy="3" r="1.4"/><circle cx="3.5" cy="8" r="1.4"/><circle cx="8.5" cy="8" r="1.4"/><circle cx="3.5" cy="13" r="1.4"/><circle cx="8.5" cy="13" r="1.4"/></svg>';
 const CAME_FROM = icon('<path d="M17 17 7 7M7 15V7h8"/>');
 const CLOSE = icon('<path d="M7 7l10 10M17 7 7 17"/>');
+const BACK = icon('<path d="M19 12H5M11 6l-6 6 6 6"/>');
+const FORWARD = icon('<path d="M5 12h14M13 6l6 6-6 6"/>');
 
 export function mountWindow(root: HTMLElement, apps: App[], workspace: Workspace): void {
   const appById = new Map(apps.map((app) => [app.id, app]));
@@ -36,11 +45,61 @@ export function mountWindow(root: HTMLElement, apps: App[], workspace: Workspace
 
   const labelOf = (tab: { app: TabView['app']; place: string }) => appById.get(tab.app)?.label(tab.place) ?? tab.place;
 
-  const openFrom = (origin: TabId, request: OpenRequest) => {
+  /** The scroll event for the last movement may not have arrived yet, so the spot is read now. */
+  const flushSpot = (tab: TabId) => {
+    const drawn = contentEls.get(tab);
+    if (drawn) workspace.setSpot(tab, drawn.content.scrollTop);
+  };
+
+  const openFrom = (origin: TabId, tabApp: AppId, request: OpenRequest) => {
+    if (request.where === 'here') {
+      if (request.app !== tabApp) throw new Error(`A ${tabApp} tab cannot go to a place of ${request.app}: open it as a new tab, beside or in a new pane.`);
+      flushSpot(origin);
+      workspace.go(origin, request.place);
+      return;
+    }
     const spec = { app: request.app, place: request.place };
     if (request.where === 'beside') workspace.openBeside(origin, spec);
     else workspace.openAfter(origin, spec);
   };
+
+  const frontTabOf = (pane: HTMLElement): TabView | undefined =>
+    workspace.where({ width: grid.clientWidth, height: grid.clientHeight })
+      .find((view) => view.id === Number(pane.dataset.pane))?.tabs.find((tab) => tab.front);
+
+  /** What each choice of the right-click menu does with a spec, from the tab that was right-clicked in. */
+  const choose = (origin: TabView, choice: Choice, spec: Spec) => {
+    flushSpot(origin.id);
+    if (choice === 'tab') workspace.openAfter(origin.id, spec);
+    else if (choice === 'here') workspace.go(origin.id, spec.place);
+    else if (choice === 'beside') workspace.openBeside(origin.id, spec);
+    else workspace.openInNewPane(origin.id, spec);
+  };
+
+  grid.addEventListener('contextmenu', (e) => {
+    const target = e.target instanceof Element ? e.target : null;
+    const pane = target?.closest<HTMLElement>('[data-pane]');
+    if (!target || !pane) return;
+    const at = { x: e.clientX, y: e.clientY };
+    const step = target.closest<HTMLElement>('[data-step]');
+    if (step) {
+      const origin = frontTabOf(pane);
+      const to = origin && (step.dataset.step === 'back' ? origin.back : origin.forward);
+      if (!origin || !to) return;
+      e.preventDefault();
+      const spec = { app: origin.app, place: to.place, spot: to.spot };
+      showMenu({ pane, at, items: menuItems({ sameApp: true, step: true, reader: origin.app === READER }), onPick: (choice) => choose(origin, choice, spec) });
+      return;
+    }
+    const content = target.closest<HTMLElement>('.tab-content');
+    const origin = content ? workspace.where({ width: grid.clientWidth, height: grid.clientHeight })
+      .flatMap((view) => view.tabs).find((tab) => tab.id === Number(content.dataset.tab)) : undefined;
+    const found = origin ? appById.get(origin.app)?.openableAt?.(target) : null;
+    if (!origin || !found) return;
+    e.preventDefault();
+    const items = menuItems({ sameApp: found.app === origin.app, step: false, reader: found.app === READER });
+    showMenu({ pane, at, items, onPick: (choice) => choose(origin, choice, { app: found.app, place: found.place }) });
+  });
 
   // preventDefault because Ctrl+Shift+T is also a browser's own key for a closed tab
   document.addEventListener('keydown', (e) => {
@@ -52,16 +111,19 @@ export function mountWindow(root: HTMLElement, apps: App[], workspace: Workspace
     if (pane) workspace.focus(Number(pane.dataset.pane));
   }, true);
   grid.addEventListener('click', (e) => {
-    const hit = e.target instanceof Element ? e.target.closest<HTMLElement>('[data-front],[data-close],[data-back]') : null;
+    const hit = e.target instanceof Element ? e.target.closest<HTMLElement>('[data-front],[data-close],[data-back],[data-step]') : null;
     if (!hit) return;
     if (hit.dataset.front) workspace.front(Number(hit.dataset.front));
     else if (hit.dataset.back) workspace.front(Number(hit.dataset.back));
     else if (hit.dataset.close) {
       const tab = Number(hit.dataset.close);
-      // the scroll event for the last movement may not have arrived yet
-      const drawn = contentEls.get(tab);
-      if (drawn) workspace.setSpot(tab, drawn.content.scrollTop);
+      flushSpot(tab);
       workspace.close(tab);
+    } else if (hit.dataset.step) {
+      const tab = Number(hit.dataset.stepTab);
+      flushSpot(tab);
+      if (hit.dataset.step === 'back') workspace.back(tab);
+      else workspace.forward(tab);
     }
   });
 
@@ -74,11 +136,17 @@ export function mountWindow(root: HTMLElement, apps: App[], workspace: Workspace
     const cameFromButton = make('button', 'ib', { type: 'button' });
     cameFromButton.innerHTML = CAME_FROM;
     cameFromButton.hidden = true;
-    row.append(grip, chips, cameFromButton);
+    const backButton = make('button', 'ib', { type: 'button', 'data-step': 'back' });
+    backButton.innerHTML = BACK;
+    backButton.hidden = true;
+    const forwardButton = make('button', 'ib', { type: 'button', 'data-step': 'forward' });
+    forwardButton.innerHTML = FORWARD;
+    forwardButton.hidden = true;
+    row.append(grip, chips, backButton, forwardButton, cameFromButton);
     const stage = make('div', 'stage');
     pane.append(row, stage);
     grid.append(pane);
-    return { pane, chips, cameFromButton, stage, chipEls: new Map(), rect: '', focused: false, cameFromKey: '' };
+    return { pane, chips, cameFromButton, backButton, forwardButton, stage, chipEls: new Map(), rect: '', focused: false, cameFromKey: '', stepsKey: '' };
   };
 
   const makeChip = (tab: TabView): ChipEls => {
@@ -90,11 +158,11 @@ export function mountWindow(root: HTMLElement, apps: App[], workspace: Workspace
 
   const makeContent = (tab: TabView, inPane: PaneEls): ContentEls => {
     const content = make('div', 'tab-content', { 'data-tab': String(tab.id), 'data-app': tab.app, 'data-place': tab.place });
-    appById.get(tab.app)?.draw(tab.place, content, { open: (request) => openFrom(tab.id, request) });
+    appById.get(tab.app)?.draw(tab.place, content, { open: (request) => openFrom(tab.id, tab.app, request) });
     content.addEventListener('scroll', () => workspace.setSpot(tab.id, content.scrollTop), { passive: true });
     inPane.stage.append(content);
     if (tab.spot) content.scrollTop = tab.spot;
-    return { content, front: false };
+    return { content, place: tab.place, front: false };
   };
 
   const drawChips = (inPane: PaneEls, view: PaneView, labels: Map<TabId, string>) => {
@@ -105,7 +173,11 @@ export function mountWindow(root: HTMLElement, apps: App[], workspace: Workspace
       let drawn = inPane.chipEls.get(tab.id);
       if (!drawn) { drawn = makeChip(tab); inPane.chipEls.set(tab.id, drawn); }
       const label = labels.get(tab.id) ?? '';
-      if (drawn.label !== label) { drawn.name.textContent = label; drawn.label = label; }
+      if (drawn.label !== label) {
+        drawn.name.textContent = label;
+        drawn.chip.querySelector('.chip-x')?.setAttribute('aria-label', `Close ${label}`);
+        drawn.label = label;
+      }
       if (drawn.front !== tab.front) {
         drawn.chip.classList.toggle('front', tab.front);
         drawn.name.setAttribute('aria-selected', String(tab.front));
@@ -138,6 +210,24 @@ export function mountWindow(root: HTMLElement, apps: App[], workspace: Workspace
     button.title = name;
   };
 
+  /** ← and → show only while the front tab has a step that way, each naming where it goes. */
+  const drawSteps = (inPane: PaneEls, view: PaneView) => {
+    const tab = view.tabs.find((candidate) => candidate.front);
+    const name = (step: { place: string } | null | undefined, word: string) => (tab && step ? `${word} ${labelOf({ app: tab.app, place: step.place })}` : '');
+    const back = name(tab?.back, 'Back to');
+    const forward = name(tab?.forward, 'Forward to');
+    const key = `${tab?.id ?? ''}|${back}|${forward}`;
+    if (inPane.stepsKey === key) return;
+    inPane.stepsKey = key;
+    for (const [button, text] of [[inPane.backButton, back], [inPane.forwardButton, forward]] as const) {
+      button.hidden = text === '';
+      if (text === '') { button.removeAttribute('aria-label'); button.removeAttribute('title'); button.removeAttribute('data-step-tab'); continue; }
+      button.setAttribute('aria-label', text);
+      button.title = text;
+      button.dataset.stepTab = String(tab?.id);
+    }
+  };
+
   const render = () => {
     const views = workspace.where({ width: grid.clientWidth, height: grid.clientHeight });
     const labels = new Map<TabId, string>();
@@ -157,9 +247,12 @@ export function mountWindow(root: HTMLElement, apps: App[], workspace: Workspace
 
       drawChips(drawn, view, labels);
       drawCameFrom(drawn, view, labels);
+      drawSteps(drawn, view);
 
       for (const tab of view.tabs) {
         let content = contentEls.get(tab.id);
+        // a new place is a fresh element, so the app's listeners on the old one never pile up
+        if (content && content.place !== tab.place) { content.content.remove(); contentEls.delete(tab.id); content = undefined; }
         if (!content) { content = makeContent(tab, drawn); contentEls.set(tab.id, content); }
         if (content.front !== tab.front) { content.content.classList.toggle('front', tab.front); content.front = tab.front; }
       }
