@@ -44,6 +44,12 @@ test('words show while the menu\'s words fit inside the pane, icons when they do
   assert.equal(menuForm({ width: 170, height: 120 }, { width: 140, height: 130 }), 'icons', 'the smallest pane, about 170 by 120');
 });
 
+test('in the smallest pane, 170 by 120, words that are wider or taller than it give icons, and words that fit stay words', () => {
+  assert.equal(menuForm({ width: 170, height: 120 }, { width: 176, height: 100 }), 'icons', 'a word too wide, say New reader');
+  assert.equal(menuForm({ width: 170, height: 120 }, { width: 120, height: 148 }), 'icons', 'four rows too tall');
+  assert.equal(menuForm({ width: 170, height: 120 }, { width: 120, height: 100 }), 'words');
+});
+
 test('the menu sits at the pointer when it fits there', () => {
   assert.deepEqual(menuPlace({ width: 400, height: 300 }, { width: 140, height: 100 }, { x: 50, y: 60 }), { x: 50, y: 60 });
 });

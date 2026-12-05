@@ -15,7 +15,7 @@ const paneAt = (page: Page, place: string) => panes(page).filter({ has: page.loc
 const linkOf = (pane: Locator, kind: string) => front(pane).locator('li', { hasText: kind }).getByRole('link');
 
 declare global {
-  interface Window { keptReaderNodes?: Node[]; focusAtContextMenu?: Element | null }
+  interface Window { keptReaderNodes?: Node[]; menuDefaultPrevented?: boolean }
 }
 
 /** Keeps every text node of the reader, to show later that the same nodes are still in the page. */
@@ -118,6 +118,7 @@ test('a link and a word each open a menu inside their pane; the first choice has
   await expect(menu(page)).toHaveCount(0);
   await expect(beside.locator('.chip.front')).toHaveText(place);
   await expect(beside.getByRole('button', { name: /^Came from / })).toBeVisible();
+  await expect(front(beside)).toBeFocused();
 
   // a reader's word is an entry, so it offers no Here; a place in a reader is called a reader
   await linkOf(beside, 'In a reader:').click({ button: 'right' });
@@ -128,8 +129,7 @@ test('a link and a word each open a menu inside their pane; the first choice has
   await page.keyboard.press('Escape');
 });
 
-test('the menu closes on Esc, giving the focus back, and on a click anywhere else; the browser\'s own menu shows elsewhere', async ({ page }) => {
-  await page.evaluate(() => document.addEventListener('contextmenu', () => { window.focusAtContextMenu = document.activeElement; }, true));
+test('Esc closes the menu and gives the focus back to the thing right-clicked, else to the tab; Tab closes it too; a right-click on it shows no browser menu', async ({ page }) => {
   await openWord(page, 3);
   const beside = panes(page).nth(1);
   const link = linkOf(beside, 'A page:');
@@ -138,29 +138,34 @@ test('the menu closes on Esc, giving the focus back, and on a click anywhere els
   await expect(menu(page)).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(menu(page)).toHaveCount(0);
-  expect(await page.evaluate(() => document.activeElement === window.focusAtContextMenu)).toBe(true);
+  await expect(link).toBeFocused();
 
+  // a word cannot take the focus, so the tab's own content does
+  await word(page, 5).click({ button: 'right' });
+  await expect(menu(page)).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(menu(page)).toHaveCount(0);
+  await expect(front(panes(page).first())).toBeFocused();
+
+  await link.click({ button: 'right' });
+  await expect(menu(page)).toBeVisible();
+  await page.keyboard.press('Tab');
+  await expect(menu(page)).toHaveCount(0);
+
+  await page.evaluate(() => document.addEventListener('contextmenu', (e) => { window.menuDefaultPrevented = e.defaultPrevented; }));
+  await link.click({ button: 'right' });
+  await menu(page).getByRole('menuitem', { name: 'Beside' }).click({ button: 'right' });
+  await expect(menu(page)).toBeVisible();
+  expect(await page.evaluate(() => window.menuDefaultPrevented)).toBe(true);
+  await page.keyboard.press('Escape');
+
+  // the click away closes it, and a right-click on nothing an app marks as openable leaves the browser's own menu
   await link.click({ button: 'right' });
   await expect(menu(page)).toBeVisible();
   await panes(page).nth(0).click({ position: { x: 5, y: 60 } });
   await expect(menu(page)).toHaveCount(0);
-
-  // nothing an app marks as openable: no menu of ours
   await front(beside).locator('.meta').click({ button: 'right' });
   await expect(menu(page)).toHaveCount(0);
-});
-
-test('a menu opened at a pane\'s right edge moves back to stay inside the pane', async ({ page }) => {
-  const reader = panes(page).first();
-  const edge = await page.evaluate(() => {
-    const words = [...document.querySelectorAll('.reading .w')].slice(0, 60);
-    let best = 0;
-    words.forEach((w, i) => { if (w.getBoundingClientRect().right > words[best].getBoundingClientRect().right) best = i; });
-    return best;
-  });
-  await word(page, edge).click({ button: 'right' });
-  await expect(menu(page)).toBeVisible();
-  await expectInside(menu(page), reader);
 });
 
 test('each choice lands where it says: here in place, beside, and a new pane right of this one', async ({ page }) => {
@@ -226,13 +231,16 @@ test('a right-click on ← opens that step as a new tab at its spot, with ↖ to
 });
 
 test('in a small pane the menu is one row of icons, each named, and wholly inside the pane', async ({ page }) => {
-  await page.setViewportSize({ width: 420, height: 130 });
+  await page.setViewportSize({ width: 400, height: 130 });
   await expect(panes(page).first()).toHaveCSS('height', '130px');
   await page.getByRole('button', { name: 'Notes' }).click({ button: 'right' });
   await page.getByRole('menuitem', { name: 'New one' }).click();
   await expect(panes(page)).toHaveCount(2);
   const small = panes(page).nth(1);
   await expect(small).toHaveCSS('height', '130px');
+  const width = (await small.boundingBox())!.width;
+  expect(width).toBeGreaterThanOrEqual(170);
+  expect(width).toBeLessThanOrEqual(190);
 
   await linkOf(small, 'A page:').click({ button: 'right' });
   await expect(menu(page)).toBeVisible();
