@@ -18,7 +18,7 @@ const dragName = (page: Page) => page.locator('.drag-name');
 interface Point { x: number; y: number }
 
 declare global {
-  interface Window { keptReaderNodes?: Node[]; keptPanes?: Element[]; resized?: Element[] }
+  interface Window { keptReaderNodes?: Node[]; keptPanes?: Element[]; resized?: string[] }
 }
 
 /** Keeps every text node of the reader, to show later that the same nodes are still in the page. */
@@ -74,8 +74,12 @@ async function inBand(pane: Locator, side: 'left' | 'right' | 'top' | 'bottom' |
   if (side === 'bottom') return { x, y: b.y + b.height - 40 };
   return { x, y };
 }
-/** Two animation frames: whatever the page was going to do about a change has been done. */
-const settled = (page: Page) => page.evaluate(() => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))));
+/**
+ * One animation frame has passed: what the page was going to do about a change has been done. Only for claims that
+ * something did NOT happen (a resize that never arrives), where there is nothing to poll for.
+ */
+const afterNextFrame = (page: Page) => page.evaluate(() => new Promise<void>((done) => requestAnimationFrame(() => done())));
+const liftedCount = (page: Page) => page.locator('.lifted').count();
 
 test.beforeEach(async ({ page }) => {
   await page.goto('/shell.html');
@@ -293,37 +297,148 @@ test('a drop on the edge of a pane too small to split joins its tabs, with a spa
   expect(await panesKept(page)).toBe(true);
 });
 
-test('text reflows once per move: not while a pane or a hairline is held, at most once on letting go', async ({ page }) => {
+test('moving off every drop while a pane is held puts the others back; Esc and a release over no drop change nothing', async ({ page }) => {
   const first = await openWord(page, 3);
   const entry = paneWith(page, first);
   const reader = readerPane(page);
+  const before = { entry: await boxOf(entry), reader: await boxOf(reader) };
+  await carry(page, await centre(entry.locator('.grip')), await inBand(reader, 'bottom'));
+  await expect(page.locator('.landing')).toBeVisible();
+  expect((await boxOf(reader)).height).toBeLessThan(before.reader.height - 100);
+  // over the dragged pane's own body there is no drop: the reader is whole again and nothing is held open
+  await page.mouse.move(before.entry.x + before.entry.width / 2, before.entry.y + 200, { steps: 6 });
+  await expect(page.locator('.landing')).toBeHidden();
+  expect(await boxOf(reader)).toEqual(before.reader);
+  await page.mouse.up();
+  expect(await boxOf(reader)).toEqual(before.reader);
+  expect(await boxOf(entry)).toEqual(before.entry);
+  await expect(front(entry)).toBeVisible();
+  expect(await liftedCount(page)).toBe(0);
+});
+
+test('Esc on a tab drag puts back the chips, the front tab and the row; while held the pane it leaves shows its next tab', async ({ page }) => {
+  const a = await openWord(page, 3);
+  const b = await openWord(page, 8);
+  const entry = paneWith(page, b);
+  const reader = readerPane(page);
+  await expect(entry.locator('.chip.front')).toHaveText(b);
+  const before = { entry: await boxOf(entry), reader: await boxOf(reader) };
+
+  await carry(page, await centre(chip(entry, b)), await inBand(reader, 'bottom'));
+  await expect(dragName(page)).toHaveText(b);
+  // b is in the air: the pane it leaves shows a, which will be in front once b is gone
+  await expect(entry.locator('.tab-content.front:not(.lifted)')).toHaveAttribute('data-place', a);
+  await expect(entry.locator('.tab-content.front:not(.lifted)')).toBeVisible();
+  await expect(chip(entry, b)).toBeHidden();
+
+  await page.keyboard.press('Escape');
+  await expect(dragName(page)).toHaveCount(0);
+  await expect(entry.locator('.tab-content.front')).toHaveAttribute('data-place', b);
+  await expect(entry.locator('.chip.front')).toHaveText(b);
+  await expect(entry.locator('.chip')).toHaveCount(2);
+  await expect(chip(entry, b)).toBeVisible();
+  await expect(page.locator('.chip-gap')).toHaveCount(0);
+  await expect(page.locator('.landing')).toBeHidden();
+  expect(await liftedCount(page)).toBe(0);
+  expect(await boxOf(entry)).toEqual(before.entry);
+  expect(await boxOf(reader)).toEqual(before.reader);
+  await page.mouse.up();
+  await expect(panes(page)).toHaveCount(2);
+  await expect(entry.locator('.chip.front')).toHaveText(b);
+});
+
+test('a chip moved along its own row is not a drag, however far', async ({ page }) => {
+  await openWord(page, 3);
+  const b = await openWord(page, 8);
+  const entry = paneWith(page, b);
+  const before = await boxOf(entry);
+  const at = await centre(chip(entry, b));
+  await page.mouse.move(at.x, at.y);
+  await page.mouse.down();
+  await page.mouse.move(at.x + 12, at.y, { steps: 4 });
+  await page.mouse.move(at.x - 12, at.y + 2, { steps: 4 });
+  await expect(dragName(page)).toHaveCount(0);
+  expect(await liftedCount(page)).toBe(0);
+  await expect(page.locator('.chip-gap')).toHaveCount(0);
+  await page.mouse.up();
+  expect(await boxOf(entry)).toEqual(before);
+  await expect(panes(page)).toHaveCount(2);
+  await expect(entry.locator('.chip.front')).toHaveText(b);
+});
+
+test('the click that ends a drag is not a click on what the pointer is over', async ({ page }) => {
+  const a = await openWord(page, 3);
+  const b = await openWord(page, 8);
+  const entry = paneWith(page, b);
+  await expect(entry.locator('.chip.front')).toHaveText(b);
+  const own = await centre(chip(entry, a));
+  // a is not in front. Dropped on itself, it is no click
+  await page.mouse.move(own.x, own.y);
+  await page.mouse.down();
+  await page.mouse.move(own.x, own.y + 80, { steps: 6 });
+  await expect(dragName(page)).toHaveText(a);
+  await page.mouse.move(own.x, own.y, { steps: 6 });
+  await page.mouse.up();
+  await expect(dragName(page)).toHaveCount(0);
+  await expect(entry.locator('.chip.front')).toHaveText(b);
+  // and so is a drag that Esc took back, let go over the chip it began on: the browser would send that click to the chip
+  await page.mouse.move(own.x, own.y);
+  await page.mouse.down();
+  await page.mouse.move(own.x, own.y + 80, { steps: 6 });
+  await expect(dragName(page)).toHaveText(a);
+  await page.keyboard.press('Escape');
+  await page.mouse.move(own.x, own.y, { steps: 6 });
+  await page.mouse.up();
+  await expect(entry.locator('.chip.front')).toHaveText(b);
+  // the next click is a click again
+  await chip(entry, a).click();
+  await expect(entry.locator('.chip.front')).toHaveText(a);
+});
+
+test('text reflows once per move: never while held, exactly once on a drop that resizes it, not at all when nothing lands', async ({ page }) => {
+  const first = await openWord(page, 3);
+  const entry = paneWith(page, first);
+  const reader = readerPane(page);
+  const readerTab = (await front(reader).getAttribute('data-tab')) ?? '';
+  const entryTab = (await front(entry).getAttribute('data-tab')) ?? '';
   await page.evaluate(() => {
     window.resized = [];
-    const watch = new ResizeObserver((entries) => { for (const e of entries) window.resized?.push(e.target); });
+    const watch = new ResizeObserver((entries) => { for (const e of entries) window.resized?.push((e.target as HTMLElement).dataset.tab ?? ''); });
     for (const content of document.querySelectorAll('.tab-content')) watch.observe(content);
   });
-  await settled(page);
+  // the first notification of an observer is its start; it is over when both tabs have reported
+  await expect.poll(() => page.evaluate(() => window.resized?.length ?? 0)).toBe(2);
   const forget = () => page.evaluate(() => { window.resized = []; });
-  /** How many times the text was resized: in all, and the most for any one tab's text. */
-  const count = () => page.evaluate(() => {
-    const seen = window.resized ?? [];
-    return { all: seen.length, most: Math.max(0, ...seen.map((el) => seen.filter((other) => other === el).length)) };
-  });
+  const count = (tab: string) => page.evaluate((id) => (window.resized ?? []).filter((seen) => seen === id).length, tab);
   const widthOfReader = async () => (await boxOf(front(reader))).width;
   const readerWidth = await widthOfReader();
 
-  // a pane moved to the reader's bottom: its width changes when it lands
+  // Esc, and a release over no drop: held away from where it began, the text never changes size, and nothing lands
+  for (const how of ['Esc', 'no drop'] as const) {
+    await forget();
+    await carry(page, await centre(entry.locator('.grip')), await inBand(reader, 'bottom'));
+    expect(await widthOfReader(), 'the text keeps the width it had').toBe(readerWidth);
+    const own = await boxOf(entry);
+    if (how === 'Esc') await page.keyboard.press('Escape');
+    else await page.mouse.move(own.x + own.width / 2, own.y + 200, { steps: 4 });
+    await page.mouse.up();
+    await afterNextFrame(page);
+    expect(await count(readerTab), `${how}: the reader`).toBe(0);
+    expect(await count(entryTab), `${how}: the entry`).toBe(0);
+  }
+
+  // a pane moved to the reader's bottom: both widths change, each once, and only when it lands
   await forget();
   await carry(page, await centre(entry.locator('.grip')), await inBand(reader, 'bottom'));
-  await settled(page);
-  expect((await count()).all, 'while the pane is held').toBe(0);
-  expect(await widthOfReader(), 'the text keeps the width it had').toBe(readerWidth);
+  await afterNextFrame(page);
+  expect(await count(readerTab), 'while the pane is held').toBe(0);
+  expect(await count(entryTab), 'while the pane is held').toBe(0);
   await page.mouse.up();
-  await settled(page);
-  expect((await count()).most, 'on letting go').toBeLessThanOrEqual(1);
-  const landed = await count();
-  await settled(page);
-  expect(await count()).toEqual(landed);
+  await expect.poll(() => count(readerTab), { message: 'the reader after it lands' }).toBe(1);
+  await expect.poll(() => count(entryTab), { message: 'the entry after it lands' }).toBe(1);
+  await afterNextFrame(page);
+  expect(await count(readerTab)).toBe(1);
+  expect(await count(entryTab)).toBe(1);
   expect(await widthOfReader()).not.toBe(readerWidth);
 
   // the same for a hairline: the panes are stacked now, so the line runs across and moves up and down
@@ -333,9 +448,13 @@ test('text reflows once per move: not while a pane or a hairline is held, at mos
   await page.mouse.move(at.x, at.y);
   await page.mouse.down();
   await page.mouse.move(at.x, at.y - 60, { steps: 6 });
-  await settled(page);
-  expect((await count()).all, 'while the line is held').toBe(0);
+  await afterNextFrame(page);
+  expect(await count(readerTab), 'while the line is held').toBe(0);
+  expect(await count(entryTab), 'while the line is held').toBe(0);
   await page.mouse.up();
-  await settled(page);
-  expect((await count()).most, 'on letting go').toBeLessThanOrEqual(1);
+  await expect.poll(() => count(readerTab)).toBe(1);
+  await expect.poll(() => count(entryTab)).toBe(1);
+  await afterNextFrame(page);
+  expect(await count(readerTab)).toBe(1);
+  expect(await count(entryTab)).toBe(1);
 });

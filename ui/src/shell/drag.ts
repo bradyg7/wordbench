@@ -3,7 +3,7 @@
 // system's file drop never sees them. This is only the pointer's side: it finds the drop (drop.ts), asks the workspace what
 // the arrangement would be (preview) and makes the move (drop); what is drawn is the window's, through DragView.
 import { make } from './dom';
-import { findDrop } from './drop';
+import { findDrop, sameDrop } from './drop';
 import type { PaneBox } from './drop';
 import type { Drop, Moving, PaneId, Preview, Side, Size, Workspace } from './workspace';
 
@@ -27,7 +27,7 @@ export interface DragView {
 }
 
 interface Press { pointer: number; x: number; y: number; moving: Moving; pane: PaneId; row: HTMLElement | null }
-interface Drag { pointer: number; moving: Moving; pane: PaneId; boxes: PaneBox[]; sides: Side[]; size: Size; name: HTMLElement; drop: Drop | null; key: string }
+interface Drag { pointer: number; moving: Moving; pane: PaneId; boxes: PaneBox[]; sides: Side[]; size: Size; name: HTMLElement; drop: Drop | null; shown: boolean }
 interface Resize { pointer: number; line: string; axis: 'x' | 'y'; origin: number; at: number; strip: HTMLElement }
 
 export function mountDrag(grid: HTMLElement, workspace: Workspace, view: DragView): void {
@@ -49,7 +49,7 @@ export function mountDrag(grid: HTMLElement, workspace: Workspace, view: DragVie
     const size = view.size();
     drag = {
       pointer: from.pointer, moving: from.moving, pane: from.pane, boxes: view.boxes(), sides: workspace.windowSides(from.moving, size), size,
-      name: make('div', 'drag-name', {}, view.nameOf(from.moving)), drop: null, key: '',
+      name: make('div', 'drag-name', {}, view.nameOf(from.moving)), drop: null, shown: false,
     };
     document.body.append(drag.name);
     capture(from.pointer);
@@ -67,15 +67,15 @@ export function mountDrag(grid: HTMLElement, workspace: Workspace, view: DragVie
       point: { x: e.clientX - origin.left, y: e.clientY - origin.top }, grid: drag.size, panes: drag.boxes,
       moving: drag.moving, ownPane: drag.pane, windowSides: drag.sides,
     });
-    const key = JSON.stringify(drop);
-    if (key === drag.key) return;
-    drag.key = key;
+    // only a change of drop is drawn again; this saves asking the workspace for a preview on every pixel and is not otherwise visible
+    if (drag.shown && sameDrop(drag.drop, drop)) return;
+    drag.shown = true;
     drag.drop = drop;
     view.show(drop ? workspace.preview(drag.moving, drop, drag.size) : null, drag.moving);
   };
 
   /** Letting go makes the drop (when there is one), or Esc puts everything back; the text then reflows once. */
-  const finish = (commit: boolean) => {
+  const finish = (commit: boolean, armClick: boolean) => {
     if (!drag) return;
     const done = drag;
     drag = null;
@@ -87,10 +87,10 @@ export function mountDrag(grid: HTMLElement, workspace: Workspace, view: DragVie
     view.freeze(false);
     if (commit && done.drop) workspace.drop(done.moving, done.drop, done.size);
     view.redraw();
-    justDragged = true;
+    justDragged = armClick;
   };
 
-  const endResize = () => {
+  const endResize = (armClick: boolean) => {
     if (!resize) return;
     const done = resize;
     resize = null;
@@ -99,7 +99,7 @@ export function mountDrag(grid: HTMLElement, workspace: Workspace, view: DragVie
     grid.classList.remove('resizing');
     view.freeze(false);
     view.redraw();
-    justDragged = true;
+    justDragged = armClick;
   };
 
   grid.addEventListener('pointerdown', (e) => {
@@ -144,17 +144,19 @@ export function mountDrag(grid: HTMLElement, workspace: Workspace, view: DragVie
       begin(press, e);
     } else if (drag && e.pointerId === drag.pointer) update(e);
   });
-  document.addEventListener('pointerup', (e) => {
+  /** The pointer is let go (commit) or taken away (cancel); a cancel is followed by no click. */
+  const end = (e: PointerEvent, commit: boolean) => {
     if (press && e.pointerId === press.pointer) press = null;
-    if (drag && e.pointerId === drag.pointer) finish(true);
-    if (resize && e.pointerId === resize.pointer) endResize();
+    if (drag && e.pointerId === drag.pointer) finish(commit, commit);
+    if (resize && e.pointerId === resize.pointer) endResize(commit);
+  };
+  document.addEventListener('pointerup', (e) => end(e, true));
+  document.addEventListener('pointercancel', (e) => end(e, false));
+  // Esc leaves the button down, so the click that follows its release is still not a click; any other key disarms it
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && drag) finish(false, true);
+    else justDragged = false;
   });
-  document.addEventListener('pointercancel', (e) => {
-    if (press && e.pointerId === press.pointer) press = null;
-    if (drag && e.pointerId === drag.pointer) finish(false);
-    if (resize && e.pointerId === resize.pointer) endResize();
-  });
-  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && drag) finish(false); });
   // the click that follows a drag is not a click on whatever the pointer is over
   document.addEventListener('click', (e) => {
     if (!justDragged) return;

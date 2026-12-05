@@ -367,50 +367,42 @@ export function createWorkspace(first: Spec): Workspace {
     };
   };
 
-  /** Makes the move, as the drop says, and tells where the moved thing landed; null when it would change nothing. */
-  const place = (moving: Moving, drop: Drop): Landing | null => {
-    const tab = moving.kind === 'tab' ? tabs.get(moving.tab) : undefined;
-    const from = moving.kind === 'pane' ? panes.get(moving.pane) : tab && paneOf(tab.id);
-    if (!from || (moving.kind === 'tab' && !tab)) return null;
-    if (panes.size === 1 && from.tabs.length === 1) return null;
-    const onto = drop.kind === 'window' ? undefined : panes.get(drop.pane);
-    if (drop.kind !== 'window' && !onto) return null;
-    // along its own row or body a tab only reorders (S5), and a pane cannot land on itself
-    if (onto === from && (drop.kind === 'row' || drop.kind === 'body' || moving.kind === 'pane')) return null;
-    if (onto === from && from.tabs.length === 1) return null;
-    const joinAt = (target: Pane) => Math.max(0, Math.min(drop.kind === 'row' ? drop.index : target.tabs.length, target.tabs.length));
+  /** Where in `target`'s tabs a join lands: the row's index, else the end. */
+  const joinAt = (drop: Drop, target: Pane) => Math.max(0, Math.min(drop.kind === 'row' ? drop.index : target.tabs.length, target.tabs.length));
 
-    if (moving.kind === 'pane') {
-      const front = tabs.get(from.front)!;
-      let landing: Landing;
-      if (drop.kind === 'edge' || drop.kind === 'window') {
-        detach(from.id);
-        if (drop.kind === 'edge') insertPane(drop.pane, drop.side, from);
-        else insertAtWindow(drop.side, from);
-        focused = from.id;
-        landing = { kind: 'pane', pane: from.id };
-      } else {
-        const target = onto!;
-        const at = joinAt(target);
-        const moved = from.tabs;
-        removePane(from.id);
-        target.tabs.splice(at, 0, ...moved);
-        target.front = front.id;
-        focused = target.id;
-        landing = { kind: 'row', pane: target.id, index: at };
-      }
-      front.touched = ++clock;
-      return landing;
+  /** A whole pane moved: to a side of a pane or of the window it keeps its id; onto a row or body its tabs join and it is gone. */
+  const placePane = (from: Pane, drop: Drop, onto: Pane | undefined): Landing => {
+    const front = tabs.get(from.front)!;
+    let landing: Landing;
+    if (drop.kind === 'edge' || drop.kind === 'window') {
+      detach(from.id);
+      if (drop.kind === 'edge') insertPane(drop.pane, drop.side, from);
+      else insertAtWindow(drop.side, from);
+      focused = from.id;
+      landing = { kind: 'pane', pane: from.id };
+    } else {
+      const target = onto!;
+      const at = joinAt(drop, target);
+      const moved = from.tabs;
+      removePane(from.id);
+      target.tabs.splice(at, 0, ...moved);
+      target.front = front.id;
+      focused = target.id;
+      landing = { kind: 'row', pane: target.id, index: at };
     }
+    front.touched = ++clock;
+    return landing;
+  };
 
-    const moved = tab!;
+  /** One tab moved out of its pane, which is removed when it was the last. */
+  const placeTab = (moved: Tab, from: Pane, drop: Drop, onto: Pane | undefined): Landing => {
     const index = from.tabs.indexOf(moved.id);
     from.tabs.splice(index, 1);
     if (from.tabs.length === 0) removePane(from.id);
     else if (from.front === moved.id) from.front = from.tabs[Math.min(index, from.tabs.length - 1)];
     if (drop.kind === 'row' || drop.kind === 'body') {
       const target = onto!;
-      const at = joinAt(target);
+      const at = joinAt(drop, target);
       add(target, moved, at);
       return { kind: 'row', pane: target.id, index: at };
     }
@@ -423,6 +415,20 @@ export function createWorkspace(first: Spec): Workspace {
     focused = made.id;
     moved.touched = ++clock;
     return { kind: 'pane', pane: made.id };
+  };
+
+  /** Makes the move, as the drop says, and tells where the moved thing landed; null when it would change nothing. */
+  const place = (moving: Moving, drop: Drop): Landing | null => {
+    const tab = moving.kind === 'tab' ? tabs.get(moving.tab) : undefined;
+    const from = moving.kind === 'pane' ? panes.get(moving.pane) : tab && paneOf(tab.id);
+    if (!from || (moving.kind === 'tab' && !tab)) return null;
+    if (panes.size === 1 && from.tabs.length === 1) return null;
+    const onto = drop.kind === 'window' ? undefined : panes.get(drop.pane);
+    if (drop.kind !== 'window' && !onto) return null;
+    // along its own row or body a tab only reorders (S5), and a pane cannot land on itself
+    if (onto === from && (drop.kind === 'row' || drop.kind === 'body' || moving.kind === 'pane')) return null;
+    if (onto === from && from.tabs.length === 1) return null;
+    return moving.kind === 'pane' ? placePane(from, drop, onto) : placeTab(tab!, from, drop, onto);
   };
 
   const tooSmall = (r: Rect, before?: Rect): boolean =>

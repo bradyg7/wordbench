@@ -316,7 +316,6 @@ export function mountWindow(root: HTMLElement, apps: App[], workspace: Workspace
 
   // ---- dragging: what is drawn while a pane or a tab is moved (the pointer's side is drag.ts) ----
 
-  const sizeNow = (): { width: number; height: number } => sizeOfGrid();
   const landing = make('div', 'landing');
   landing.hidden = true;
   grid.append(landing);
@@ -355,7 +354,14 @@ export function mountWindow(root: HTMLElement, apps: App[], workspace: Workspace
       if (content) lifted.push(content.content);
     }
     for (const el of lifted) el.classList.add('lifted');
-    if (!preview) return;
+    if (!preview) {
+      // no drop: every pane goes back where it really is, as a drop shown a moment ago moved them
+      for (const view of workspace.where(sizeOfGrid())) {
+        const drawn = paneEls.get(view.id);
+        if (drawn) placePane(drawn, view.rect);
+      }
+      return;
+    }
 
     for (const view of preview.panes) {
       const drawn = paneEls.get(view.id);
@@ -387,7 +393,7 @@ export function mountWindow(root: HTMLElement, apps: App[], workspace: Workspace
   const boxes = (): PaneBox[] => {
     const origin = grid.getBoundingClientRect();
     const relative = (box: DOMRect): Rect => ({ x: box.left - origin.left, y: box.top - origin.top, width: box.width, height: box.height });
-    return workspace.where(sizeNow()).flatMap((view) => {
+    return workspace.where(sizeOfGrid()).flatMap((view) => {
       const drawn = paneEls.get(view.id);
       if (!drawn) return [];
       return [{
@@ -415,10 +421,10 @@ export function mountWindow(root: HTMLElement, apps: App[], workspace: Workspace
   };
 
   mountDrag(grid, workspace, {
-    size: sizeNow,
+    size: sizeOfGrid,
     boxes,
     nameOf: (moving) => {
-      const views = workspace.where(sizeNow());
+      const views = workspace.where(sizeOfGrid());
       const tab = moving.kind === 'tab'
         ? views.flatMap((view) => view.tabs).find((candidate) => candidate.id === moving.tab)
         : views.find((view) => view.id === moving.pane)?.tabs.find((candidate) => candidate.front);
@@ -428,7 +434,7 @@ export function mountWindow(root: HTMLElement, apps: App[], workspace: Workspace
     freeze,
     settle: (moving) => {
       if (moving.kind === 'tab') { flushSpot(moving.tab); return; }
-      for (const tab of workspace.where(sizeNow()).find((view) => view.id === moving.pane)?.tabs ?? []) flushSpot(tab.id);
+      for (const tab of workspace.where(sizeOfGrid()).find((view) => view.id === moving.pane)?.tabs ?? []) flushSpot(tab.id);
     },
     redraw: () => render(),
   });

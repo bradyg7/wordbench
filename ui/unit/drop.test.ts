@@ -2,7 +2,7 @@
 // window. Panes are plain boxes here: a 1001 by 600 grid of two panes side by side, each with a 34 px row.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { BAND_MAX, findDrop, WINDOW_BAND } from '../src/shell/drop.ts';
+import { BAND_MAX, findDrop, sameDrop, WINDOW_BAND } from '../src/shell/drop.ts';
 import type { DropQuery, PaneBox } from '../src/shell/drop.ts';
 import type { Moving, Side } from '../src/shell/workspace.ts';
 
@@ -78,6 +78,15 @@ test('a band along the grid\'s own edge means a new column or row across the who
   assert.deepEqual(ask(8, 3, all), { kind: 'window', side: 'top' });
 });
 
+test('on an exact tie the side listed first (left, right, top, bottom) wins', () => {
+  assert.deepEqual(ask(50, 34 + 50), { kind: 'edge', pane: 1, side: 'left' }, 'left and top, 50 px from each');
+  assert.deepEqual(ask(450, 34 + 50), { kind: 'edge', pane: 1, side: 'right' }, 'right and top');
+  assert.deepEqual(ask(50, 550), { kind: 'edge', pane: 1, side: 'left' }, 'left and bottom');
+  assert.deepEqual(ask(450, 550), { kind: 'edge', pane: 1, side: 'right' }, 'right and bottom');
+  assert.deepEqual(ask(5, 5, { windowSides: ALL }), { kind: 'window', side: 'left' }, 'the grid\'s corner');
+  assert.deepEqual(ask(995.5, 5.5, { windowSides: ALL }), { kind: 'window', side: 'right' }, 'right and top of the grid: 5.5 each');
+});
+
 test('a window edge the workspace does not offer is answered by the pane under the pointer', () => {
   assert.deepEqual(ask(5, 300, { windowSides: ['top', 'bottom', 'right'] }), { kind: 'edge', pane: 1, side: 'left' });
   assert.deepEqual(ask(20, 5, { windowSides: [] }), { kind: 'row', pane: 1, index: 0 });
@@ -108,4 +117,17 @@ test('a tab over another pane means that pane\'s row, edges and body, as a pane 
   assert.deepEqual(ask(250, 300, tab), { kind: 'body', pane: 1 });
   assert.deepEqual(ask(250, 570, tab), { kind: 'edge', pane: 1, side: 'bottom' });
   assert.deepEqual(ask(100, 15, tab), { kind: 'row', pane: 1, index: 1 });
+});
+
+test('two drops are the same place only when everything that is drawn for them is the same', () => {
+  assert.equal(sameDrop(null, null), true);
+  assert.equal(sameDrop(null, { kind: 'body', pane: 1 }), false);
+  assert.equal(sameDrop({ kind: 'body', pane: 1 }, { kind: 'body', pane: 1 }), true);
+  assert.equal(sameDrop({ kind: 'body', pane: 1 }, { kind: 'body', pane: 2 }), false);
+  assert.equal(sameDrop({ kind: 'row', pane: 1, index: 1 }, { kind: 'row', pane: 1, index: 1 }), true);
+  assert.equal(sameDrop({ kind: 'row', pane: 1, index: 1 }, { kind: 'row', pane: 1, index: 2 }), false);
+  assert.equal(sameDrop({ kind: 'edge', pane: 1, side: 'left' }, { kind: 'edge', pane: 1, side: 'left' }), true);
+  assert.equal(sameDrop({ kind: 'edge', pane: 1, side: 'left' }, { kind: 'edge', pane: 1, side: 'right' }), false);
+  assert.equal(sameDrop({ kind: 'window', side: 'top' }, { kind: 'window', side: 'top' }), true);
+  assert.equal(sameDrop({ kind: 'window', side: 'top' }, { kind: 'edge', pane: 1, side: 'top' }), false);
 });

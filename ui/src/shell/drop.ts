@@ -35,11 +35,16 @@ export interface DropQuery {
 
 const inside = (r: Rect, p: Point): boolean => p.x >= r.x && p.x < r.x + r.width && p.y >= r.y && p.y < r.y + r.height;
 
-/** The side whose distance is the smallest of those under their limit, the nearer winning at a corner. */
-function nearest(candidates: [Side, number, number][]): Side | null {
-  let best: [Side, number] | null = null;
-  for (const [side, distance, limit] of candidates) if (distance < limit && (!best || distance < best[1])) best = [side, distance];
-  return best ? best[0] : null;
+interface Reach { side: Side; distance: number; limit: number }
+
+/**
+ * The side the pointer is nearest to, among those it is within the limit of. On an exact tie the side listed first wins
+ * (left, right, top, bottom: the strict comparison keeps the earlier one), so a corner always answers the same way.
+ */
+function nearest(reaches: Reach[]): Side | null {
+  let best: Reach | null = null;
+  for (const reach of reaches) if (reach.distance < reach.limit && (!best || reach.distance < best.distance)) best = reach;
+  return best ? best.side : null;
 }
 
 /**
@@ -52,10 +57,10 @@ export function findDrop(q: DropQuery): Drop | null {
   if (p.x < 0 || p.y < 0 || p.x >= q.grid.width || p.y >= q.grid.height) return null;
 
   const edge = nearest([
-    ['left', p.x, q.windowSides.includes('left') ? WINDOW_BAND : 0],
-    ['right', q.grid.width - p.x, q.windowSides.includes('right') ? WINDOW_BAND : 0],
-    ['top', p.y, q.windowSides.includes('top') ? WINDOW_BAND : 0],
-    ['bottom', q.grid.height - p.y, q.windowSides.includes('bottom') ? WINDOW_BAND : 0],
+    { side: 'left', distance: p.x, limit: q.windowSides.includes('left') ? WINDOW_BAND : 0 },
+    { side: 'right', distance: q.grid.width - p.x, limit: q.windowSides.includes('right') ? WINDOW_BAND : 0 },
+    { side: 'top', distance: p.y, limit: q.windowSides.includes('top') ? WINDOW_BAND : 0 },
+    { side: 'bottom', distance: q.grid.height - p.y, limit: q.windowSides.includes('bottom') ? WINDOW_BAND : 0 },
   ]);
   if (edge) return { kind: 'window', side: edge };
 
@@ -75,11 +80,21 @@ export function findDrop(q: DropQuery): Drop | null {
   const across = Math.min(BAND_MAX, body.width / 4);
   const down = Math.min(BAND_MAX, body.height / 4);
   const side = nearest([
-    ['left', p.x - body.x, across],
-    ['right', body.x + body.width - p.x, across],
-    ['top', p.y - body.y, down],
-    ['bottom', body.y + body.height - p.y, down],
+    { side: 'left', distance: p.x - body.x, limit: across },
+    { side: 'right', distance: body.x + body.width - p.x, limit: across },
+    { side: 'top', distance: p.y - body.y, limit: down },
+    { side: 'bottom', distance: body.y + body.height - p.y, limit: down },
   ]);
   if (side) return { kind: 'edge', pane: box.id, side };
   return own ? null : { kind: 'body', pane: box.id };
+}
+
+/** The same place, as far as what is drawn goes. */
+export function sameDrop(a: Drop | null, b: Drop | null): boolean {
+  if (!a || !b) return a === b;
+  if (a.kind !== b.kind) return false;
+  if (a.kind === 'window' && b.kind === 'window') return a.side === b.side;
+  if (a.kind === 'edge' && b.kind === 'edge') return a.pane === b.pane && a.side === b.side;
+  if (a.kind === 'row' && b.kind === 'row') return a.pane === b.pane && a.index === b.index;
+  return a.kind === 'body' && b.kind === 'body' && a.pane === b.pane;
 }
