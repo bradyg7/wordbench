@@ -16,11 +16,12 @@ button { font: inherit; color: inherit; }
 .pane.focus .row { background: var(--accent-soft); }
 
 .row { flex: 0 0 34px; display: flex; align-items: center; gap: var(--space-1); padding: 0 var(--space-1); border-bottom: 1px solid var(--line); background: var(--sunken); min-width: 0; }
-.grip { flex: 0 0 20px; height: 24px; display: grid; place-items: center; color: var(--muted); }
+.grip { flex: 0 0 20px; height: 24px; display: grid; place-items: center; color: var(--muted); cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
+.grip:hover { color: var(--fg); }
 .grip svg { width: 12px; height: 16px; fill: currentColor; }
 .chips { flex: 1; min-width: 0; display: flex; align-items: center; gap: var(--space-1); overflow-x: auto; scrollbar-width: none; }
 .chips::-webkit-scrollbar { display: none; }
-.chip { flex: 0 0 auto; display: flex; align-items: center; height: 26px; border: 1px solid var(--line); border-radius: 6px; background: var(--sunken); }
+.chip { flex: 0 0 auto; display: flex; align-items: center; height: 26px; border: 1px solid var(--line); border-radius: 6px; background: var(--sunken); touch-action: none; user-select: none; -webkit-user-select: none; }
 .chip.front { background: var(--surface); border-color: var(--accent); }
 .chip-name { min-width: 24px; max-width: 160px; height: 24px; padding: 0 var(--space-1) 0 var(--space-2); border: 0; background: transparent; font: var(--type-small); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
 .chip-x, .ib { width: 24px; height: 24px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 6px; background: transparent; color: var(--muted); cursor: pointer; }
@@ -64,3 +65,19 @@ button { font: inherit; color: inherit; }
 .goto .kind { color: var(--muted); }
 .goto a { display: inline-flex; align-items: center; min-height: 24px; color: var(--accent); font: var(--type-small-strong); text-decoration: none; }
 .goto a:hover { text-decoration: underline; }
+
+/* Dragging (S3): the dragged thing is only its name under the pointer, its own text hidden, and the space it will land in
+   is blank: no outline, no tint. Panes jump to the arrangement a drop would make. */
+.grid.dragging { cursor: grabbing; user-select: none; -webkit-user-select: none; }
+.pane.lifted, .pane.lifted .tab-content, .tab-content.lifted { visibility: hidden; }
+.chip.lifted { display: none; }
+.landing { position: absolute; background: var(--surface); }
+.landing[hidden] { display: none; }
+.chip-gap { flex: 0 0 64px; height: 24px; }
+.drag-name { position: fixed; left: 0; top: 0; z-index: 20; max-width: 220px; padding: 3px var(--space-3); border: 1px solid var(--accent); border-radius: 6px; background: var(--surface); box-shadow: 0 4px 12px rgba(0, 0, 0, 0.16); font: var(--type-small); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; user-select: none; -webkit-user-select: none; }
+
+/* The line between two panes is 1 px (the grid's own colour showing through); the strip over it is about 8 px, invisible until pointed at. */
+.hairline { position: absolute; z-index: 2; touch-action: none; user-select: none; -webkit-user-select: none; }
+.hairline[data-axis="x"] { cursor: col-resize; }
+.hairline[data-axis="y"] { cursor: row-resize; }
+.hairline:hover, .hairline.active { background: var(--accent-soft); }

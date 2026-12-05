@@ -4,17 +4,20 @@
 // counts as a change to anything watching, and a pane the person did not touch must see none.
 import type { App, OpenRequest } from './content';
 import { make } from './dom';
+import { mountDrag } from './drag';
+import type { PaneBox } from './drop';
 import { BACK, CAME_FROM, CLOSE, FORWARD, GRIP } from './icons';
 import { showMenu } from './menu';
 import { menuItems } from './menuplan';
 import type { Choice } from './menuplan';
 import { mountStrip } from './strip';
 import { READER } from './workspace';
-import type { AppId, PaneId, PaneView, Spec, TabId, TabView, Workspace } from './workspace';
+import type { AppId, Moving, PaneId, PaneView, Preview, Rect, Spec, TabId, TabView, Workspace } from './workspace';
 
 interface ChipEls { chip: HTMLElement; name: HTMLButtonElement; label: string; front: boolean; closable: boolean }
 interface PaneEls {
   pane: HTMLElement;
+  row: HTMLElement;
   chips: HTMLElement;
   cameFromButton: HTMLButtonElement;
   backButton: HTMLButtonElement;
@@ -27,11 +30,17 @@ interface PaneEls {
   stepsKey: string;
 }
 interface ContentEls { content: HTMLElement; place: string; front: boolean }
+/** The grab strip over a hairline, and what was last written to it. */
+interface LineEls { strip: HTMLElement; key: string }
+/** About 8 px wide around the 1 px line (Q36). */
+const STRIP_REACH = 4;
+const rectCss = (r: Rect) => `left:${r.x}px;top:${r.y}px;width:${r.width}px;height:${r.height}px`;
 
 export function mountWindow(root: HTMLElement, apps: App[], workspace: Workspace): void {
   const appById = new Map(apps.map((app) => [app.id, app]));
   const paneEls = new Map<PaneId, PaneEls>();
   const contentEls = new Map<TabId, ContentEls>();
+  const lineEls = new Map<string, LineEls>();
 
   const strip = make('nav', 'strip', { 'aria-label': 'Apps' });
   const grid = make('div', 'grid');
@@ -151,7 +160,7 @@ export function mountWindow(root: HTMLElement, apps: App[], workspace: Workspace
   const makePane = (view: PaneView): PaneEls => {
     const pane = make('section', 'pane', { 'data-pane': String(view.id) });
     const row = make('div', 'row');
-    const grip = make('span', 'grip');
+    const grip = make('span', 'grip', { title: 'Move pane', 'aria-label': 'Move pane', role: 'img' });
     grip.innerHTML = GRIP;
     const chips = make('div', 'chips', { role: 'tablist' });
     const cameFromButton = make('button', 'ib', { type: 'button' });
@@ -163,7 +172,7 @@ export function mountWindow(root: HTMLElement, apps: App[], workspace: Workspace
     const stage = make('div', 'stage');
     pane.append(row, stage);
     grid.append(pane);
-    return { pane, chips, cameFromButton, backButton, forwardButton, stage, chipEls: new Map(), rect: '', focused: false, cameFromKey: '', stepsKey: '' };
+    return { pane, row, chips, cameFromButton, backButton, forwardButton, stage, chipEls: new Map(), rect: '', focused: false, cameFromKey: '', stepsKey: '' };
   };
 
   const makeChip = (tab: TabView): ChipEls => {
@@ -258,8 +267,7 @@ export function mountWindow(root: HTMLElement, apps: App[], workspace: Workspace
       let drawn = paneEls.get(view.id);
       if (!drawn) { drawn = makePane(view); paneEls.set(view.id, drawn); }
 
-      const rect = `left:${view.rect.x}px;top:${view.rect.y}px;width:${view.rect.width}px;height:${view.rect.height}px`;
-      if (drawn.rect !== rect) { drawn.pane.style.cssText = rect; drawn.rect = rect; }
+      placePane(drawn, view.rect);
       if (drawn.focused !== view.focused) { drawn.pane.classList.toggle('focus', view.focused); drawn.focused = view.focused; }
 
       drawChips(drawn, view, labels);
@@ -271,10 +279,159 @@ export function mountWindow(root: HTMLElement, apps: App[], workspace: Workspace
         // a new place is a fresh element, so the app's listeners on the old one never pile up
         if (content && content.place !== tab.place) { content.content.remove(); contentEls.delete(tab.id); content = undefined; }
         if (!content) { content = makeContent(tab, drawn); contentEls.set(tab.id, content); }
+        else if (content.content.parentElement !== drawn.stage) {
+          // a moved tab keeps its element, so its text is never redrawn; moving a node can reset its scroll, so the spot is set again
+          drawn.stage.append(content.content);
+          content.content.scrollTop = tab.spot;
+        }
         if (content.front !== tab.front) { content.content.classList.toggle('front', tab.front); content.front = tab.front; }
       }
     }
+    drawLines();
   };
+
+  /** The grab strips over the hairlines: a strip is made once and follows its line. */
+  const drawLines = () => {
+    const lines = workspace.hairlines(sizeOfGrid());
+    const live = new Set(lines.map((line) => line.id));
+    for (const [id, drawn] of lineEls) if (!live.has(id)) { drawn.strip.remove(); lineEls.delete(id); }
+    for (const line of lines) {
+      let drawn = lineEls.get(line.id);
+      if (!drawn) {
+        const strip = make('div', 'hairline', { 'data-hairline': line.id });
+        grid.append(strip);
+        drawn = { strip, key: '' };
+        lineEls.set(line.id, drawn);
+      }
+      const across = line.axis === 'x';
+      const key = `${line.axis}|${line.rect.x}|${line.rect.y}|${line.rect.width}|${line.rect.height}`;
+      if (drawn.key === key) continue;
+      drawn.key = key;
+      drawn.strip.dataset.axis = line.axis;
+      drawn.strip.style.cssText = across
+        ? `left:${line.rect.x - STRIP_REACH}px;top:${line.rect.y}px;width:${line.rect.width + 2 * STRIP_REACH}px;height:${line.rect.height}px`
+        : `left:${line.rect.x}px;top:${line.rect.y - STRIP_REACH}px;width:${line.rect.width}px;height:${line.rect.height + 2 * STRIP_REACH}px`;
+    }
+  };
+
+  // ---- dragging: what is drawn while a pane or a tab is moved (the pointer's side is drag.ts) ----
+
+  const sizeNow = (): { width: number; height: number } => sizeOfGrid();
+  const landing = make('div', 'landing');
+  landing.hidden = true;
+  grid.append(landing);
+  /** What the last `show` changed, so the next one puts it back first. */
+  let lifted: HTMLElement[] = [];
+  let gap: HTMLElement | null = null;
+  let fronts: ContentEls[] = [];
+
+  /** A pane's element at a rect, written only when the rect is not already what was last written. */
+  function placePane(drawn: PaneEls, r: Rect): void {
+    const css = rectCss(r);
+    if (drawn.rect !== css) { drawn.pane.style.cssText = css; drawn.rect = css; }
+  }
+
+  const paneOfTab = (tab: TabId): PaneId | null => {
+    const pane = contentEls.get(tab)?.content.closest<HTMLElement>('[data-pane]');
+    return pane ? Number(pane.dataset.pane) : null;
+  };
+
+  const show = (preview: Preview | null, moving: Moving | null) => {
+    for (const el of lifted) el.classList.remove('lifted');
+    lifted = [];
+    gap?.remove();
+    gap = null;
+    landing.hidden = true;
+    for (const drawn of fronts) drawn.content.classList.toggle('front', drawn.front);
+    fronts = [];
+    let liftedPane: PaneEls | undefined;
+    if (moving?.kind === 'pane') {
+      liftedPane = paneEls.get(moving.pane);
+      if (liftedPane) lifted.push(liftedPane.pane);
+    } else if (moving) {
+      const chip = [...paneEls.values()].map((drawn) => drawn.chipEls.get(moving.tab)).find((drawn) => drawn);
+      const content = contentEls.get(moving.tab);
+      if (chip) lifted.push(chip.chip);
+      if (content) lifted.push(content.content);
+    }
+    for (const el of lifted) el.classList.add('lifted');
+    if (!preview) return;
+
+    for (const view of preview.panes) {
+      const drawn = paneEls.get(view.id);
+      if (drawn && drawn !== liftedPane) placePane(drawn, view.rect);
+    }
+    const there = preview.landing;
+    const landed = preview.panes.find((view) => view.id === there.pane);
+    if (there.kind === 'pane' && landed) {
+      landing.hidden = false;
+      landing.style.cssText = rectCss(landed.rect);
+    } else if (there.kind === 'row') {
+      const chips = paneEls.get(there.pane)?.chips;
+      if (chips) {
+        gap = make('span', 'chip-gap');
+        chips.insertBefore(gap, chips.children[there.index] ?? null);
+      }
+    }
+    // the pane a tab leaves shows the tab that will be in front once it is gone
+    const leaving = moving?.kind === 'tab' ? paneOfTab(moving.tab) : null;
+    const left = preview.panes.find((view) => view.id === leaving);
+    if (moving?.kind === 'tab' && left) {
+      for (const tab of left.tabs) {
+        const drawn = contentEls.get(tab.id);
+        if (drawn && tab.id !== moving.tab && drawn.front !== tab.front) { drawn.content.classList.toggle('front', tab.front); fronts.push(drawn); }
+      }
+    }
+  };
+
+  const boxes = (): PaneBox[] => {
+    const origin = grid.getBoundingClientRect();
+    const relative = (box: DOMRect): Rect => ({ x: box.left - origin.left, y: box.top - origin.top, width: box.width, height: box.height });
+    return workspace.where(sizeNow()).flatMap((view) => {
+      const drawn = paneEls.get(view.id);
+      if (!drawn) return [];
+      return [{
+        id: view.id, rect: view.rect, tabCount: view.tabs.length,
+        row: relative(drawn.row.getBoundingClientRect()),
+        chips: [...drawn.chips.children].map((chip) => relative(chip.getBoundingClientRect())),
+      }];
+    });
+  };
+
+  /** Every tab's text keeps the size it has, so nothing reflows while panes move; freeing it reflows once. */
+  const freeze = (on: boolean) => {
+    const els = [...contentEls.values()].map((drawn) => drawn.content);
+    if (!on) {
+      for (const el of els) for (const property of ['width', 'height', 'right', 'bottom']) el.style.removeProperty(property);
+      return;
+    }
+    const sizes = els.map((el) => [el, el.offsetWidth, el.offsetHeight] as const);
+    for (const [el, width, height] of sizes) {
+      el.style.right = 'auto';
+      el.style.bottom = 'auto';
+      el.style.width = `${width}px`;
+      el.style.height = `${height}px`;
+    }
+  };
+
+  mountDrag(grid, workspace, {
+    size: sizeNow,
+    boxes,
+    nameOf: (moving) => {
+      const views = workspace.where(sizeNow());
+      const tab = moving.kind === 'tab'
+        ? views.flatMap((view) => view.tabs).find((candidate) => candidate.id === moving.tab)
+        : views.find((view) => view.id === moving.pane)?.tabs.find((candidate) => candidate.front);
+      return tab ? labelOf(tab) : '';
+    },
+    show,
+    freeze,
+    settle: (moving) => {
+      if (moving.kind === 'tab') { flushSpot(moving.tab); return; }
+      for (const tab of workspace.where(sizeNow()).find((view) => view.id === moving.pane)?.tabs ?? []) flushSpot(tab.id);
+    },
+    redraw: () => render(),
+  });
 
   workspace.subscribe(render);
   new ResizeObserver(render).observe(grid);
