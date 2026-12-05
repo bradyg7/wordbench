@@ -1,7 +1,8 @@
 # The frame: how things share the window
 
 **State:** **accepted** (the person, 2026-12-04, after play 5 and rounds 7–8); decided as map issue #63's answer
-(2026-12-02). Next: its *what must be true* items, then the shell's tickets · **Prototype:** run `node design/features/frame/prototype/data.mjs` once (with `WB_STUDY_DIR` set to an empty
+(2026-12-02). Its *what must be true* items (F1–F27) and the shell's tickets (S1–S10) are drafted (2026-12-05), for
+the person to check and agree · **Prototype:** run `node design/features/frame/prototype/data.mjs` once (with `WB_STUDY_DIR` set to an empty
 scratch folder and `WB_BIBLE_DB` to the database; it writes `data.js`, which is generated and not kept in git), then
 open `prototype/index.html` in a browser (prototype 2: a grid of panes built by dragging); `prototype/shapes.html` is
 prototype 1 (three shapes) · Nothing here is built yet. · **Map issue:**
@@ -148,6 +149,41 @@ Written as the grilling answers them, newest last.
   the pointer. Pulled off the row, it becomes an ordinary drag to anywhere in the grid. **Tabs are chips**, each
   plainly its own; their text is never grayed or hidden; the front one stands out by its fill and edge.
 
+### Round 9, what must be true (the person, 2026-12-04)
+
+- **Named states (Q45):** [one reader], [reader and entry beside], [several panes], [pane of several tabs],
+  [crowded row], [small pane], [full screen], [trail list open]; added to the glossary with the person's go-ahead.
+- **The arrangement is kept per computer (Q47)**, in the app's own settings, not the study folder.
+- **The frame's actions get commands (Q48)**, reachable from a terminal (`wb do`, which already sends a line to the
+  running app) and from the command bar once it is designed (X-6), as long as their tests stay quick. The old command
+  box's window commands are replaced (round 10 sets the list).
+- **Everything by keyboard (Q49, F25):** Ctrl+Tab and Ctrl+Shift+Tab switch tabs, Ctrl+W closes one,
+  Ctrl+Shift+PgUp/PgDn move one, F6 moves between panes, Send to's picture works with the arrows and Enter (the way
+  that is not dragging, WCAG 2.5.7).
+- **Resizing reflows once, on letting go (Q50)**; checked at play.
+- **The shell tells apps which entries are in front (Q51)**; the reader's underlining is built and proven with the
+  Bible app.
+- **The strip drags to any edge, and hiding it is a setting (Q52, F26)**, in a late ticket.
+- **Switching themes recolours every pane at once, and nothing moves (Q53, F27)**; the picker is the Settings app's.
+- Q46 (when the installed app switches to the new shell) is asked again in round 10.
+
+### Round 10 (the person, 2026-12-04 and 2026-12-05)
+
+- **Side by side until the new window replaces the old (Q46, Q54).** The shell is built and merged, hidden while it
+  holds only its test app. Once the Bible app has moved in (its own grill, prototype and acceptance, then built to fill
+  the shell's tab-content seam in place of the test app), a release adds "Try the new window" in Settings; each app
+  that moves in shows there. The new window becomes the default, and the old window's code is deleted, only when every
+  current feature has moved in. Daily study never loses an app. Features are tested together as each pair exists in
+  the shell; the test app stands in for apps not yet in.
+- **The frame's commands act only on what has focus (Q55)**, one short line each, from `wb do "…"` and, once
+  designed, the command bar: `tab next|prev|left|right|close|reopen`, `pane next|prev`, `move left|right|top|bottom`
+  (the focused pane to that window edge), `layout <halves|thirds|wide|stack|quarters> [left|middle|right|top-left|…]`
+  (position words name a box, never another pane), `full` and `full off`, `strip left|right|top|bottom|hide|show`, and
+  `window` (prints the arrangement as text). No moving next to another pane by command: with two Notebooks or two
+  pages of one name it would have to guess or ask; dragging and Send to (by keyboard too, F25) do it. Revisited when
+  the command bar is designed (X-6).
+- **Themes by command too (Q56):** `theme <name>`, `theme dark`, `theme light`.
+
 ## The answer (map issue #63, 2026-12-02)
 
 How things share the window, as the person played it in prototype 2:
@@ -267,9 +303,272 @@ The person kept to the shell; gripes with features (the entry, the page) wait fo
 
 ## What must be true
 
-Not written yet. Written once the person marks the frame accepted, before the shell's tickets are cut (the main flow:
-accepted, then what must be true, then tickets), from *The answer* and *Carried to the build* above. #69, which this
-waited on, is answered (2026-12-02).
+**Draft (2026-12-04), for the person to check.** Written from *The answer* and *Carried to the build*; the person checks
+and rewrites the first four lines of each; the builder fills the last line. The bracketed states are proposed for
+[the glossary's named states](../../../GLOSSARY.md#named-states) and are added there only with the person's go-ahead.
+Every item has all seven feel qualities; *You feel* names those most at risk. Items that need an app (a word, a verse)
+are proven first with the shell's test app and again when the Bible app moves in (#69, Q4).
+
+### Opening and going
+
+**F1. Open a word beside the text**
+> **You see before:** [one reader]
+> **You do:** click a word
+> **You see after:** [reader and entry beside]: the word's entry in a new pane right of the reader; the text is not
+> replaced and keeps its spot
+> **You feel:** Instant; Steady (the reader does not redraw)
+> — *for the builder:* **on disk** · **`wb`** · **proven by**
+
+**F2. Open another word**
+> **You see before:** [reader and entry beside]
+> **You do:** click another word, or the same word again
+> **You see after:** [pane of several tabs]: a new tab in the pane beside, in front; the earlier entries stay
+> **You feel:** Instant; Steady
+> — *for the builder:* **on disk** · **`wb`** · **proven by**
+
+**F3. Follow a link inside an entry or a page**
+> **You see before:** [pane of several tabs], a page or entry in front
+> **You do:** click a verse link, page link or word link in it
+> **You see after:** a new tab in the same pane, just after the one it came from, in front, with ↖ pointing back
+> (a setting makes links open in place or beside instead)
+> **You feel:** Clear (↖ shows where it came from)
+> — *for the builder:* **on disk** · **`wb`** · **proven by**
+
+**F4. Go somewhere in place, and come back**
+> **You see before:** any tab
+> **You do:** pick a chapter, a page from a list or an entry from an A–Z; then ←, then →
+> **You see after:** the same tab shows the new place; ← returns to the exact spot it left (scroll included); →
+> goes forward again
+> **You feel:** Steady (the spot is exact)
+> — *for the builder:* **on disk** · **`wb`** · **proven by**
+
+**F5. Ask where to open**
+> **You see before:** any tab with a link or word
+> **You do:** right-click it (or right-click ← or →)
+> **You see after:** a small menu inside the pane, each choice an icon and one to three words: New tab, Here, Beside,
+> New pane (New reader, for a verse); in [small pane], icons only, named on hover
+> **You feel:** Clear; Familiar
+> — *for the builder:* **on disk** · **`wb`** · **proven by**
+
+**F6. Open an app from the strip**
+> **You see before:** any grid
+> **You do:** click an app in the strip; right-click it for a new one
+> **You see after:** that app's tab comes to the front where it is, or opens beside the focused pane if none is open;
+> a right-click's "New one" always opens another
+> **You feel:** Instant
+> — *for the builder:* **on disk** · **`wb`** · **proven by**
+
+### Arranging
+
+**F7. Move a pane by its grip**
+> **You see before:** [several panes]
+> **You do:** drag a pane's grip onto another pane's left, right, top or bottom edge, or the window's edge
+> **You see after:** while dragging, the pane is only its name under the pointer and the others make room live, with
+> no outline; dropped, it fills the space that opened; text reflows once, not on every frame
+> **You feel:** Instant (the space follows the pointer); Steady (no ghost of the old text)
+> — *for the builder:* **on disk** · **`wb`** · **proven by**
+
+**F8. Drop where a split will not fit**
+> **You see before:** [small pane]
+> **You do:** drag a pane or tab onto its edge
+> **You see after:** the edge offers no split; the pane's row shows a space among its chips, and the drop joins its
+> tabs there. No message, no refusal
+> **You feel:** Clear
+> — *for the builder:* **on disk** · **`wb`** · **proven by**
+
+**F9. Pick a layout**
+> **You see before:** [several panes]
+> **You do:** drag a pane to the window's very top edge, point at one box of a layout, let go
+> **You see after:** the layouts (halves, thirds, wide, a wide one with two stacked, quarters) show; the box under the
+> pointer lights; the pane lands in that box and the others fill the rest in their order
+> **You feel:** Clear (the box lit is the box it lands in)
+> — *for the builder:* **on disk** · **`wb`** · **proven by**
+
+**F10. Move one tab to another pane**
+> **You see before:** [pane of several tabs] and another pane
+> **You do:** drag a tab's chip off its row onto another pane's edge, body or row
+> **You see after:** on an edge it becomes a pane of its own; on the body it joins at the end; on the row it joins
+> between the chips the pointer was between
+> **You feel:** Instant
+> — *for the builder:* **on disk** · **`wb`** · **proven by**
+
+**F11. Reorder tabs in a row**
+> **You see before:** [pane of several tabs]
+> **You do:** drag a chip along its row
+> **You see after:** the chip stays on the bar and follows the pointer; the others slide aside; let go, it keeps its
+> new place and is in front. Nothing else in the pane moves; no text is selected
+> **You feel:** Instant; Familiar (as a browser's tabs)
+> — *for the builder:* **on disk** · **`wb`** · **proven by**
+
+**F12. See and pick every tab**
+> **You see before:** [crowded row]
+> **You do:** click the count; pick a tab, or drag one up or down, or out into the grid
+> **You see after:** the list opens inside the pane under its row, as wide as the pane; a pick brings that tab to the
+> front and closes the list; a drag reorders, or moves the tab as F10
+> **You feel:** Clear (no tab seems lost)
+> — *for the builder:* **on disk** · **`wb`** · **proven by**
+
+**F13. Resize panes**
+> **You see before:** [several panes]
+> **You do:** drag the hairline between two panes
+> **You see after:** the grab strip lights on hover; the panes resize with the pointer, never below the smallest size
+> **You feel:** Instant; Steady (no reflow lag)
+> — *for the builder:* **on disk** · **`wb`** · **proven by**
+
+**F14. Send a pane somewhere without dragging**
+> **You see before:** [several panes]
+> **You do:** click a pane's Send-to icon, then a place in the picture
+> **You see after:** a picture of the person's own grid, every pane's edges and middle clickable, named on hover; the
+> pane moves there as if dragged
+> **You feel:** Clear
+> — *for the builder:* **on disk** · **`wb`** · **proven by**
+
+**F15. Full screen, and back**
+> **You see before:** [several panes]
+> **You do:** click full screen (or Ctrl+Enter); then Esc, or click an app in the strip
+> **You see after:** [full screen]: that tab fills the window; Esc puts everything back exactly; an app clicked ends
+> full screen first, then opens as F6
+> **You feel:** Steady (back exactly as it was)
+> — *for the builder:* **on disk** · **`wb`** · **proven by**
+
+### Closing and the trail
+
+**F16. Close a tab, and get it back**
+> **You see before:** [pane of several tabs]
+> **You do:** click a chip's ✕; then Ctrl+Shift+T
+> **You see after:** the tab is gone and the others are not redrawn; Ctrl+Shift+T reopens it where it was, at its spot,
+> with its ← → steps
+> **You feel:** Forgiving
+> — *for the builder:* **on disk** · **`wb`** · **proven by**
+
+**F17. Close a pane of several tabs**
+> **You see before:** [pane of several tabs]
+> **You do:** click the pane's ✕
+> **You see after:** "Close all?" inside the pane, with "Don't ask again"; yes closes them all (each one reopenable).
+> The last reader cannot be closed: its ✕ is not shown
+> **You feel:** Forgiving
+> — *for the builder:* **on disk** · **`wb`** · **proven by**
+
+**F18. Reopen from the trail's list**
+> **You see before:** [trail list open]
+> **You do:** click an entry; or its Send-to icon and a place; or drag the entry into the grid
+> **You see after:** a click reopens it where it was; Send to's picture opens beside the list, level with the entry,
+> and the list stays until a place is picked; a drag fades the list and drops as F10
+> **You feel:** Clear
+> — *for the builder:* **on disk** · **`wb`** · **proven by**
+
+**F19. Open the trail as a tab**
+> **You see before:** [trail list open]
+> **You do:** click the list's tab icon
+> **You see after:** the trail opens as a tab in the focused pane, listing what was closed, newest first; it acts as
+> F18's list
+> **You feel:** checked at play
+> — *for the builder:* **on disk** · **`wb`** · **proven by**
+
+### Everywhere
+
+**F20. Drag any list item into the grid**
+> **You see before:** a list that opens things (the Notebook's page list, an A–Z, search results)
+> **You do:** drag an item (no grip) into the grid
+> **You see after:** it opens there as a new tab, as F10; a click still goes there in place (F4)
+> **You feel:** Familiar
+> — *for the builder:* **on disk** · **`wb`** · **proven by**
+
+**F21. Scroll a tab**
+> **You see before:** a tab longer than its pane
+> **You do:** scroll, or point at the pane's right edge
+> **You see after:** a thin thumb shows only while scrolling or at the right edge, on the pane's own space; no old
+> scroll bar anywhere
+> **You feel:** checked at play
+> — *for the builder:* **on disk** · **`wb`** · **proven by**
+
+**F22. Switch tabs**
+> **You see before:** [pane of several tabs]
+> **You do:** click another chip
+> **You see after:** that tab is in front at its own spot, at once
+> **You feel:** Instant (no lag switching, the person's play 3)
+> — *for the builder:* **on disk** · **`wb`** · **proven by**
+
+**F23. Leave and come back**
+> **You see before:** any grid
+> **You do:** close Wordbench and open it again
+> **You see after:** exactly as left: the grid, each pane's tabs and order, which is in front, each tab's spot and its
+> ← → steps
+> **You feel:** Steady
+> — *for the builder:* **on disk** · **`wb`** · **proven by**
+
+**F24. Drag with touch**
+> **You see before:** [several panes], on a touch screen
+> **You do:** F7, F9, F10, F11 and F13 with a finger
+> **You see after:** each as with the mouse
+> **You feel:** Familiar (touch as good as the mouse)
+> — *for the builder:* **on disk** · **`wb`** · **proven by**
+
+**F25. Everything by keyboard**
+> **You see before:** [several panes], [pane of several tabs]
+> **You do:** Ctrl+Tab / Ctrl+Shift+Tab; Ctrl+Shift+PgUp / PgDn; Ctrl+W; F6; Send to by arrows and Enter
+> **You see after:** the next or last tab in front; the tab moved one place; the tab closed (reopenable); the focus in
+> the next pane, plainly shown; the pane moved to the place picked
+> **You feel:** Familiar; Readable (the focus always visible)
+> — *for the builder:* **on disk** · **`wb`** · **proven by**
+
+**F26. Move or hide the strip**
+> **You see before:** any grid, the strip on the left
+> **You do:** drag the strip to the right, top or bottom edge; or hide it in Settings
+> **You see after:** the strip on that edge with its own space, never over the text; hidden, the panes take its space
+> **You feel:** Steady
+> — *for the builder:* **on disk** · **`wb`** · **proven by**
+
+**F27. Change the theme**
+> **You see before:** [several panes]
+> **You do:** pick another theme (light or dark)
+> **You see after:** every pane, the strip and the chips recoloured at once; nothing moves, reflows or loses its spot
+> **You feel:** Steady
+> — *for the builder:* **on disk** · **`wb`** · **proven by**
+
+### Seams the shell's tests cross
+
+In [`/codebase-design`](../../../docs/agents/how-work-is-done.md#the-main-flow)'s words. Draft, for round 1.
+
+- **The workspace** (a deep module, plain TypeScript, no screen): everything about the arrangement. Its interface is a
+  few commands (open, go, step, drop, close, reopen, resize, full screen) and one query (where each pane is, for a
+  window size). Behind it: splitting, joining at a place, the layouts, the smallest size and the join when a split
+  will not fit, each tab's ← → and ↖, the closed list. Most items are proven here, by unit tests at this seam
+  (`ui/unit`), fast and without a window.
+- **Finding the drop** (a small module beside it): from the pointer and where the panes are, which place a drop
+  means (an edge, a body, a spot in a row, a layout box). Unit-tested at its own seam.
+- **The tab content** (a real seam, two adapters): what an app gives the shell for a tab: draw a place into the
+  pane, its label, and asking the shell to open something (beside, a new tab, here). Adapters: the shell's test app
+  (now) and each app as it moves in, the Bible app first.
+- **Keeping the arrangement** (a real seam, two adapters): save and load the workspace. Adapters: the real store and
+  an in-memory one for tests.
+- **The window** (the screen): draws the workspace, redrawing only what changed. Proven through the window by
+  Playwright specs (Chromium and `msedge`), and by `measure/` for Instant (under 0.1 s with the CPU slowed 4×), no
+  redraw of the panes not touched, and text that reflows once per move.
+
+## Tickets
+
+**Draft (2026-12-05), for the person to agree.** Tracer bullets: each one ends in something that runs in the new
+window and is tested on its own; built one at a time on `feature/frame` in Main, in this order. A ticket is done when
+every item it names passes on synthetic scratch data at desktop and phone widths, through the seams above: unit tests
+at the workspace and drop seams (`ui/unit`), Playwright specs through the window (Chromium and `msedge`), and
+`measure/` for Instant and for panes not touched never redrawing. The shell stays hidden (Q54) through all of them.
+
+| Ticket | Items | What | Blocked by | What proves it | State |
+|---|---|---|---|---|---|
+| S1 | F1, F2, F3, F6, F16, F22 | The skeleton: the workspace module, the window drawing it, the strip, the tab-content seam with the shell's test app; open beside, a new tab, a link as a tab, switching chips, closing and Ctrl+Shift+T | none | Unit tests on the workspace (open, close, reopen where it was); a spec that opens, switches and closes; `measure/` shows the panes not touched never redraw and a click answers under 0.1 s | |
+| S2 | F4, F5 | Going in place with ← → to the exact spot, ↖ back to where a tab came from; the right-click menu inside its pane, icons only in [small pane] | S1 | Unit tests on each tab's steps; a spec on ← → keeping the scroll spot and the menu staying inside a small pane | |
+| S3 | F7, F8, F10, F13 | Dragging: the drop-finding module, a pane by its grip, a tab off its row, the space opening live with no outline, the join when a split will not fit, hairlines and resizing that reflows once on letting go | S1 | Unit tests on finding the drop and on the smallest size; specs driving real pointer drags (`measure/real-drag.mjs`); a check that text reflows once per move | |
+| S4 | F9, F14 | Layouts at the window's top edge, the box under the pointer as the place; Send to's picture of the grid | S3 | Unit tests on each layout and box; specs on picking a box and on Send to | |
+| S5 | F11, F12 | Tabs as chips: reorder along the row as a browser does, the count and the tab list inside the pane, reordering in the list | S3 | A spec on reordering (no selection, nothing else moving) and on the list staying inside its pane | |
+| S6 | F15, F17 | Full screen and back exactly; an app click ends it first; "Close all?" inside the pane, with its setting; the last reader kept | S1 | Unit tests on full screen and closing; a spec on Esc restoring the grid exactly | |
+| S7 | F18, F19, F20 | The trail's list: reopen where it was, Send to beside the list, entries and any list's items dragged into the grid; the trail as a tab | S3, S4 | A spec on each way to reopen; one list item dragged in from the test app | |
+| S8 | F23 | Keeping the arrangement, per computer, in the app's settings: the real store and an in-memory one | S1 | Unit tests through the in-memory store; a spec that closes and reopens the window exactly as left | |
+| S9 | F25, F27 (`theme` lines) | Everything by keyboard; the frame's command lines through `wb do` and the `window` print (Q55, Q56) | S4, S5, S6 | Unit tests on each line at the workspace seam; one spec that `wb do` reaches the shell; specs driving the keys | |
+| S10 | F21, F24, F26, F27 | The thin scroll thumb, touch as the mouse, moving and hiding the strip, switching themes with nothing moving | S3, S5 | Specs with touch, at phone width, and on a theme switch causing no layout shift | |
+
+Not the shell's tickets: the Bible app moving in (its own design first; it also proves F1–F3 and the reader's
+underlining, Q51, against the real reader) and the "Try the new window" setting that comes with it (Q54).
 
 ## Out of scope / later
 
