@@ -9,16 +9,20 @@ const chips = (pane: Locator) => pane.locator('.chip');
 const front = (pane: Locator) => pane.locator('.tab-content.front');
 const word = (page: Page, n: number) => page.locator('.reading .w').nth(n);
 
+declare global {
+  interface Window { keptReaderNodes?: Node[] }
+}
+
 /** Keeps every text node of the reader, to show later that the same nodes are still in the page. */
 const keepReaderNodes = (page: Page) => page.evaluate(() => {
   const walk = document.createTreeWalker(document.querySelector('.reading')!, NodeFilter.SHOW_TEXT);
   const kept: Node[] = [];
   for (let n = walk.nextNode(); n; n = walk.nextNode()) kept.push(n);
-  (window as unknown as { kept: Node[] }).kept = kept;
+  window.keptReaderNodes = kept;
   return kept.length;
 });
 const readerNodesUntouched = (page: Page) => page.evaluate(() => {
-  const kept = (window as unknown as { kept: Node[] }).kept;
+  const kept = window.keptReaderNodes ?? [];
   const walk = document.createTreeWalker(document.querySelector('.reading')!, NodeFilter.SHOW_TEXT);
   const now: Node[] = [];
   for (let n = walk.nextNode(); n; n = walk.nextNode()) now.push(n);
@@ -52,14 +56,18 @@ test('a word opens its entry beside the reader, another as a tab, a link after i
   await expect(beside.locator('.chip.front')).toHaveText(second);
   await expect(beside.getByRole('tab', { name: first })).toBeVisible();
 
+  // from a tab that is not the last in its pane, so appending at the end would be seen
+  await beside.getByRole('tab', { name: first }).click();
+  await expect(beside.locator('.chip.front')).toHaveText(first);
   const link = front(beside).locator('li', { hasText: 'A page:' }).getByRole('link');
   const linked = (await link.textContent()) ?? '';
   await link.click();
   await expect(beside.locator('.chip.front')).toHaveText(linked);
-  const back = beside.getByRole('button', { name: `Came from ${second}` });
+  await expect(chips(beside)).toHaveText([first, linked, second]);
+  const back = beside.getByRole('button', { name: `Came from ${first}` });
   await expect(back).toBeVisible();
   await back.click();
-  await expect(beside.locator('.chip.front')).toHaveText(second);
+  await expect(beside.locator('.chip.front')).toHaveText(first);
 
   expect(await readerNodesUntouched(page)).toBe(true);
 });

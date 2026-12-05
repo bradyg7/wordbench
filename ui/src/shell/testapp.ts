@@ -71,9 +71,9 @@ const reader: App = {
     into.classList.add('reading');
     into.append(make('h2', '', {}, place));
     const next = sequence(hash(place));
-    for (let p = 0; p < 8; p++) {
+    for (let p = 0; p < 14; p++) {
       const para = make('p');
-      for (let i = 0; i < 30; i++) {
+      for (let i = 0; i < 40; i++) {
         const w = make('span', 'w', {}, madeUpWord(next));
         para.append(w, ' ');
       }
