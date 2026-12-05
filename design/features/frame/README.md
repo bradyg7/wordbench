@@ -552,20 +552,25 @@ In [`/codebase-design`](../../../docs/agents/how-work-is-done.md#the-main-flow)'
 - **Keeping the arrangement** (a real seam, two adapters): save and load the workspace. Adapters: the real store and
   an in-memory one for tests.
 - **The window** (the screen): draws the workspace, redrawing only what changed. Proven through the window by
-  Playwright specs (Chromium and `msedge`), and by `measure/` for Instant (under 0.1 s with the CPU slowed 4×), no
-  redraw of the panes not touched, and text that reflows once per move.
+  Playwright specs (Chromium and `msedge`), including no redraw of the panes not touched and text that reflows once
+  per move; and, once for the whole frame after S10, by `measure/frame.mjs` for Instant (under 0.1 s with the CPU
+  slowed 4×) (the person, 2026-12-05).
 
 ## Tickets
 
 **Agreed by the person (2026-12-05), as drafted; not to be started until the person says so.** Tracer bullets: each one ends in something that runs in the new
 window and is tested on its own; built one at a time on `feature/frame` in Main, in this order. A ticket is done when
 every item it names passes on synthetic scratch data at desktop and phone widths, through the seams above: unit tests
-at the workspace and drop seams (`ui/unit`), Playwright specs through the window (Chromium and `msedge`), and
-`measure/` for Instant and for panes not touched never redrawing. The shell stays hidden (Q54) through all of them.
+at the workspace and drop seams (`ui/unit`), and Playwright specs through the window (Chromium and `msedge`),
+which also check that panes not touched are never redrawn. **Changed by the person, 2026-12-05:** no ticket gates on
+a millisecond timing or on 20 local runs. After S10, the whole frame gets one `measure/frame.mjs` run for Instant and
+one run of the weekly flake job on `feature/frame`, 20 times over its new specs, before it merges
+([CODING_STANDARDS.md](../../../CODING_STANDARDS.md), "A new test is stable" and "Speed is checked once per
+feature"). The shell stays hidden (Q54) through all of them.
 
 | Ticket | Items | What | Blocked by | What proves it | State |
 |---|---|---|---|---|---|
-| S1 | F1, F2, F3, F6, F16, F22 | The skeleton: the workspace module, the window drawing it, the strip, the tab-content seam with the shell's test app; open beside, a new tab, a link as a tab, switching chips, closing and Ctrl+Shift+T | none | Unit tests on the workspace (open, close, reopen where it was); a spec that opens, switches and closes; `measure/` shows the panes not touched never redraw and a click answers under 0.1 s | built, in review (feature/frame) |
+| S1 | F1, F2, F3, F6, F16, F22 | The skeleton: the workspace module, the window drawing it, the strip, the tab-content seam with the shell's test app; open beside, a new tab, a link as a tab, switching chips, closing and Ctrl+Shift+T | none | Unit tests on the workspace (open, close, reopen where it was); a spec that opens, switches and closes, and shows the panes not touched never redraw (the 0.1 s timing moves to the frame's end, 2026-12-05) | built, in review (feature/frame) |
 | S2 | F4, F5 | Going in place with ← → to the exact spot, ↖ back to where a tab came from; the right-click menu inside its pane, icons only in [small pane] | S1 | Unit tests on each tab's steps; a spec on ← → keeping the scroll spot and the menu staying inside a small pane | |
 | S3 | F7, F8, F10, F13 | Dragging: the drop-finding module, a pane by its grip, a tab off its row, the space opening live with no outline, the join when a split will not fit, hairlines and resizing that reflows once on letting go | S1 | Unit tests on finding the drop and on the smallest size; specs driving real pointer drags (`measure/real-drag.mjs`); a check that text reflows once per move | |
 | S4 | F9, F14 | Layouts at the window's top edge, the box under the pointer as the place; Send to's picture of the grid | S3 | Unit tests on each layout and box; specs on picking a box and on Send to | |
