@@ -1,0 +1,56 @@
+/* The shell's look: the tokens of ui/tokens.css, the prototype's accepted shape (design/features/frame/prototype). */
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: var(--bg); color: var(--fg); font: var(--type-body); }
+button { font: inherit; color: inherit; }
+#shell { position: fixed; inset: 0; display: flex; }
+
+/* The strip has its own space, so it never covers the text. */
+.strip { flex: 0 0 44px; display: flex; flex-direction: column; align-items: center; gap: var(--space-1); padding: var(--space-2) 0; border-right: 1px solid var(--line); background: var(--bg); }
+.app { width: 36px; height: 36px; display: grid; place-items: center; padding: 0; border: 0; border-radius: var(--radius-control); background: transparent; color: var(--muted); cursor: pointer; }
+.app:hover { background: var(--accent-soft); color: var(--fg); }
+.app svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+
+/* The grid: panes sit on the line colour, so the gap between two of them is the hairline. */
+.grid { position: relative; flex: 1; min-width: 0; min-height: 0; background: var(--line); }
+.pane { position: absolute; display: flex; flex-direction: column; overflow: hidden; background: var(--surface); }
+.pane.focus .row { background: var(--accent-soft); }
+
+/* A pane's one slim row */
+.row { flex: 0 0 32px; display: flex; align-items: center; gap: var(--space-1); padding: 0 var(--space-1); border-bottom: 1px solid var(--line); background: var(--sunken); min-width: 0; }
+.grip { flex: 0 0 20px; height: 24px; display: grid; place-items: center; color: var(--muted); }
+.grip svg { width: 12px; height: 16px; fill: currentColor; }
+.chips { flex: 1; min-width: 0; display: flex; align-items: center; gap: var(--space-1); overflow-x: auto; scrollbar-width: none; }
+.chips::-webkit-scrollbar { display: none; }
+.chip { flex: 0 0 auto; display: flex; align-items: center; height: 24px; border: 1px solid var(--line); border-radius: 6px; background: var(--sunken); }
+.chip.front { background: var(--surface); border-color: var(--accent); }
+.chip-name { max-width: 160px; height: 22px; padding: 0 var(--space-1) 0 var(--space-2); border: 0; background: transparent; font: var(--type-small); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
+.chip-x, .ib { width: 24px; height: 24px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 6px; background: transparent; color: var(--muted); cursor: pointer; }
+.chip-x { width: 22px; height: 22px; }
+.chip-x:hover, .ib:hover { background: var(--accent-soft); color: var(--fg); }
+.chip-x svg, .ib svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.ib { margin-left: auto; }
+.ib[hidden] { display: none; }
+
+/* A tab not in front stays alive and hidden, so its spot is kept and switching draws nothing. */
+.stage { position: relative; flex: 1; min-height: 0; }
+.tab-content { position: absolute; inset: 0; overflow: auto; padding: var(--space-3) var(--space-5) var(--space-6); visibility: hidden; scrollbar-width: none; }
+.tab-content::-webkit-scrollbar { display: none; }
+.tab-content.front { visibility: visible; }
+
+.tab-content h2 { margin: 0 0 var(--space-2); font: var(--type-heading); }
+.tab-content .meta { margin: 0 0 var(--space-3); color: var(--muted); font: var(--type-small); }
+.reading p, .page p { margin: 0 0 var(--space-3); font: var(--type-read-desk); }
+.w { cursor: pointer; border-radius: 3px; }
+.w:hover { background: var(--accent-soft); }
+.links { margin: var(--space-3) 0 0; padding: 0; list-style: none; font: var(--type-body); }
+.links li { padding: var(--space-1) 0; }
+.links .kind { color: var(--muted); }
+.links a { color: var(--accent); font: var(--type-body-strong); text-decoration: none; }
+.links a:hover { text-decoration: underline; }
+@media (max-width: 600px) { .reading p, .page p { font: var(--type-read-phone); } .tab-content { padding: var(--space-3) var(--space-3) var(--space-6); } }
+
+/* The right-click menu on an app in the strip */
+.menu { position: fixed; z-index: 10; min-width: 150px; padding: var(--space-1); border: 1px solid var(--line); border-radius: var(--radius-control); background: var(--surface); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.16); }
+.menu-item { width: 100%; display: flex; align-items: center; gap: var(--space-2); padding: var(--space-2) var(--space-3); border: 0; border-radius: 6px; background: transparent; font: var(--type-small); text-align: left; cursor: pointer; }
+.menu-item:hover, .menu-item:focus-visible { background: var(--accent-soft); }
+.menu-item svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; color: var(--muted); }

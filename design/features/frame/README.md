@@ -184,6 +184,15 @@ Written as the grilling answers them, newest last.
   the command bar is designed (X-6).
 - **Themes by command too (Q56):** `theme <name>`, `theme dark`, `theme light`.
 
+### S1 build calls (the lead, 2026-12-05)
+
+- **Hidden (Q54):** the shell is its own page, `ui/shell.html`, with its code under `ui/src/shell/`; it is not in the build's inputs, so the installed app cannot reach it, and nothing in the current window changed.
+- **The pane beside (F1, F2):** made once to the right of the reader's pane, then reused for every later word from that reader, even after other tabs join it; if it is closed, the next word makes it again.
+- **A link (F3):** opens as a new tab in the same pane, just after the tab it came from, in front; ↖ on it brings that tab forward while it is still open; ↖ to the exact spot and ← → are S2, and the setting that opens links in place or beside is later.
+- **The strip (F6):** a click brings the app's most recently fronted tab forward where it is, or opens it beside the focused pane; a right-click offers one choice, "New one", which always opens another beside the focused pane, and closes on Esc or a click elsewhere.
+- **Closing (F16):** a chip's ✕ closes that tab and redraws nothing else; a pane whose last tab closes is removed and its neighbour takes the space; Ctrl+Shift+T reopens the last closed tab in its pane at its old place, else as a new pane on the same side of the same neighbour, else beside the focused pane, in front, at its spot, with its origin remembered; the closed list lives in the workspace and nothing is kept on disk until S8; the last reader shows no ✕ and cannot be closed.
+- **The row (F22):** a click on a chip brings that tab to the front at its own spot at once; chips show only when a pane holds more than one tab; the row is one slim line with the grip drawn (not draggable until S3) and a ✕ on each chip; the count, Send to, full screen and the pane's ✕ are later tickets.
+
 ## The answer (map issue #63, 2026-12-02)
 
 How things share the window, as the person played it in prototype 2:
@@ -317,14 +326,14 @@ are proven first with the shell's test app and again when the Bible app moves in
 > **You see after:** [reader and entry beside]: the word's entry in a new pane right of the reader; the text is not
 > replaced and keeps its spot
 > **You feel:** Instant; Steady (the reader does not redraw)
-> — *for the builder:* **on disk** · **`wb`** · **proven by**
+> — *for the builder:* **on disk** nothing in S1; the arrangement is kept in S8 · **`wb`** none in S1; the frame's commands come in S9 (Q55), whose `window` prints the arrangement a word makes; opening a word is the app's own click · **proven by** `ui/unit/workspace.test.ts` ("a word opens its entry in a new pane to the right of the reader, which keeps its tab (F1)"); `ui/tests/frame-skeleton.spec.ts` (webkit-desktop, webkit-phone, chromium-editor) ("a word opens its entry beside the reader, another word as a tab, and a link as a tab after its origin; the reader is not redrawn": the reader's text nodes are the same nodes after); `measure/frame.mjs` ("F1 open a word beside": under 0.1 s with the CPU slowed 4×, nothing changed in the reader)
 
 **F2. Open another word**
 > **You see before:** [reader and entry beside]
 > **You do:** click another word, or the same word again
 > **You see after:** [pane of several tabs]: a new tab in the pane beside, in front; the earlier entries stay
 > **You feel:** Instant; Steady
-> — *for the builder:* **on disk** · **`wb`** · **proven by**
+> — *for the builder:* **on disk** nothing in S1; the arrangement is kept in S8 · **`wb`** none in S1; S9's `window` prints the pane and its tabs; opening a word is the app's own click · **proven by** `ui/unit/workspace.test.ts` ("the pane beside is made once, then reused for every later word, even after other tabs join it (F2)", "when the pane beside is closed, the next word makes it again", "readers in one pane share the pane beside it; a reader in its own pane gets a pane of its own beside it"); the same spec (second word, and the same word again, as tabs in the pane beside); `measure/frame.mjs` ("F2 open another word as a tab")
 
 **F3. Follow a link inside an entry or a page**
 > **You see before:** [pane of several tabs], a page or entry in front
@@ -332,7 +341,7 @@ are proven first with the shell's test app and again when the Bible app moves in
 > **You see after:** a new tab in the same pane, just after the one it came from, in front, with ↖ pointing back
 > (a setting makes links open in place or beside instead)
 > **You feel:** Clear (↖ shows where it came from)
-> — *for the builder:* **on disk** · **`wb`** · **proven by**
+> — *for the builder:* **on disk** nothing in S1; the arrangement is kept in S8 · **`wb`** none in S1; opening a link is the app's own click, and S9's `window` prints the pane's tabs · **proven by** `ui/unit/workspace.test.ts` ("a link opens a new tab in the same pane, just after the one it came from, in front, remembering it (F3)", "the tab it came from is not offered once that tab is closed, and is again when it is reopened"); `ui/tests/frame-skeleton.spec.ts` (webkit-desktop, webkit-phone, chromium-editor) ("a verse-style link, a page link and a word link each open as a new tab in the same pane"; ↖ shown and clicked in the first spec); `measure/frame.mjs` ("F3 follow a link as a tab")
 
 **F4. Go somewhere in place, and come back**
 > **You see before:** any tab
@@ -356,7 +365,7 @@ are proven first with the shell's test app and again when the Bible app moves in
 > **You see after:** that app's tab comes to the front where it is, or opens beside the focused pane if none is open;
 > a right-click's "New one" always opens another
 > **You feel:** Instant
-> — *for the builder:* **on disk** · **`wb`** · **proven by**
+> — *for the builder:* **on disk** nothing in S1; the arrangement is kept in S8 · **`wb`** none in S1; Q55's list has no line that opens an app, so S9 or the command bar (X-6) decides it; S9's `window` prints the result · **proven by** `ui/unit/workspace.test.ts` ("clicking an app in the strip brings its most recently fronted tab forward where it is, and focuses its pane (F6)", "an app with no tab open opens as a new pane to the right of the focused pane (F6)", "\"New one\" always opens another, in a new pane to the right of the focused pane (F6)"); `ui/tests/frame-skeleton.spec.ts` (webkit-desktop, webkit-phone, chromium-editor) ("the strip fronts an app that is open and opens one beside the focused pane that is not; \"New one\" always opens another": the menu closes on Esc and on a click elsewhere); `measure/frame.mjs` ("F6 open an app from the strip", "F6 bring an open app forward")
 
 ### Arranging
 
@@ -439,7 +448,7 @@ are proven first with the shell's test app and again when the Bible app moves in
 > **You see after:** the tab is gone and the others are not redrawn; Ctrl+Shift+T reopens it where it was, at its spot,
 > with its ← → steps
 > **You feel:** Forgiving
-> — *for the builder:* **on disk** · **`wb`** · **proven by**
+> — *for the builder:* **on disk** nothing in S1; the arrangement is kept in S8 · **`wb`** S9: `tab close` and `tab reopen` (Q55) · **proven by** `ui/unit/workspace.test.ts` ("closing a front tab brings its neighbour forward; the other tabs are as they were (F16)", "Ctrl+Shift+T brings the last closed tab back in its pane at its old place, in front, at its spot, with its origin (F16)", "tabs reopen last closed first, each where it was", "a pane whose last tab closes is removed and its neighbour takes the space (F16)", "a closed pane comes back as a new pane on the same side of the same neighbour (F16)", "a pane that sat on a neighbour's left comes back on its left (F16)", "a pane's tabs closed one by one come back into one pane, in order", "the last reader cannot be closed, and says so in its view; another reader can"); `ui/tests/frame-skeleton.spec.ts` (webkit-desktop, webkit-phone, chromium-editor) ("a chip's close removes that tab, and Ctrl+Shift+T brings it back where it was, at its spot, with its origin"); `measure/frame.mjs` ("F16 close a tab", "F16 reopen it (Ctrl+Shift+T)"). The third reopen case (the neighbour gone too, so beside the focused pane) cannot happen through closing alone, since a neighbour closed later is brought back first; it is built and is proven when S3's dragging can remove a pane without closing it
 
 **F17. Close a pane of several tabs**
 > **You see before:** [pane of several tabs]
@@ -487,7 +496,7 @@ are proven first with the shell's test app and again when the Bible app moves in
 > **You do:** click another chip
 > **You see after:** that tab is in front at its own spot, at once
 > **You feel:** Instant (no lag switching, the person's play 3)
-> — *for the builder:* **on disk** · **`wb`** · **proven by**
+> — *for the builder:* **on disk** nothing in S1; the arrangement is kept in S8 · **`wb`** S9: `tab next`, `tab prev`, `tab left`, `tab right` (Q55) · **proven by** `ui/unit/workspace.test.ts` ("switching a chip puts that tab in front and focuses its pane, and no other pane changes (F22)", "a tab keeps its scroll spot while another is in front, and a switch tells the window"); `ui/tests/frame-skeleton.spec.ts` (webkit-desktop, webkit-phone, chromium-editor) ("clicking a chip puts that tab in front at its own scroll spot, without redrawing the others"); `measure/frame.mjs` ("F22 switch tabs")
 
 **F23. Leave and come back**
 > **You see before:** any grid
@@ -556,7 +565,7 @@ at the workspace and drop seams (`ui/unit`), Playwright specs through the window
 
 | Ticket | Items | What | Blocked by | What proves it | State |
 |---|---|---|---|---|---|
-| S1 | F1, F2, F3, F6, F16, F22 | The skeleton: the workspace module, the window drawing it, the strip, the tab-content seam with the shell's test app; open beside, a new tab, a link as a tab, switching chips, closing and Ctrl+Shift+T | none | Unit tests on the workspace (open, close, reopen where it was); a spec that opens, switches and closes; `measure/` shows the panes not touched never redraw and a click answers under 0.1 s | |
+| S1 | F1, F2, F3, F6, F16, F22 | The skeleton: the workspace module, the window drawing it, the strip, the tab-content seam with the shell's test app; open beside, a new tab, a link as a tab, switching chips, closing and Ctrl+Shift+T | none | Unit tests on the workspace (open, close, reopen where it was); a spec that opens, switches and closes; `measure/` shows the panes not touched never redraw and a click answers under 0.1 s | built, in review (feature/frame) |
 | S2 | F4, F5 | Going in place with ← → to the exact spot, ↖ back to where a tab came from; the right-click menu inside its pane, icons only in [small pane] | S1 | Unit tests on each tab's steps; a spec on ← → keeping the scroll spot and the menu staying inside a small pane | |
 | S3 | F7, F8, F10, F13 | Dragging: the drop-finding module, a pane by its grip, a tab off its row, the space opening live with no outline, the join when a split will not fit, hairlines and resizing that reflows once on letting go | S1 | Unit tests on finding the drop and on the smallest size; specs driving real pointer drags (`measure/real-drag.mjs`); a check that text reflows once per move | |
 | S4 | F9, F14 | Layouts at the window's top edge, the box under the pointer as the place; Send to's picture of the grid | S3 | Unit tests on each layout and box; specs on picking a box and on Send to | |
