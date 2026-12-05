@@ -1,8 +1,8 @@
 # The frame: how things share the window
 
 **State:** **accepted** (the person, 2026-12-04, after play 5 and rounds 7–8); decided as map issue #63's answer
-(2026-12-02). Its *what must be true* items (F1–F27) and the shell's tickets (S1–S10) are drafted (2026-12-05), for
-the person to check and agree · **Prototype:** run `node design/features/frame/prototype/data.mjs` once (with `WB_STUDY_DIR` set to an empty
+(2026-12-02). Its *what must be true* items (F1–F27) are drafted and the shell's tickets (S1–S10) agreed (the person,
+2026-12-05); building waits for the person's word · **Prototype:** run `node design/features/frame/prototype/data.mjs` once (with `WB_STUDY_DIR` set to an empty
 scratch folder and `WB_BIBLE_DB` to the database; it writes `data.js`, which is generated and not kept in git), then
 open `prototype/index.html` in a browser (prototype 2: a grid of panes built by dragging); `prototype/shapes.html` is
 prototype 1 (three shapes) · Nothing here is built yet. · **Map issue:**
@@ -548,7 +548,7 @@ In [`/codebase-design`](../../../docs/agents/how-work-is-done.md#the-main-flow)'
 
 ## Tickets
 
-**Draft (2026-12-05), for the person to agree.** Tracer bullets: each one ends in something that runs in the new
+**Agreed by the person (2026-12-05), as drafted; not to be started until the person says so.** Tracer bullets: each one ends in something that runs in the new
 window and is tested on its own; built one at a time on `feature/frame` in Main, in this order. A ticket is done when
 every item it names passes on synthetic scratch data at desktop and phone widths, through the seams above: unit tests
 at the workspace and drop seams (`ui/unit`), Playwright specs through the window (Chromium and `msedge`), and
