@@ -4,9 +4,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { placeHeld } from '../src/shell/reorder.ts';
-import type { Span } from '../src/shell/reorder.ts';
+import type { Extent } from '../src/shell/reorder.ts';
 
-const ROW: Span[] = [0, 1, 2, 3].map((i) => ({ start: 30 + i * 84, size: 80 }));
+const ROW: Extent[] = [0, 1, 2, 3].map((i) => ({ start: 30 + i * 84, size: 80 }));
 const BOUNDS = { min: 30, max: 362 };
 
 test('a held item that has not moved lands where it was, and nothing slides', () => {
@@ -49,7 +49,7 @@ test('the others slide by the held item\'s length plus the gap, towards where it
 });
 
 test('the gap is read from the layout: from the item after, or from the item before for the last', () => {
-  const wide: Span[] = [{ start: 10, size: 50 }, { start: 70, size: 50 }, { start: 130, size: 50 }];
+  const wide: Extent[] = [{ start: 10, size: 50 }, { start: 70, size: 50 }, { start: 130, size: 50 }];
   const span = { min: 10, max: 180 };
   assert.deepEqual(placeHeld(wide, 0, 70, span).slides, [0, -60, 0], 'a gap of 10: 50 + 10');
   assert.deepEqual(placeHeld(wide, 2, -70, span).slides, [0, 60, 0], 'the last item reads the gap before it');
@@ -67,18 +67,18 @@ test('held against an end it lands at that end, even when its centre is short of
   assert.equal(placeHeld(ROW, 1, 500, BOUNDS).index, 3);
   assert.equal(placeHeld(ROW, 2, -500, BOUNDS).index, 0);
   // a long first item held to the end (198) has its centre at 138, short of the second item's 149
-  const uneven: Span[] = [{ start: 10, size: 120 }, { start: 134, size: 30 }, { start: 168, size: 30 }];
+  const uneven: Extent[] = [{ start: 10, size: 120 }, { start: 134, size: 30 }, { start: 168, size: 30 }];
   const span = { min: 10, max: 198 };
   assert.equal(placeHeld(uneven, 0, 500, span).index, 2);
   assert.equal(placeHeld(uneven, 2, -40, span).index, 1, 'not at an end: its centre at 143 is past the first item (70) and short of the second (149)');
   assert.equal(placeHeld(uneven, 2, -500, span).index, 0);
   // and a long last item held to the start (10) has its centre at 70, past the centres of both short items before it
-  const longLast: Span[] = [{ start: 10, size: 30 }, { start: 44, size: 30 }, { start: 78, size: 120 }];
+  const longLast: Extent[] = [{ start: 10, size: 30 }, { start: 44, size: 30 }, { start: 78, size: 120 }];
   assert.equal(placeHeld(longLast, 2, -500, span).index, 0);
 });
 
 test('the same rule serves a vertical list', () => {
-  const list: Span[] = [0, 1, 2].map((i) => ({ start: 40 + i * 30, size: 28 }));
+  const list: Extent[] = [0, 1, 2].map((i) => ({ start: 40 + i * 30, size: 28 }));
   const span = { min: 40, max: 128 };
   const placing = placeHeld(list, 0, 31, span);
   assert.equal(placing.index, 1, 'its centre at 85 is past the second item\'s centre (84)');
@@ -89,7 +89,7 @@ test('the same rule serves a vertical list', () => {
 
 test('an item that starts partly out of view does not jump when it is picked up', () => {
   // the first item runs from -20 to 60, but only 0 to 200 shows
-  const scrolled: Span[] = [{ start: -20, size: 80 }, { start: 64, size: 80 }, { start: 148, size: 80 }];
+  const scrolled: Extent[] = [{ start: -20, size: 80 }, { start: 64, size: 80 }, { start: 148, size: 80 }];
   const span = { min: 0, max: 200 };
   assert.equal(placeHeld(scrolled, 0, 0, span).offset, 0, 'at rest it is where it is');
   assert.equal(placeHeld(scrolled, 0, -10, span).offset, 0, 'it does not go further out of view');

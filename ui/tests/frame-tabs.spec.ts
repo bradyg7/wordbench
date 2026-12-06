@@ -522,3 +522,54 @@ test('a drag out of the list moves the tab as from a row: the list closes, the n
   await expect(entry.locator('.chip')).toHaveCount(13);
   expect(await panesKept(page)).toBe(true);
 });
+
+test('Esc during a reorder held in the list puts the items back; the list stays open, in its old order', async ({ page }) => {
+  const names = await openWords(page, 14);
+  const entry = paneWith(page, names[13]);
+  await count(entry).click();
+  await expect(list(entry)).toBeVisible();
+  const tall = await boxOf(items(entry).nth(0));
+  const at = await boxOf(items(entry).nth(4));
+  const start = await centre(items(entry).nth(4));
+  await page.mouse.move(start.x, start.y);
+  await page.mouse.down();
+  await page.mouse.move(start.x, start.y + 2 * tall.height + 6, { steps: 8 });
+  await expect.poll(async () => Math.round((await boxOf(items(entry).nth(4))).y - at.y)).toBe(Math.round(2 * tall.height + 6));
+  await page.keyboard.press('Escape');
+  // everything is back where it was, the list is still there, and nothing was reordered
+  await expect.poll(async () => (await boxOf(items(entry).nth(4))).y).toBe(at.y);
+  expect(await items(entry).evaluateAll((els) => els.map((el) => (el as HTMLElement).style.transform))).toEqual(Array(14).fill(''));
+  await expect(list(entry)).toBeVisible();
+  await expect(count(entry)).toHaveAttribute('aria-expanded', 'true');
+  await expect(count(entry)).not.toBeFocused();
+  await page.mouse.up();
+  await expect(list(entry)).toBeVisible();
+  expect(await itemTexts(entry)).toEqual(names);
+  expect(await chipTexts(entry)).toEqual(names);
+  await expect(entry.locator('.chip.front')).toHaveText(names[13]);
+  // the press that Esc took back is not a click: nothing was picked
+  await expect(list(entry)).toBeVisible();
+});
+
+test('text selected in a tab is cleared when a chip is held to reorder, and stays clear', async ({ page }) => {
+  await page.setViewportSize({ width: 1000, height: 800 });
+  const [a, , c] = await openWords(page, 3);
+  const entry = paneWith(page, c);
+  await expect(entry.locator('.chip')).toHaveCount(3);
+  await front(entry).locator('p').nth(1).evaluate((p) => {
+    const range = document.createRange();
+    range.selectNodeContents(p);
+    const selection = window.getSelection()!;
+    selection.removeAllRanges();
+    selection.addRange(range);
+  });
+  expect(await nothingSelected(page)).toBe(false);
+  const start = await centre(chip(entry, a));
+  await page.mouse.move(start.x, start.y);
+  await page.mouse.down();
+  await page.mouse.move(start.x + 30, start.y, { steps: 5 });
+  await expect.poll(() => nothingSelected(page)).toBe(true);
+  await page.mouse.move(start.x + 60, start.y, { steps: 5 });
+  expect(await nothingSelected(page)).toBe(true);
+  await page.mouse.up();
+});

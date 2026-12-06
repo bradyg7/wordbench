@@ -1,11 +1,12 @@
-// Dragging in the shell (design/features/frame, F7, F8, F10, F11, F12, F13; S3 and S5 build calls): pointer events with the pointer
-// captured, never the browser's drag and drop, so a mouse, a pen and a finger all drag the same way and the operating
-// system's file drop never sees them. This is only the pointer's side: it finds the drop (drop.ts), asks the workspace what
-// the arrangement would be (preview) and makes the move (drop); what is drawn is the window's, through DragView. A chip
-// or a tab-list item pressed and moved while the pointer stays in its row or list is held and reordered there (reorder.ts
-// finds where it lands); once the pointer leaves, the press becomes the drag of that tab, as from a row.
+// Dragging in the shell (design/features/frame, F7, F8, F10, F11, F12, F13; S3 and S5 build calls): pointer events with
+// the pointer captured, never the browser's drag and drop, so a mouse, a pen and a finger all drag the same way and
+// the operating system's file drop never sees them. This is only the pointer's side: it finds the drop (drop.ts),
+// asks the workspace what the arrangement would be (preview) and makes the move (drop); what is drawn is the
+// window's, through DragView. A chip or a tab-list item pressed and moved while the pointer stays in its row or list
+// is held and reordered there (reorder.ts finds where it lands); once the pointer leaves, the press becomes the drag
+// of that tab, as from a row.
 import { placeHeld } from './reorder';
-import type { Span } from './reorder';
+import type { Extent, Placing } from './reorder';
 import { make } from './dom';
 import { aimChanged, findDrop, layoutsShowing, pointerWindowSides } from './drop';
 import type { Aim } from './drop';
@@ -21,17 +22,24 @@ export const START_DISTANCE = 4;
 /** The layouts as the window draws them: the picture, which layouts are offered (the others are dimmed), and the box lit. */
 export interface LayoutsView { picture: Picture; offered: readonly LayoutName[]; lit: LayoutDrop | null }
 
-/** Where a held chip or list item may move: the items along one axis, which one is held, and the container it must stay in. */
-export interface HoldSetup { container: HTMLElement; axis: 'x' | 'y'; items: Span[]; held: number; bounds: { min: number; max: number } }
+/** Where a held chip or list item may move: the items along one axis, the held one, and the box it stays in. */
+export interface HoldSetup {
+  container: HTMLElement;
+  axis: 'x' | 'y';
+  items: Extent[];
+  /** Which item is held. */
+  at: number;
+  bounds: { min: number; max: number };
+}
 /** Which thing is reordered: the chips of a row, or the items of the tab list. */
 export type HoldKind = 'row' | 'list';
 
 /** What the drag needs of the window. */
 export interface DragView {
-  /** Starts holding a chip or list item for reordering: measures the items; null when there is nothing to reorder among. */
+  /** Starts holding a chip or list item for reordering: measures the items; null when there is nothing to reorder. */
   hold(kind: HoldKind, pane: PaneId, tab: TabId): HoldSetup | null;
-  /** Draws the held item `offset` px along its axis and the others `slides` aside (null: everything is put back, with no slide). */
-  drawHold(state: { offset: number; slides: number[] } | null): void;
+  /** Draws the held item `offset` px along its axis and the others `slides` aside (null: put back, no slide). */
+  drawHold(state: Pick<Placing, 'offset' | 'slides'> | null): void;
   /** Puts the held tab at `index` among the others of its pane, in front. */
   reorder(kind: HoldKind, tab: TabId, index: number): void;
   /** Closes the tab list. */
@@ -52,7 +60,12 @@ export interface DragView {
   redraw(): void;
 }
 
-interface Press { pointer: number; x: number; y: number; moving: Moving; pane: PaneId; row: HTMLElement | null; kind: HoldKind }
+interface Press {
+  pointer: number; x: number; y: number; moving: Moving; pane: PaneId;
+  /** The row or list the press stays in while it reorders; leaving it makes the press a drag. */
+  row: HTMLElement | null;
+  kind: HoldKind;
+}
 interface Hold { pointer: number; kind: HoldKind; tab: TabId; pane: PaneId; setup: HoldSetup; origin: number; index: number }
 interface Drag {
   pointer: number; moving: Moving; pane: PaneId; boxes: PaneBox[]; sides: Side[]; size: Size; name: HTMLElement;
@@ -102,7 +115,10 @@ export function mountDrag(grid: HTMLElement, workspace: Workspace, view: DragVie
     const setup = view.hold(from.kind, from.pane, from.moving.tab);
     if (!setup) return false;
     press = null;
-    hold = { pointer: from.pointer, kind: from.kind, tab: from.moving.tab, pane: from.pane, setup, origin: setup.axis === 'x' ? from.x : from.y, index: setup.held };
+    hold = {
+      pointer: from.pointer, kind: from.kind, tab: from.moving.tab, pane: from.pane, setup,
+      origin: setup.axis === 'x' ? from.x : from.y, index: setup.at,
+    };
     capture(from.pointer);
     grid.classList.add('reordering');
     // nothing is selected while a chip is held, and nothing starts to be
@@ -120,11 +136,13 @@ export function mountDrag(grid: HTMLElement, workspace: Workspace, view: DragVie
       grid.classList.remove('reordering');
       view.drawHold(null);
       if (done.kind === 'list') view.closeList();
-      begin({ pointer: done.pointer, x: e.clientX, y: e.clientY, moving: { kind: 'tab', tab: done.tab }, pane: done.pane, row: null, kind: done.kind }, e);
+      const moving: Moving = { kind: 'tab', tab: done.tab };
+      const from = { pointer: done.pointer, x: e.clientX, y: e.clientY, moving, pane: done.pane };
+      begin({ ...from, row: null, kind: done.kind }, e);
       return;
     }
-    const { axis, items, held, bounds } = hold.setup;
-    const placing = placeHeld(items, held, (axis === 'x' ? e.clientX : e.clientY) - hold.origin, bounds);
+    const { axis, items, at, bounds } = hold.setup;
+    const placing = placeHeld(items, at, (axis === 'x' ? e.clientX : e.clientY) - hold.origin, bounds);
     hold.index = placing.index;
     view.drawHold({ offset: placing.offset, slides: placing.slides });
   };
@@ -212,13 +230,16 @@ export function mountDrag(grid: HTMLElement, workspace: Workspace, view: DragVie
     const id = Number(pane.dataset.pane);
     const chip = e.target.closest<HTMLElement>('.chip-name');
     const item = e.target.closest<HTMLElement>('.tab-item');
+    const at = { pointer: e.pointerId, x: e.clientX, y: e.clientY, pane: id };
     if (e.target.closest('.grip')) {
       e.preventDefault();
-      press = { pointer: e.pointerId, x: e.clientX, y: e.clientY, moving: { kind: 'pane', pane: id }, pane: id, row: null, kind: 'row' };
+      press = { ...at, moving: { kind: 'pane', pane: id }, row: null, kind: 'row' };
     } else if (chip) {
-      press = { pointer: e.pointerId, x: e.clientX, y: e.clientY, moving: { kind: 'tab', tab: Number(chip.dataset.front) }, pane: id, row: pane.querySelector<HTMLElement>('.row'), kind: 'row' };
+      const moving: Moving = { kind: 'tab', tab: Number(chip.dataset.front) };
+      press = { ...at, moving, row: pane.querySelector<HTMLElement>('.row'), kind: 'row' };
     } else if (item) {
-      press = { pointer: e.pointerId, x: e.clientX, y: e.clientY, moving: { kind: 'tab', tab: Number(item.dataset.item) }, pane: id, row: item.closest<HTMLElement>('.tab-list'), kind: 'list' };
+      const moving: Moving = { kind: 'tab', tab: Number(item.dataset.item) };
+      press = { ...at, moving, row: item.closest<HTMLElement>('.tab-list'), kind: 'list' };
     }
   });
 
