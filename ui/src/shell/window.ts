@@ -5,14 +5,17 @@
 import type { App, OpenRequest } from './content';
 import { make } from './dom';
 import { mountDrag } from './drag';
+import type { LayoutsView } from './drag';
 import type { PaneBox } from './drop';
-import { BACK, CAME_FROM, CLOSE, FORWARD, GRIP } from './icons';
+import { BACK, CAME_FROM, CLOSE, FORWARD, GRIP, SEND_TO } from './icons';
 import { showMenu } from './menu';
 import { menuItems } from './menuplan';
 import type { Choice } from './menuplan';
+import { closeSend, openSendIcon, showSend } from './sendto';
+import { sendPicture } from './sendplan';
 import { mountStrip } from './strip';
 import { READER } from './workspace';
-import type { AppId, Moving, PaneId, PaneView, Preview, Rect, Spec, TabId, TabView, Workspace } from './workspace';
+import type { AppId, Drop, Moving, PaneId, PaneView, Preview, Rect, Spec, TabId, TabView, Workspace } from './workspace';
 
 interface ChipEls { chip: HTMLElement; name: HTMLButtonElement; label: string; front: boolean; closable: boolean }
 interface PaneEls {
@@ -22,6 +25,8 @@ interface PaneEls {
   cameFromButton: HTMLButtonElement;
   backButton: HTMLButtonElement;
   forwardButton: HTMLButtonElement;
+  sendButton: HTMLButtonElement;
+  sendShown: boolean;
   stage: HTMLElement;
   chipEls: Map<TabId, ChipEls>;
   rect: string;
@@ -129,14 +134,37 @@ export function mountWindow(root: HTMLElement, apps: App[], workspace: Workspace
     if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 't') { e.preventDefault(); workspace.reopen(); }
   });
 
+  /** The Send-to icon: opens the picture of the grid under it, or closes it when it is already open (F14). */
+  const toggleSend = (icon: HTMLButtonElement, id: PaneId) => {
+    if (openSendIcon() === icon) { closeSend(true); return; }
+    const size = sizeOfGrid();
+    const views = workspace.where(size);
+    const moving: Moving = { kind: 'pane', pane: id };
+    const front = views.find((view) => view.id === id)?.tabs.find((tab) => tab.front);
+    if (views.length < 2 || !front) return;
+    // an edge too small to split joins that pane's tabs, and is then named "With ...": the same code as a drop decides
+    const joins = (drop: Drop) => workspace.preview(moving, drop, size)?.landing.kind === 'row';
+    const panes = views.map((view) => ({ id: view.id, rect: view.rect, label: labelOf(view.tabs.find((tab) => tab.front)!) }));
+    showSend({
+      icon, picture: sendPicture(size, panes, id, joins),
+      onPick: (drop) => {
+        // the spots are read before the window redraws what moves, as a drag does
+        for (const tab of views.find((view) => view.id === id)?.tabs ?? []) flushSpot(tab.id);
+        workspace.drop(moving, drop, sizeOfGrid());
+        focusTab(front.id);
+      },
+    });
+  };
+
   grid.addEventListener('pointerdown', (e) => {
     const pane = e.target instanceof Element ? e.target.closest<HTMLElement>('[data-pane]') : null;
     if (pane) workspace.focus(Number(pane.dataset.pane));
   }, true);
   grid.addEventListener('click', (e) => {
-    const hit = e.target instanceof Element ? e.target.closest<HTMLElement>('[data-front],[data-close],[data-back],[data-step]') : null;
+    const hit = e.target instanceof Element ? e.target.closest<HTMLElement>('[data-front],[data-close],[data-back],[data-step],[data-send]') : null;
     if (!hit) return;
-    if (hit.dataset.front) workspace.front(Number(hit.dataset.front));
+    if (hit.dataset.send) toggleSend(hit as HTMLButtonElement, Number(hit.dataset.send));
+    else if (hit.dataset.front) workspace.front(Number(hit.dataset.front));
     else if (hit.dataset.back) workspace.front(Number(hit.dataset.back));
     else if (hit.dataset.close) {
       const tab = Number(hit.dataset.close);
@@ -168,11 +196,14 @@ export function mountWindow(root: HTMLElement, apps: App[], workspace: Workspace
     cameFromButton.hidden = true;
     const backButton = stepButton('back', BACK);
     const forwardButton = stepButton('forward', FORWARD);
-    row.append(grip, chips, backButton, forwardButton, cameFromButton);
+    const sendButton = make('button', 'ib', { type: 'button', 'data-send': String(view.id), title: 'Send to', 'aria-label': 'Send to' });
+    sendButton.innerHTML = SEND_TO;
+    sendButton.hidden = true;
+    row.append(grip, chips, backButton, forwardButton, cameFromButton, sendButton);
     const stage = make('div', 'stage');
     pane.append(row, stage);
     grid.append(pane);
-    return { pane, row, chips, cameFromButton, backButton, forwardButton, stage, chipEls: new Map(), rect: '', focused: false, cameFromKey: '', stepsKey: '' };
+    return { pane, row, chips, cameFromButton, backButton, forwardButton, sendButton, sendShown: false, stage, chipEls: new Map(), rect: '', focused: false, cameFromKey: '', stepsKey: '' };
   };
 
   const makeChip = (tab: TabView): ChipEls => {
@@ -273,6 +304,9 @@ export function mountWindow(root: HTMLElement, apps: App[], workspace: Workspace
       drawChips(drawn, view, labels);
       drawCameFrom(drawn, view, labels);
       drawSteps(drawn, view);
+      // Send to shows only while there is another pane to send to (Q40: no pixel to chrome that does nothing)
+      const canSend = views.length > 1;
+      if (drawn.sendShown !== canSend) { drawn.sendButton.hidden = !canSend; drawn.sendShown = canSend; }
 
       for (const tab of view.tabs) {
         let content = contentEls.get(tab.id);
@@ -288,6 +322,7 @@ export function mountWindow(root: HTMLElement, apps: App[], workspace: Workspace
       }
     }
     drawLines();
+    if (views.length < 2 || !openSendIcon()?.isConnected) closeSend();
   };
 
   /** The grab strips over the hairlines: a strip is made once and follows its line. */
@@ -390,6 +425,36 @@ export function mountWindow(root: HTMLElement, apps: App[], workspace: Workspace
     }
   };
 
+  /** The layouts' picture over the top panes: made when it opens, gone when it closes; only the lit box changes while it shows. */
+  let layoutsEl: HTMLElement | null = null;
+  let litKey = '';
+  const drawLayouts = (state: LayoutsView | null) => {
+    if (!state) { layoutsEl?.remove(); layoutsEl = null; litKey = ''; return; }
+    if (!layoutsEl) {
+      const picture = state.picture;
+      const el = make('div', 'layouts', { 'aria-hidden': 'true' });
+      el.style.cssText = rectCss(picture.rect);
+      for (const layout of picture.layouts) {
+        const group = make('div', state.offered.includes(layout.name) ? 'lo' : 'lo dim', { 'data-layout': layout.name });
+        group.style.cssText = rectCss({ x: layout.rect.x - picture.rect.x, y: layout.rect.y - picture.rect.y, width: layout.rect.width, height: layout.rect.height });
+        layout.boxes.forEach((box, index) => {
+          const drawn = make('i', '', { 'data-layout': layout.name, 'data-box': String(index) });
+          drawn.style.cssText = rectCss({ x: box.x - layout.rect.x, y: box.y - layout.rect.y, width: box.width, height: box.height });
+          group.append(drawn);
+        });
+        el.append(group);
+      }
+      grid.append(el);
+      layoutsEl = el;
+      litKey = '';
+    }
+    const key = state.lit ? `${state.lit.layout}:${state.lit.box}` : '';
+    if (key === litKey) return;
+    litKey = key;
+    layoutsEl.querySelector('.lit')?.classList.remove('lit');
+    if (state.lit) layoutsEl.querySelector(`i[data-layout="${state.lit.layout}"][data-box="${state.lit.box}"]`)?.classList.add('lit');
+  };
+
   const boxes = (): PaneBox[] => {
     const origin = grid.getBoundingClientRect();
     const relative = (box: DOMRect): Rect => ({ x: box.left - origin.left, y: box.top - origin.top, width: box.width, height: box.height });
@@ -431,6 +496,7 @@ export function mountWindow(root: HTMLElement, apps: App[], workspace: Workspace
       return tab ? labelOf(tab) : '';
     },
     show,
+    layouts: drawLayouts,
     freeze,
     settle: (moving) => {
       if (moving.kind === 'tab') { flushSpot(moving.tab); return; }

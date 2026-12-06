@@ -12,3 +12,5 @@ export const FORWARD = icon('<path d="M5 12h14M13 6l6 6-6 6"/>');
 export const NEW_TAB = icon('<rect x="4" y="7" width="16" height="12" rx="2"/><path d="M12 10v6M9 13h6"/>');
 export const BESIDE = icon('<rect x="3.5" y="5" width="17" height="14" rx="2"/><path d="M12 5v14"/>');
 export const NEW_PANE = icon('<rect x="3.5" y="5" width="17" height="14" rx="2"/><path d="M15 9v6M12 12h6"/>');
+/** Send to, in the row: a pane and an arrow going out of it. */
+export const SEND_TO = icon('<rect x="3.5" y="5" width="12" height="14" rx="2"/><path d="M12 12h9M18 9l3 3-3 3"/>');

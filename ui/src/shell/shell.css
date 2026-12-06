@@ -83,3 +83,19 @@ button { font: inherit; color: inherit; }
 .hairline[data-axis="x"] { cursor: col-resize; }
 .hairline[data-axis="y"] { cursor: row-resize; }
 .hairline:hover, .hairline.active { background: var(--accent-soft); }
+
+/* The layouts (S4): small pictures of each layout over the top panes while a pane is held at the grid's top edge; the box under the pointer lights. */
+.layouts { position: absolute; z-index: 5; pointer-events: none; padding: 0; border: 1px solid var(--line); border-radius: var(--radius-control); background: var(--surface); box-shadow: var(--shell-shadow); }
+.layouts .lo { position: absolute; }
+.layouts .lo i { position: absolute; display: block; border-radius: 2px; background: var(--sunken); border: 1px solid var(--line); }
+.layouts .lo.dim { opacity: 0.35; }
+.layouts .lo i.lit { background: var(--accent); border-color: var(--accent); }
+
+/* Send to (S4): the picture of the grid under the icon; each place is a button, faint until pointed at or focused. */
+.send { position: fixed; z-index: 15; padding: var(--space-2); border: 1px solid var(--line); border-radius: var(--radius-control); background: var(--surface); box-shadow: var(--shell-shadow); }
+.send-box { position: relative; }
+.send-pane { position: absolute; border: 1px solid var(--line); background: var(--sunken); }
+.send-pane.me { background: var(--accent-soft); }
+.send-zone { position: absolute; padding: 0; border: 0; border-radius: 3px; background: var(--accent-soft); opacity: 0.6; cursor: pointer; }
+.send-zone:hover, .send-zone:focus-visible { background: var(--accent); opacity: 1; outline: none; }
+.send-zone:focus-visible { outline: 2px solid var(--fg); outline-offset: 1px; }

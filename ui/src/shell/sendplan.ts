@@ -1,0 +1,64 @@
+// Send to's picture of the person's own grid (design/features/frame, F14, Q13, Q18; S4 build calls), with no page: its
+// size, each pane's place in it, every clickable place with its name, and where the picture opens. Plain TypeScript with
+// erasable syntax and only type imports (erased), so the unit tests run it with `node --experimental-strip-types`.
+import type { Drop, PaneId, Rect, Side, Size } from './workspace';
+
+/** The picture is the grid's shape, shrunk to fit this (px). */
+export const PICTURE_MAX: Size = { width: 260, height: 160 };
+/** A band along a pane's picture is a quarter of it, at most this (px). */
+export const ZONE_MAX = 14;
+/** What the picture keeps clear of the window's edges (px), and how far under the icon it opens. */
+export const WINDOW_MARGIN = 4;
+export const BELOW_ICON = 4;
+
+/** One pane of the grid as the window shows it now: where it is, and the label of its front tab (for the names). */
+export interface SendPane { id: PaneId; rect: Rect; label: string }
+/** One clickable place: the drop it means, where it sits in the picture, and its name (hover, and a screen reader). */
+export interface Zone { drop: Drop; rect: Rect; name: string }
+export interface PicturePane { id: PaneId; rect: Rect; /** The pane being sent: shown, not clickable. */ own: boolean; zones: Zone[] }
+export interface SendPicture { size: Size; panes: PicturePane[] }
+
+const WORDS: Record<Side, string> = { left: 'Left of', right: 'Right of', top: 'Above', bottom: 'Below' };
+
+/**
+ * The picture for sending `own` somewhere. Every other pane has a band along each edge and its middle, in that order
+ * (left, right, top, bottom, middle). `joins` says whether a drop would join the pane's tabs instead of splitting it
+ * (an edge too small to split, F8), and that place is then named "With …": what it says is what happens.
+ */
+export function sendPicture(grid: Size, panes: SendPane[], own: PaneId, joins: (drop: Drop) => boolean): SendPicture {
+  const scale = Math.min(1, PICTURE_MAX.width / grid.width, PICTURE_MAX.height / grid.height);
+  const size: Size = { width: grid.width * scale, height: grid.height * scale };
+  return {
+    size,
+    panes: panes.map((pane): PicturePane => {
+      const x = pane.rect.x * scale;
+      const y = pane.rect.y * scale;
+      const w = pane.rect.width * scale;
+      const h = pane.rect.height * scale;
+      const rect: Rect = { x, y, width: w, height: h };
+      if (pane.id === own) return { id: pane.id, rect, own: true, zones: [] };
+      const e = Math.min(ZONE_MAX, w / 4, h / 4);
+      const place = (drop: Drop, at: Rect, words: string): Zone => ({ drop, rect: at, name: `${joins(drop) ? 'With' : words} ${pane.label}` });
+      const edge = (side: Side, at: Rect): Zone => place({ kind: 'edge', pane: pane.id, side }, at, WORDS[side]);
+      return {
+        id: pane.id, rect, own: false,
+        zones: [
+          edge('left', { x, y: y + e, width: e, height: h - 2 * e }),
+          edge('right', { x: x + w - e, y: y + e, width: e, height: h - 2 * e }),
+          edge('top', { x: x + e, y, width: w - 2 * e, height: e }),
+          edge('bottom', { x: x + e, y: y + h - e, width: w - 2 * e, height: e }),
+          { drop: { kind: 'body', pane: pane.id }, rect: { x: x + e, y: y + e, width: w - 2 * e, height: h - 2 * e }, name: `With ${pane.label}` },
+        ],
+      };
+    }),
+  };
+}
+
+/** Where the picture's top-left corner goes, in the window's coordinates: right-aligned under the icon, kept inside the window. */
+export function sendPlace(icon: Rect, picture: Size, window: Size): { x: number; y: number } {
+  const within = (at: number, room: number) => Math.max(WINDOW_MARGIN, Math.min(at, room - WINDOW_MARGIN));
+  return {
+    x: within(icon.x + icon.width - picture.width, window.width - picture.width),
+    y: within(icon.y + icon.height + BELOW_ICON, window.height - picture.height),
+  };
+}

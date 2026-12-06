@@ -3,12 +3,18 @@
 // system's file drop never sees them. This is only the pointer's side: it finds the drop (drop.ts), asks the workspace what
 // the arrangement would be (preview) and makes the move (drop); what is drawn is the window's, through DragView.
 import { make } from './dom';
-import { findDrop, sameDrop } from './drop';
+import { findDrop, layoutsShowing, sameDrop } from './drop';
+import { layoutBoxAt, layoutsPicture } from './layoutpicture';
+import type { Picture } from './layoutpicture';
 import type { PaneBox } from './drop';
-import type { Drop, Moving, PaneId, Preview, Side, Size, Workspace } from './workspace';
+import { LAYOUT_NAMES, LAYOUTS } from './workspace';
+import type { Drop, LayoutDrop, LayoutName, Moving, PaneId, Preview, Side, Size, Workspace } from './workspace';
 
 /** A press on a grip or a chip becomes a drag only after the pointer moves this far (px), so a click still clicks. */
 export const START_DISTANCE = 4;
+
+/** The layouts as the window draws them: the picture, which layouts are offered (the others are dimmed), and the box lit. */
+export interface LayoutsView { picture: Picture; offered: readonly LayoutName[]; lit: LayoutDrop | null }
 
 /** What the drag needs of the window. */
 export interface DragView {
@@ -19,6 +25,8 @@ export interface DragView {
   nameOf(moving: Moving): string;
   /** Draws the others making room for a drop (null: as they are), with the dragged thing's own text hidden (null: shown). */
   show(preview: Preview | null, moving: Moving | null): void;
+  /** Draws the layouts (null: they are not showing). */
+  layouts(view: LayoutsView | null): void;
   /** Each tab's text keeps the size it has now (true), or is freed to take the size its pane gives it (false). */
   freeze(on: boolean): void;
   /** Reads where each tab about to move is scrolled to, before the window redraws it. */
@@ -27,7 +35,11 @@ export interface DragView {
 }
 
 interface Press { pointer: number; x: number; y: number; moving: Moving; pane: PaneId; row: HTMLElement | null }
-interface Drag { pointer: number; moving: Moving; pane: PaneId; boxes: PaneBox[]; sides: Side[]; size: Size; name: HTMLElement; drop: Drop | null; shown: boolean }
+interface Drag {
+  pointer: number; moving: Moving; pane: PaneId; boxes: PaneBox[]; sides: Side[]; size: Size; name: HTMLElement; drop: Drop | null; shown: boolean;
+  /** The layouts' picture, which layouts are offered for this move, and whether the picture is showing. */
+  picture: Picture; offered: LayoutName[]; open: boolean;
+}
 interface Resize { pointer: number; line: string; axis: 'x' | 'y'; origin: number; at: number; strip: HTMLElement }
 
 export function mountDrag(grid: HTMLElement, workspace: Workspace, view: DragView): void {
@@ -48,8 +60,11 @@ export function mountDrag(grid: HTMLElement, workspace: Workspace, view: DragVie
     press = null;
     const size = view.size();
     drag = {
-      pointer: from.pointer, moving: from.moving, pane: from.pane, boxes: view.boxes(), sides: workspace.windowSides(from.moving, size), size,
+      pointer: from.pointer, moving: from.moving, pane: from.pane, boxes: view.boxes(), size,
+      // the grid's top edge shows the layouts instead of making a new row (S4)
+      sides: workspace.windowSides(from.moving, size).filter((side) => side !== 'top'),
       name: make('div', 'drag-name', {}, view.nameOf(from.moving)), drop: null, shown: false,
+      picture: layoutsPicture(size, LAYOUT_NAMES, LAYOUTS), offered: workspace.layouts(from.moving, size), open: false,
     };
     document.body.append(drag.name);
     capture(from.pointer);
@@ -63,14 +78,18 @@ export function mountDrag(grid: HTMLElement, workspace: Workspace, view: DragVie
     if (!drag) return;
     drag.name.style.transform = `translate(${e.clientX + 14}px, ${e.clientY + 14}px)`;
     const origin = grid.getBoundingClientRect();
-    const drop = findDrop({
-      point: { x: e.clientX - origin.left, y: e.clientY - origin.top }, grid: drag.size, panes: drag.boxes,
-      moving: drag.moving, ownPane: drag.pane, windowSides: drag.sides,
-    });
+    const point = { x: e.clientX - origin.left, y: e.clientY - origin.top };
+    // the layouts open in the top band and stay while the pointer is in it or over their picture; while they show, the drops underneath are not offered
+    const open = layoutsShowing(drag.open, point, drag.size, drag.picture);
+    const drop: Drop | null = open
+      ? layoutBoxAt(drag.picture, point, drag.offered)
+      : findDrop({ point, grid: drag.size, panes: drag.boxes, moving: drag.moving, ownPane: drag.pane, windowSides: drag.sides });
     // only a change of drop is drawn again; this saves asking the workspace for a preview on every pixel and is not otherwise visible
-    if (drag.shown && sameDrop(drag.drop, drop)) return;
+    if (drag.shown && drag.open === open && sameDrop(drag.drop, drop)) return;
     drag.shown = true;
+    drag.open = open;
     drag.drop = drop;
+    view.layouts(open ? { picture: drag.picture, offered: drag.offered, lit: drop?.kind === 'layout' ? drop : null } : null);
     view.show(drop ? workspace.preview(drag.moving, drop, drag.size) : null, drag.moving);
   };
 
@@ -81,6 +100,7 @@ export function mountDrag(grid: HTMLElement, workspace: Workspace, view: DragVie
     drag = null;
     release(done.pointer);
     done.name.remove();
+    view.layouts(null);
     grid.classList.remove('dragging');
     if (commit && done.drop) view.settle(done.moving);
     view.show(null, null);
