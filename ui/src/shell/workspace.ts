@@ -716,7 +716,7 @@ export function createWorkspace(first: Spec): Workspace {
       const pane = paneOf(tab);
       if (!pane || pane.tabs.length < 2) return false;
       const was = `${pane.tabs.join()}|${pane.front}|${focused}`;
-      const at = Math.max(0, Math.min(Math.trunc(index), pane.tabs.length - 1));
+      const at = Math.max(0, Math.trunc(index));
       pane.tabs.splice(pane.tabs.indexOf(tab), 1);
       pane.tabs.splice(at, 0, tab);
       pane.front = tab;
