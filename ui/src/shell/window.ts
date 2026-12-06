@@ -5,7 +5,7 @@
 import type { App, OpenRequest } from './content';
 import { make } from './dom';
 import { mountDrag } from './drag';
-import type { LayoutsView } from './drag';
+import type { HoldKind, HoldSetup, LayoutsView } from './drag';
 import { sameDrop } from './drop';
 import type { PaneBox } from './drop';
 import { BACK, CAME_FROM, CLOSE, FORWARD, GRIP, SEND_TO } from './icons';
@@ -15,6 +15,8 @@ import type { Choice } from './menuplan';
 import { closeSend, openSendIcon, showSend } from './sendto';
 import { sendPicture } from './sendplan';
 import { mountStrip } from './strip';
+import { closeList, listCount, listElement, listPane, refreshList, showList, takeCountSwallow } from './tablist';
+import type { ListItem } from './tablist';
 import { READER } from './workspace';
 import type { AppId, Drop, LayoutDrop, Moving, PaneId, PaneView, Preview, Rect, Spec, TabId, TabView, Workspace } from './workspace';
 
@@ -23,6 +25,9 @@ interface PaneEls {
   pane: HTMLElement;
   row: HTMLElement;
   chips: HTMLElement;
+  /** The count of every tab, shown only while the chips do not all fit (F12). */
+  count: HTMLButtonElement;
+  countKey: string;
   cameFromButton: HTMLButtonElement;
   backButton: HTMLButtonElement;
   forwardButton: HTMLButtonElement;
@@ -49,6 +54,12 @@ export function mountWindow(root: HTMLElement, apps: App[], workspace: Workspace
   const paneEls = new Map<PaneId, PaneEls>();
   const contentEls = new Map<TabId, ContentEls>();
   const lineEls = new Map<string, LineEls>();
+  /** Each row's chips element back to its pane, for the observer that watches whether the chips fit. */
+  const byChips = new WeakMap<Element, PaneEls>();
+  // asked a frame later: showing or hiding the count resizes the chips, which a watcher must not do while it is being told
+  const crowdWatch = new ResizeObserver((entries) => {
+    for (const entry of entries) { const drawn = byChips.get(entry.target); if (drawn) requestAnimationFrame(() => { if (drawn.pane.isConnected) checkCrowded(drawn); }); }
+  });
 
   const strip = make('nav', 'strip', { 'aria-label': 'Apps' });
   const grid = make('div', 'grid');
@@ -164,9 +175,11 @@ export function mountWindow(root: HTMLElement, apps: App[], workspace: Workspace
     if (pane) workspace.focus(Number(pane.dataset.pane));
   }, true);
   grid.addEventListener('click', (e) => {
-    const hit = e.target instanceof Element ? e.target.closest<HTMLElement>('[data-front],[data-close],[data-back],[data-step],[data-send]') : null;
+    const hit = e.target instanceof Element ? e.target.closest<HTMLElement>('[data-front],[data-close],[data-back],[data-step],[data-send],[data-count],[data-item]') : null;
     if (!hit) return;
     if (hit.dataset.send) toggleSend(hit as HTMLButtonElement, Number(hit.dataset.send));
+    else if (hit.dataset.count) toggleList(hit as HTMLButtonElement, Number(hit.dataset.count));
+    else if (hit.dataset.item) pickFromList(Number(hit.dataset.item));
     else if (hit.dataset.front) workspace.front(Number(hit.dataset.front));
     else if (hit.dataset.back) workspace.front(Number(hit.dataset.back));
     else if (hit.dataset.close) {
@@ -181,6 +194,82 @@ export function mountWindow(root: HTMLElement, apps: App[], workspace: Workspace
     }
   });
 
+  // ---- the tab list (F12): the count opens it inside the pane, under the row ----
+
+  /** What the arrangement is, as far as the open list cares: where each pane is and which tabs it holds, in order. */
+  const arrangementKey = (views: PaneView[]) => views.map((view) => `${view.id}@${rectCss(view.rect)}:${view.tabs.map((tab) => tab.id).join()}`).join('|');
+  let listKey = '';
+  /** A reorder in the list itself is not a change that closes it. */
+  let reorderingList = false;
+
+  const itemsOf = (view: PaneView): ListItem[] => view.tabs.map((tab) => ({ id: tab.id, label: labelOf(tab), front: tab.front }));
+
+  const toggleList = (count: HTMLButtonElement, id: PaneId) => {
+    // a press on the count closed the list already, and the click that follows it must not open it again
+    if (takeCountSwallow()) return;
+    if (listCount() === count) { closeList(); return; }
+    const views = workspace.where(sizeOfGrid());
+    const view = views.find((candidate) => candidate.id === id);
+    const drawn = paneEls.get(id);
+    if (!view || !drawn || view.tabs.length < 2) return;
+    listKey = arrangementKey(views);
+    showList({ pane: drawn.pane, row: drawn.row, count, items: itemsOf(view) });
+  };
+
+  /** A tab picked in the list comes to the front as a chip click does, its chip in view, the list closed and the focus on the tab. */
+  const pickFromList = (tab: TabId) => {
+    closeList();
+    workspace.front(tab);
+    for (const drawn of paneEls.values()) { const chip = drawn.chipEls.get(tab); if (chip) revealChip(drawn, chip); }
+    focusTab(tab);
+  };
+
+  /** The list follows the arrangement: it closes when a pane goes, moves, resizes, or holds other tabs, except for its own reorder. */
+  const syncList = (views: PaneView[]) => {
+    const pane = listPane();
+    if (!pane) return;
+    const id = Number(pane.dataset.pane);
+    if (!pane.isConnected || !views.some((view) => view.id === id)) { closeList(); return; }
+    if (reorderingList) return;
+    if (arrangementKey(views) !== listKey) closeList();
+  };
+
+  // ---- the row's count: shown only while the chips do not all fit (Q40) ----
+
+  /** Scrolls the chip sideways into view inside its row, and nothing else. */
+  const revealChip = (inPane: PaneEls, chip: ChipEls) => {
+    const row = inPane.chips.getBoundingClientRect();
+    const box = chip.chip.getBoundingClientRect();
+    if (box.width === 0) return;
+    if (box.left < row.left) inPane.chips.scrollLeft -= row.left - box.left;
+    else if (box.right > row.right) inPane.chips.scrollLeft += box.right - row.right;
+  };
+  const frontChip = (inPane: PaneEls) => [...inPane.chipEls.values()].find((chip) => chip.front);
+
+  /**
+   * Whether the chips fit is decided as if the count were not there (it takes room itself, and counting it would flip the
+   * answer back and forth): they do not fit when they are wider than their box plus the room the count takes now.
+   */
+  const checkCrowded = (inPane: PaneEls) => {
+    const shown = !inPane.count.hidden;
+    const gap = parseFloat(getComputedStyle(inPane.row).columnGap) || 0;
+    const room = inPane.chips.clientWidth + (shown ? inPane.count.offsetWidth + gap : 0);
+    const crowded = inPane.chipEls.size > 0 && inPane.chips.scrollWidth > room;
+    if (crowded === shown) return;
+    inPane.count.hidden = !crowded;
+    if (!crowded && listCount() === inPane.count) closeList();
+    const front = frontChip(inPane);
+    if (front) revealChip(inPane, front);
+  };
+
+  const drawCount = (inPane: PaneEls, view: PaneView) => {
+    const key = String(view.tabs.length);
+    if (inPane.countKey === key) return;
+    inPane.countKey = key;
+    inPane.count.textContent = `${view.tabs.length} \u25BE`;
+    inPane.count.setAttribute('aria-label', `Every tab in this pane (${view.tabs.length})`);
+  };
+
   const stepButton = (which: 'back' | 'forward', picture: string): HTMLButtonElement => {
     const button = make('button', 'ib', { type: 'button', 'data-step': which });
     button.innerHTML = picture;
@@ -194,6 +283,8 @@ export function mountWindow(root: HTMLElement, apps: App[], workspace: Workspace
     const grip = make('span', 'grip', { title: 'Move pane', 'aria-label': 'Move pane', role: 'img' });
     grip.innerHTML = GRIP;
     const chips = make('div', 'chips', { role: 'tablist' });
+    const count = make('button', 'count', { type: 'button', 'data-count': String(view.id), 'aria-haspopup': 'listbox', 'aria-expanded': 'false', title: 'Every tab in this pane' });
+    count.hidden = true;
     const cameFromButton = make('button', 'ib', { type: 'button' });
     cameFromButton.innerHTML = CAME_FROM;
     cameFromButton.hidden = true;
@@ -202,11 +293,14 @@ export function mountWindow(root: HTMLElement, apps: App[], workspace: Workspace
     const sendButton = make('button', 'ib', { type: 'button', 'data-send': String(view.id), title: 'Send to', 'aria-label': 'Send to' });
     sendButton.innerHTML = SEND_TO;
     sendButton.hidden = true;
-    row.append(grip, chips, backButton, forwardButton, cameFromButton, sendButton);
+    row.append(grip, chips, count, backButton, forwardButton, cameFromButton, sendButton);
     const stage = make('div', 'stage');
     pane.append(row, stage);
     grid.append(pane);
-    return { pane, row, chips, cameFromButton, backButton, forwardButton, sendButton, sendShown: false, stage, chipEls: new Map(), rect: '', focused: false, cameFromKey: '', stepsKey: '' };
+    const made: PaneEls = { pane, row, chips, count, countKey: '', cameFromButton, backButton, forwardButton, sendButton, sendShown: false, stage, chipEls: new Map(), rect: '', focused: false, cameFromKey: '', stepsKey: '' };
+    byChips.set(chips, made);
+    crowdWatch.observe(chips);
+    return made;
   };
 
   const makeChip = (tab: TabView): ChipEls => {
@@ -228,23 +322,29 @@ export function mountWindow(root: HTMLElement, apps: App[], workspace: Workspace
   const drawChips = (inPane: PaneEls, view: PaneView, labels: Map<TabId, string>) => {
     const wanted = view.tabs.length > 1 ? view.tabs : [];
     const wantedIds = new Set(wanted.map((tab) => tab.id));
-    for (const [id, drawn] of inPane.chipEls) if (!wantedIds.has(id)) { drawn.chip.remove(); inPane.chipEls.delete(id); }
+    let changed = false;
+    for (const [id, drawn] of inPane.chipEls) if (!wantedIds.has(id)) { drawn.chip.remove(); inPane.chipEls.delete(id); changed = true; }
+    // whether the chips fit is asked again only when they changed (the observer watches the row's own width)
+    let fronted: ChipEls | null = null;
     wanted.forEach((tab, index) => {
       let drawn = inPane.chipEls.get(tab.id);
-      if (!drawn) { drawn = makeChip(tab); inPane.chipEls.set(tab.id, drawn); }
+      if (!drawn) { drawn = makeChip(tab); inPane.chipEls.set(tab.id, drawn); changed = true; }
       const label = labels.get(tab.id) ?? '';
       if (drawn.label !== label) {
         drawn.name.textContent = label;
         drawn.chip.querySelector('.chip-x')?.setAttribute('aria-label', `Close ${label}`);
         drawn.label = label;
+        changed = true;
       }
       if (drawn.front !== tab.front) {
         drawn.chip.classList.toggle('front', tab.front);
         drawn.name.setAttribute('aria-selected', String(tab.front));
         drawn.front = tab.front;
+        if (tab.front) fronted = drawn;
       }
       if (drawn.closable !== tab.closable) {
         drawn.closable = tab.closable;
+        changed = true;
         drawn.chip.querySelector('.chip-x')?.remove();
         if (tab.closable) {
           const close = make('button', 'chip-x', { type: 'button', 'aria-label': `Close ${label}`, 'data-close': String(tab.id) });
@@ -254,6 +354,10 @@ export function mountWindow(root: HTMLElement, apps: App[], workspace: Workspace
       }
       if (inPane.chips.children[index] !== drawn.chip) inPane.chips.insertBefore(drawn.chip, inPane.chips.children[index] ?? null);
     });
+    drawCount(inPane, view);
+    if (changed) checkCrowded(inPane);
+    // the front tab's chip is in view whenever it comes to the front
+    if (fronted) revealChip(inPane, fronted);
   };
 
   const drawCameFrom = (inPane: PaneEls, view: PaneView, labels: Map<TabId, string>) => {
@@ -295,7 +399,7 @@ export function mountWindow(root: HTMLElement, apps: App[], workspace: Workspace
     const livePanes = new Set(views.map((view) => view.id));
 
     for (const [id, drawn] of contentEls) if (!labels.has(id)) { drawn.content.remove(); contentEls.delete(id); }
-    for (const [id, drawn] of paneEls) if (!livePanes.has(id)) { drawn.pane.remove(); paneEls.delete(id); }
+    for (const [id, drawn] of paneEls) if (!livePanes.has(id)) { crowdWatch.unobserve(drawn.chips); drawn.pane.remove(); paneEls.delete(id); }
 
     for (const view of views) {
       let drawn = paneEls.get(view.id);
@@ -325,6 +429,7 @@ export function mountWindow(root: HTMLElement, apps: App[], workspace: Workspace
       }
     }
     drawLines();
+    syncList(views);
     if (views.length < 2 || !openSendIcon()?.isConnected) closeSend();
   };
 
@@ -414,7 +519,9 @@ export function mountWindow(root: HTMLElement, apps: App[], workspace: Workspace
       const chips = paneEls.get(there.pane)?.chips;
       if (chips) {
         gap = make('span', 'chip-gap');
-        chips.insertBefore(gap, chips.children[there.index] ?? null);
+        // the index counts the other chips: the one being moved is hidden but still in its own row
+        const others = [...chips.children].filter((chip) => !chip.classList.contains('lifted'));
+        chips.insertBefore(gap, others[there.index] ?? null);
       }
     }
     // the pane a tab leaves shows the tab that will be in front once it is gone
@@ -487,7 +594,75 @@ export function mountWindow(root: HTMLElement, apps: App[], workspace: Workspace
     }
   };
 
+  // ---- holding a chip or a list item to reorder it (F11, F12): what is drawn while it follows the pointer ----
+
+  /** The items being reordered, the element they sit in, and the slides last written to them. */
+  let held: { els: HTMLElement[]; host: HTMLElement; axis: 'x' | 'y'; at: number; slid: number[] } | null = null;
+
+  const hold = (kind: HoldKind, pane: PaneId, tab: TabId): HoldSetup | null => {
+    const drawn = paneEls.get(pane);
+    const host = kind === 'row' ? drawn?.chips : listElement();
+    if (!drawn || !host) return null;
+    const els = kind === 'row' ? [...host.children] as HTMLElement[] : [...host.querySelectorAll<HTMLElement>('.tab-item')];
+    const heldEl = kind === 'row' ? drawn.chipEls.get(tab)?.chip : els.find((el) => el.dataset.item === String(tab));
+    const at = heldEl ? els.indexOf(heldEl) : -1;
+    if (at < 0 || els.length < 2) return null;
+    const axis = kind === 'row' ? 'x' : 'y';
+    const rects = els.map((el) => el.getBoundingClientRect());
+    const items = rects.map((r) => (axis === 'x' ? { start: r.left, size: r.width } : { start: r.top, size: r.height }));
+    // the held item stays among the items in view: between the first item's start and the last item's end, inside its box
+    const box = host.getBoundingClientRect();
+    const last = items[items.length - 1];
+    const bounds = axis === 'x'
+      ? { min: Math.max(items[0].start, box.left), max: Math.min(last.start + last.size, box.right) }
+      : { min: Math.max(items[0].start, box.top), max: Math.min(last.start + last.size, box.bottom) };
+    held = { els, host, axis, at, slid: els.map(() => 0) };
+    return { container: kind === 'row' ? drawn.row : host, axis, items, held: at, bounds };
+  };
+
+  const drawHold = (state: { offset: number; slides: number[] } | null) => {
+    if (!held) return;
+    const now = held;
+    const move = (el: HTMLElement, by: number) => { el.style.transform = by ? `translate${now.axis === 'x' ? 'X' : 'Y'}(${by}px)` : ''; };
+    if (!state) {
+      // everything goes back at once, with no slide: the class that gives the others their slide goes with it
+      held = null;
+      now.host.classList.remove('sliding');
+      for (const el of now.els) { el.style.transform = ''; el.classList.remove('held'); }
+      return;
+    }
+    now.host.classList.add('sliding');
+    now.els[now.at].classList.add('held');
+    move(now.els[now.at], state.offset);
+    now.els.forEach((el, i) => {
+      if (i === now.at || now.slid[i] === state.slides[i]) return;
+      now.slid[i] = state.slides[i];
+      move(el, state.slides[i]);
+    });
+  };
+
+  const reorder = (kind: HoldKind, tab: TabId, index: number) => {
+    if (kind === 'row') {
+      workspace.reorder(tab, index);
+      for (const drawn of paneEls.values()) drawn.chipEls.get(tab)?.name.focus({ preventScroll: true });
+      return;
+    }
+    // the list stays open, in the new order: a reorder in it is not a change that closes it
+    reorderingList = true;
+    workspace.reorder(tab, index);
+    reorderingList = false;
+    const pane = listPane();
+    const views = workspace.where(sizeOfGrid());
+    const view = views.find((candidate) => pane && candidate.id === Number(pane.dataset.pane));
+    listKey = arrangementKey(views);
+    if (view) refreshList(itemsOf(view));
+  };
+
   mountDrag(grid, workspace, {
+    hold,
+    drawHold,
+    reorder,
+    closeList: () => closeList(),
     size: sizeOfGrid,
     boxes,
     nameOf: (moving) => {

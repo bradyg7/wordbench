@@ -1,7 +1,11 @@
-// Dragging in the shell (design/features/frame, F7, F8, F10, F13; S3 build calls): pointer events with the pointer
+// Dragging in the shell (design/features/frame, F7, F8, F10, F11, F12, F13; S3 and S5 build calls): pointer events with the pointer
 // captured, never the browser's drag and drop, so a mouse, a pen and a finger all drag the same way and the operating
 // system's file drop never sees them. This is only the pointer's side: it finds the drop (drop.ts), asks the workspace what
-// the arrangement would be (preview) and makes the move (drop); what is drawn is the window's, through DragView.
+// the arrangement would be (preview) and makes the move (drop); what is drawn is the window's, through DragView. A chip
+// or a tab-list item pressed and moved while the pointer stays in its row or list is held and reordered there (reorder.ts
+// finds where it lands); once the pointer leaves, the press becomes the drag of that tab, as from a row.
+import { placeHeld } from './reorder';
+import type { Span } from './reorder';
 import { make } from './dom';
 import { aimChanged, findDrop, layoutsShowing, pointerWindowSides } from './drop';
 import type { Aim } from './drop';
@@ -9,7 +13,7 @@ import { layoutBoxAt, layoutsPicture } from './layoutpicture';
 import type { Picture } from './layoutpicture';
 import type { PaneBox } from './drop';
 import { LAYOUT_NAMES, LAYOUTS } from './workspace';
-import type { Drop, LayoutDrop, LayoutName, Moving, PaneId, Preview, Side, Size, Workspace } from './workspace';
+import type { Drop, LayoutDrop, LayoutName, Moving, PaneId, Preview, Side, Size, TabId, Workspace } from './workspace';
 
 /** A press on a grip or a chip becomes a drag only after the pointer moves this far (px), so a click still clicks. */
 export const START_DISTANCE = 4;
@@ -17,8 +21,21 @@ export const START_DISTANCE = 4;
 /** The layouts as the window draws them: the picture, which layouts are offered (the others are dimmed), and the box lit. */
 export interface LayoutsView { picture: Picture; offered: readonly LayoutName[]; lit: LayoutDrop | null }
 
+/** Where a held chip or list item may move: the items along one axis, which one is held, and the container it must stay in. */
+export interface HoldSetup { container: HTMLElement; axis: 'x' | 'y'; items: Span[]; held: number; bounds: { min: number; max: number } }
+/** Which thing is reordered: the chips of a row, or the items of the tab list. */
+export type HoldKind = 'row' | 'list';
+
 /** What the drag needs of the window. */
 export interface DragView {
+  /** Starts holding a chip or list item for reordering: measures the items; null when there is nothing to reorder among. */
+  hold(kind: HoldKind, pane: PaneId, tab: TabId): HoldSetup | null;
+  /** Draws the held item `offset` px along its axis and the others `slides` aside (null: everything is put back, with no slide). */
+  drawHold(state: { offset: number; slides: number[] } | null): void;
+  /** Puts the held tab at `index` among the others of its pane, in front. */
+  reorder(kind: HoldKind, tab: TabId, index: number): void;
+  /** Closes the tab list. */
+  closeList(): void;
   size(): Size;
   /** Where each pane, its row and its chips are now, in the grid's own coordinates. */
   boxes(): PaneBox[];
@@ -35,7 +52,8 @@ export interface DragView {
   redraw(): void;
 }
 
-interface Press { pointer: number; x: number; y: number; moving: Moving; pane: PaneId; row: HTMLElement | null }
+interface Press { pointer: number; x: number; y: number; moving: Moving; pane: PaneId; row: HTMLElement | null; kind: HoldKind }
+interface Hold { pointer: number; kind: HoldKind; tab: TabId; pane: PaneId; setup: HoldSetup; origin: number; index: number }
 interface Drag {
   pointer: number; moving: Moving; pane: PaneId; boxes: PaneBox[]; sides: Side[]; size: Size; name: HTMLElement;
   /** What was last drawn for the pointer (null before the first move). */
@@ -48,6 +66,7 @@ interface Resize { pointer: number; line: string; axis: 'x' | 'y'; origin: numbe
 export function mountDrag(grid: HTMLElement, workspace: Workspace, view: DragView): void {
   let press: Press | null = null;
   let drag: Drag | null = null;
+  let hold: Hold | null = null;
   let resize: Resize | null = null;
   let justDragged = false;
 
@@ -75,6 +94,51 @@ export function mountDrag(grid: HTMLElement, workspace: Workspace, view: DragVie
     view.freeze(true);
     view.show(null, from.moving);
     update(e);
+  };
+
+  /** A press on a chip or list item moved: it is held and reordered where the pointer is still in its row or list. */
+  const beginHold = (from: Press, e: PointerEvent): boolean => {
+    if (from.moving.kind !== 'tab') return false;
+    const setup = view.hold(from.kind, from.pane, from.moving.tab);
+    if (!setup) return false;
+    press = null;
+    hold = { pointer: from.pointer, kind: from.kind, tab: from.moving.tab, pane: from.pane, setup, origin: setup.axis === 'x' ? from.x : from.y, index: setup.held };
+    capture(from.pointer);
+    grid.classList.add('reordering');
+    // nothing is selected while a chip is held, and nothing starts to be
+    getSelection()?.removeAllRanges();
+    moveHold(e);
+    return true;
+  };
+
+  const moveHold = (e: PointerEvent) => {
+    if (!hold) return;
+    if (outside(e, hold.setup.container)) {
+      // the pointer left the row or list: the chips go back and the press is the drag of that tab (S3)
+      const done = hold;
+      hold = null;
+      grid.classList.remove('reordering');
+      view.drawHold(null);
+      if (done.kind === 'list') view.closeList();
+      begin({ pointer: done.pointer, x: e.clientX, y: e.clientY, moving: { kind: 'tab', tab: done.tab }, pane: done.pane, row: null, kind: done.kind }, e);
+      return;
+    }
+    const { axis, items, held, bounds } = hold.setup;
+    const placing = placeHeld(items, held, (axis === 'x' ? e.clientX : e.clientY) - hold.origin, bounds);
+    hold.index = placing.index;
+    view.drawHold({ offset: placing.offset, slides: placing.slides });
+  };
+
+  /** Letting go puts the held tab where it landed, in front; Esc puts the chips back and changes nothing. */
+  const finishHold = (commit: boolean, armClick: boolean) => {
+    if (!hold) return;
+    const done = hold;
+    hold = null;
+    release(done.pointer);
+    grid.classList.remove('reordering');
+    view.drawHold(null);
+    if (commit) view.reorder(done.kind, done.tab, done.index);
+    justDragged = armClick;
   };
 
   const update = (e: PointerEvent) => {
@@ -126,7 +190,7 @@ export function mountDrag(grid: HTMLElement, workspace: Workspace, view: DragVie
 
   grid.addEventListener('pointerdown', (e) => {
     justDragged = false;
-    if (e.button !== 0 || !e.isPrimary || press || drag || resize || !(e.target instanceof Element)) return;
+    if (e.button !== 0 || !e.isPrimary || press || drag || hold || resize || !(e.target instanceof Element)) return;
     const strip = e.target.closest<HTMLElement>('.hairline');
     if (strip) {
       const size = view.size();
@@ -147,11 +211,14 @@ export function mountDrag(grid: HTMLElement, workspace: Workspace, view: DragVie
     if (!pane) return;
     const id = Number(pane.dataset.pane);
     const chip = e.target.closest<HTMLElement>('.chip-name');
+    const item = e.target.closest<HTMLElement>('.tab-item');
     if (e.target.closest('.grip')) {
       e.preventDefault();
-      press = { pointer: e.pointerId, x: e.clientX, y: e.clientY, moving: { kind: 'pane', pane: id }, pane: id, row: null };
+      press = { pointer: e.pointerId, x: e.clientX, y: e.clientY, moving: { kind: 'pane', pane: id }, pane: id, row: null, kind: 'row' };
     } else if (chip) {
-      press = { pointer: e.pointerId, x: e.clientX, y: e.clientY, moving: { kind: 'tab', tab: Number(chip.dataset.front) }, pane: id, row: pane.querySelector<HTMLElement>('.row') };
+      press = { pointer: e.pointerId, x: e.clientX, y: e.clientY, moving: { kind: 'tab', tab: Number(chip.dataset.front) }, pane: id, row: pane.querySelector<HTMLElement>('.row'), kind: 'row' };
+    } else if (item) {
+      press = { pointer: e.pointerId, x: e.clientX, y: e.clientY, moving: { kind: 'tab', tab: Number(item.dataset.item) }, pane: id, row: item.closest<HTMLElement>('.tab-list'), kind: 'list' };
     }
   });
 
@@ -161,14 +228,17 @@ export function mountDrag(grid: HTMLElement, workspace: Workspace, view: DragVie
       workspace.resize(resize.line, resize.at + (here - resize.origin), view.size());
     } else if (press && e.pointerId === press.pointer) {
       if (Math.hypot(e.clientX - press.x, e.clientY - press.y) < START_DISTANCE) return;
-      // a chip is a drag only once it leaves its row; along the row it reorders, which is a later ticket
-      if (press.row && !outside(e, press.row)) return;
+      // a chip or list item is reordered while the pointer stays in its row or list, and is a drag once it leaves
+      if (press.row && !outside(e, press.row) && beginHold(press, e)) return;
+      if (press.kind === 'list') view.closeList();
       begin(press, e);
-    } else if (drag && e.pointerId === drag.pointer) update(e);
+    } else if (hold && e.pointerId === hold.pointer) moveHold(e);
+    else if (drag && e.pointerId === drag.pointer) update(e);
   });
   /** The pointer is let go (commit) or taken away (cancel); a cancel is followed by no click. */
   const end = (e: PointerEvent, commit: boolean) => {
     if (press && e.pointerId === press.pointer) press = null;
+    if (hold && e.pointerId === hold.pointer) finishHold(commit, commit);
     if (drag && e.pointerId === drag.pointer) finish(commit, commit);
     if (resize && e.pointerId === resize.pointer) endResize(commit);
   };
@@ -176,9 +246,12 @@ export function mountDrag(grid: HTMLElement, workspace: Workspace, view: DragVie
   document.addEventListener('pointercancel', (e) => end(e, false));
   // Esc leaves the button down, so the click that follows its release is still not a click; any other key disarms it
   document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && drag) finish(false, true);
+    if (e.key === 'Escape' && hold) { e.preventDefault(); finishHold(false, true); }
+    else if (e.key === 'Escape' && drag) { e.preventDefault(); finish(false, true); }
     else justDragged = false;
   });
+  // a held chip is not text to select
+  document.addEventListener('selectstart', (e) => { if (hold) e.preventDefault(); });
   // the click that follows a drag is not a click on whatever the pointer is over
   document.addEventListener('click', (e) => {
     if (!justDragged) return;
