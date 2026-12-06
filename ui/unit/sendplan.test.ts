@@ -17,14 +17,18 @@ const never = () => false;
 const within = (inner: Rect, outer: Rect) => inner.x >= outer.x - 1e-6 && inner.y >= outer.y - 1e-6 && inner.x + inner.width <= outer.x + outer.width + 1e-6 && inner.y + inner.height <= outer.y + outer.height + 1e-6;
 const apart = (a: Rect, b: Rect) => a.x + a.width <= b.x + 1e-6 || b.x + b.width <= a.x + 1e-6 || a.y + a.height <= b.y + 1e-6 || b.y + b.height <= a.y + 1e-6;
 
-test('the picture has the grid\'s shape, at most 260 by 160 (F14)', () => {
+test('the picture has the grid\'s shape, at most 320 by 200 (F14)', () => {
   const wide = sendPicture(GRID, PANES, 1, never).size;
-  assert.ok(wide.width <= PICTURE_MAX.width + 1e-6 && wide.height <= PICTURE_MAX.height + 1e-6);
+  assert.ok(Math.abs(wide.width - PICTURE_MAX.width) < 1e-6, 'a grid this wide is limited by the width: 320');
+  assert.ok(wide.height < PICTURE_MAX.height, 'and is then under 200 tall');
   assert.ok(Math.abs(wide.width / wide.height - 1000 / 600) < 1e-6, 'the same shape');
-  assert.equal(Math.max(wide.width / PICTURE_MAX.width, wide.height / PICTURE_MAX.height), 1, 'as large as it may be');
+  const square = sendPicture({ width: 800, height: 800 }, PANES, 1, never).size;
+  assert.ok(Math.abs(square.height - PICTURE_MAX.height) < 1e-6 && square.width <= PICTURE_MAX.width, 'a grid this tall is limited by the height: 200');
   const phone = sendPicture({ width: 346, height: 844 }, PANES, 1, never).size;
-  assert.ok(phone.height <= 160 + 1e-6 && phone.width < 100, 'a tall grid is a tall picture');
+  assert.ok(Math.abs(phone.height - PICTURE_MAX.height) < 1e-6 && phone.width < 100, 'a tall grid is a tall picture');
   assert.ok(Math.abs(phone.width / phone.height - 346 / 844) < 1e-6);
+  const small = sendPicture({ width: 100, height: 60 }, PANES, 1, never).size;
+  assert.deepEqual(small, { width: 100, height: 60 }, 'a small grid is never made bigger');
 });
 
 test('every other pane has a band along each edge and its middle, in that order; the pane\'s own place is shown, not clickable (F14)', () => {
@@ -45,14 +49,37 @@ test('every other pane has a band along each edge and its middle, in that order;
   }
 });
 
-test('a band is a quarter of its pane\'s picture, at most 14 px (F14)', () => {
+test('a band is a third of its pane\'s picture, at most 24 px, in each direction on its own (F14)', () => {
   const [, upper] = sendPicture(GRID, PANES, 1, never).panes;
-  const [left, , top] = upper.zones;
-  assert.equal(left.rect.width, ZONE_MAX, 'a big pane: 14 px');
-  assert.equal(top.rect.height, ZONE_MAX);
-  const tiny = sendPicture({ width: 100, height: 100 }, [{ id: 1, rect: { x: 0, y: 0, width: 50, height: 100 }, label: 'a' }, { id: 2, rect: { x: 51, y: 0, width: 49, height: 100 }, label: 'b' }], 1, never);
-  const small = tiny.panes[1];
-  assert.ok(Math.abs(small.zones[0].rect.width - small.rect.width / 4) < 1e-6, 'a small pane: a quarter');
+  const [left, right, top, bottom] = upper.zones;
+  assert.equal(left.rect.width, ZONE_MAX, 'a big pane: 24 px wide');
+  assert.equal(right.rect.width, ZONE_MAX);
+  assert.equal(top.rect.height, ZONE_MAX, 'and 24 px high');
+  assert.equal(bottom.rect.height, ZONE_MAX);
+  const grid = { width: 100, height: 45 };
+  const [, small] = sendPicture(grid, [{ id: 1, rect: { x: 0, y: 0, width: 50, height: 45 }, label: 'a' }, { id: 2, rect: { x: 50, y: 0, width: 50, height: 45 }, label: 'b' }], 1, never).panes;
+  const [l, r, t, b, mid] = small.zones;
+  assert.ok(Math.abs(l.rect.width - 50 / 3) < 1e-6 && Math.abs(r.rect.width - 50 / 3) < 1e-6, 'a small pane: a third of its width');
+  assert.ok(Math.abs(t.rect.height - 15) < 1e-6 && Math.abs(b.rect.height - 15) < 1e-6, 'a third of its height, not of its width (50 / 3 would be 16.7)');
+  assert.ok(Math.abs(mid.rect.height - 15) < 1e-6 && Math.abs(mid.rect.width - 50 / 3) < 1e-6, 'what is left is the middle');
+});
+
+test('the left and right bands run the pane\'s full height, so a corner belongs to them (F14)', () => {
+  const [, upper] = sendPicture(GRID, PANES, 1, never).panes;
+  const [left, right, top, bottom] = upper.zones;
+  assert.equal(left.rect.y, upper.rect.y);
+  assert.equal(left.rect.height, upper.rect.height);
+  assert.equal(right.rect.height, upper.rect.height);
+  const at = (x: number, y: number) => upper.zones.filter((z) => x >= z.rect.x && x < z.rect.x + z.rect.width && y >= z.rect.y && y < z.rect.y + z.rect.height).map((z) => z.name);
+  const { x, y, width, height } = upper.rect;
+  assert.deepEqual(at(x + 1, y + 1), ['Left of baro'], 'the top left corner');
+  assert.deepEqual(at(x + width - 1, y + 1), ['Right of baro'], 'the top right corner');
+  assert.deepEqual(at(x + 1, y + height - 1), ['Left of baro'], 'the bottom left corner');
+  assert.deepEqual(at(x + width - 1, y + height - 1), ['Right of baro'], 'the bottom right corner');
+  assert.deepEqual(at(x + width / 2, y + 1), ['Above baro']);
+  assert.deepEqual(at(x + width / 2, y + height - 1), ['Below baro']);
+  assert.equal(top.rect.x, left.rect.x + left.rect.width, 'the top band starts where the left band ends');
+  assert.equal(bottom.rect.x + bottom.rect.width, right.rect.x, 'and the bottom band ends where the right one starts');
 });
 
 test('each place is named by the front tab of its pane: left of, right of, above, below, with (F14)', () => {
@@ -70,12 +97,12 @@ test('an edge that would join the pane\'s tabs says "With" instead, as the drop 
 });
 
 test('the picture opens right-aligned under the icon and stays inside the window (F14)', () => {
-  const picture = { width: 260, height: 156 };
+  const picture = { width: 320, height: 192 };
   const win = { width: 1400, height: 900 };
-  assert.deepEqual(sendPlace({ x: 900, y: 10, width: 24, height: 24 }, picture, win), { x: 900 + 24 - 260, y: 10 + 24 + 4 });
+  assert.deepEqual(sendPlace({ x: 900, y: 10, width: 24, height: 24 }, picture, win), { x: 900 + 24 - 320, y: 10 + 24 + 4 });
   assert.equal(sendPlace({ x: 50, y: 10, width: 24, height: 24 }, picture, win).x, 4, 'not past the left edge');
-  assert.equal(sendPlace({ x: 1390, y: 10, width: 24, height: 24 }, picture, win).x, 1400 - 260 - 4, 'not past the right edge');
-  assert.equal(sendPlace({ x: 900, y: 800, width: 24, height: 24 }, picture, win).y, 900 - 156 - 4, 'not past the bottom');
-  const phone = sendPlace({ x: 330, y: 0, width: 24, height: 24 }, { width: 65, height: 160 }, { width: 390, height: 844 });
-  assert.deepEqual(phone, { x: 330 + 24 - 65, y: 28 });
+  assert.equal(sendPlace({ x: 1390, y: 10, width: 24, height: 24 }, picture, win).x, 1400 - 320 - 4, 'not past the right edge');
+  assert.equal(sendPlace({ x: 900, y: 800, width: 24, height: 24 }, picture, win).y, 900 - 192 - 4, 'not past the bottom');
+  const phone = sendPlace({ x: 330, y: 0, width: 24, height: 24 }, { width: 82, height: 200 }, { width: 390, height: 844 });
+  assert.deepEqual(phone, { x: 330 + 24 - 82, y: 28 });
 });
