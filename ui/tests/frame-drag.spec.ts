@@ -347,8 +347,8 @@ test('Esc on a tab drag puts back the chips, the front tab and the row; while he
   await expect(entry.locator('.chip.front')).toHaveText(b);
 });
 
-test('a chip moved along its own row is not a drag, however far', async ({ page }) => {
-  await openWord(page, 3);
+test('a chip moved along its own row is a reorder, not a drag, however far: no name, nothing lifted, no space, the panes stay', async ({ page }) => {
+  const a = await openWord(page, 3);
   const b = await openWord(page, 8);
   const entry = paneWith(page, b);
   const before = await boxOf(entry);
@@ -364,6 +364,8 @@ test('a chip moved along its own row is not a drag, however far', async ({ page 
   expect(await boxOf(entry)).toEqual(before);
   await expect(panes(page)).toHaveCount(2);
   await expect(entry.locator('.chip.front')).toHaveText(b);
+  // it came back to where it began, so the order is as it was (what a reorder does is in frame-tabs.spec.ts)
+  expect(await entry.locator('.chip-name').allTextContents()).toEqual([a, b]);
 });
 
 test('the click that ends a drag is not a click on what the pointer is over', async ({ page }) => {
