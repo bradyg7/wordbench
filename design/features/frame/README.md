@@ -315,6 +315,47 @@ Written as the grilling answers them, newest last.
 - **`wb` and on disk:** none in S4. S9 adds `layout <name> [box]` and Send to by the arrows (Q55, F25); S8 keeps the
   arrangement.
 
+### S5 build calls (the lead, 2026-12-06)
+
+- **Reordering along the row (F11, Q42, Q44):** a chip pressed and moved more than 4 px (S3's start distance) while
+  the pointer stays in its row reorders: the chip stays on the bar and follows the pointer sideways only (held
+  between the first chip's left and the last chip's right), raised by a soft shadow; the other chips slide aside by
+  its width live, with a short slide (about 150 ms; none under `prefers-reduced-motion`), to show where it will land.
+  It lands among the others by its centre: after every other chip whose centre is left of its own. No name follows
+  the pointer, nothing else in the pane moves or tints, its text is not redrawn or frozen, and no text is selected.
+  Letting go puts it there, in front, its pane focused (even where it started: a drag is not a click). Esc puts the
+  chips back and changes nothing, and the click after it is swallowed, as in S3.
+- **Off the row:** the row is S3's (leaving the row's box, on any side, turns the press into S3's drag of that tab,
+  the chips put back first). Once it is an S3 drag, its own row is a row like any other: over it, a space opens among
+  its chips and the drop lands there, in front (S3 had "its own row means no change"; that is now a reorder). Its own
+  body's middle still means no change.
+- **[crowded row] and the count (F12, Q35, Q40):** chips keep their natural width (at most 160 px, ending in "…" with
+  the full name on hover, as S1); when they do not all fit, the chips scroll sideways inside the row (no scroll bar,
+  no fade) and the count shows after them: the number of tabs and a small ▾, named "Every tab in this pane" on hover
+  and to a screen reader with the number. It shows only while the chips do not fit (Q40), checked whenever the row's
+  width or its chips change. The front tab's chip is scrolled into view whenever it comes to the front. Reordering
+  along a crowded row moves among the chips in view; it does not scroll the row (the list reaches the rest).
+- **The tab list (F12, Q35, Q41):** a click on the count opens it inside the pane, right under the row, from the
+  pane's left edge to its right with no margin, at most as tall as the pane's body and scrolling inside past that, so
+  it never leaves the pane, in the smallest pane too (170 × 120). One item per tab, in the row's order, each the tab's
+  label (ending in "…", the full name on hover) and at least 24 px tall; the front tab marked as its chip is (fill and
+  accent edge). Where it sits and how tall is a small function, unit-tested on its own (rules tested where they live).
+- **Picking and closing:** a click on an item brings that tab to the front as a chip click does (F22), its chip
+  scrolled into view, and closes the list, the focus going to that tab. The front tab's item takes the focus when the
+  list opens; ↑ ↓ move, Enter picks, Esc closes and gives the focus back to the count, Tab closes. A click anywhere
+  else (the count again included), or any change to the arrangement (a drop, a resize, a tab opened or closed), closes
+  it, except a reorder in the list itself.
+- **Dragging in the list (F12, Q39):** an item pressed and moved more than 4 px while the pointer stays in the list
+  reorders as the row does, up and down: it follows the pointer, the others slide aside, it lands by its centre, in
+  front. The list stays open after a reorder (it is not a pick), redrawn in the new order. Pulled out of the list, the
+  list closes and the press becomes S3's drag of that tab (dropping as F10; Esc puts everything back).
+- **Rules where they live:** where a chip or an item lands (by its centre among the others) and how far each other
+  one slides is one small function used by the row and the list, unit-tested; the move itself is the workspace's
+  (order, front, focus, nothing else changed, the window told once), unit-tested; the specs prove the journeys.
+- **Not in S5:** a ✕ per item in the list (closing is the chip's ✕, F16); the row scrolling while a chip is held at
+  its end; moving a tab by keys (Ctrl+Shift+PgUp/PgDn) and `tab left|right` (S9, F25, Q55); touch (S10); keeping the
+  order (S8). **`wb` and on disk:** none in S5.
+
 ### One pull request for the frame (the person, 2026-12-05)
 
 - No pull request per ticket. Each ticket is built, reviewed (`/code-review`, then the `reviewer` agent) and pushed on
