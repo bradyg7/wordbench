@@ -120,8 +120,7 @@ export function mountDrag(grid: HTMLElement, workspace: Workspace, view: DragVie
       origin: setup.axis === 'x' ? from.x : from.y, index: setup.at,
     };
     capture(from.pointer);
-    grid.classList.add('reordering');
-    // nothing is selected while a chip is held, and nothing starts to be
+    // text selected before the press is cleared: a held chip is not part of a selection
     getSelection()?.removeAllRanges();
     moveHold(e);
     return true;
@@ -133,7 +132,6 @@ export function mountDrag(grid: HTMLElement, workspace: Workspace, view: DragVie
       // the pointer left the row or list: the chips go back and the press is the drag of that tab (S3)
       const done = hold;
       hold = null;
-      grid.classList.remove('reordering');
       view.drawHold(null);
       if (done.kind === 'list') view.closeList();
       const moving: Moving = { kind: 'tab', tab: done.tab };
@@ -153,7 +151,6 @@ export function mountDrag(grid: HTMLElement, workspace: Workspace, view: DragVie
     const done = hold;
     hold = null;
     release(done.pointer);
-    grid.classList.remove('reordering');
     view.drawHold(null);
     if (commit) view.reorder(done.kind, done.tab, done.index);
     justDragged = armClick;
@@ -271,8 +268,6 @@ export function mountDrag(grid: HTMLElement, workspace: Workspace, view: DragVie
     else if (e.key === 'Escape' && drag) { e.preventDefault(); finish(false, true); }
     else justDragged = false;
   });
-  // a held chip is not text to select
-  document.addEventListener('selectstart', (e) => { if (hold) e.preventDefault(); });
   // the click that follows a drag is not a click on whatever the pointer is over
   document.addEventListener('click', (e) => {
     if (!justDragged) return;
