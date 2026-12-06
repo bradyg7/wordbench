@@ -3,7 +3,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createWorkspace, READER } from '../src/shell/workspace.ts';
-import type { PaneView, Workspace } from '../src/shell/workspace.ts';
+import { boxCount, LAYOUT_NAMES } from '../src/shell/workspace.ts';
+import type { LayoutName, PaneView, Workspace } from '../src/shell/workspace.ts';
 
 const SIZE = { width: 1001, height: 600 };
 const reader = (place = 'r1') => ({ app: READER, place });
@@ -836,4 +837,228 @@ test('a tab closed from a pane that a drag later merged away comes back beside t
   assert.deepEqual(panes(ws).map(places), [['Index', 'r1'], ['baro']], 'beside the focused pane, in front');
   assert.equal(paneOf(ws, e).focused, true);
   assert.equal(paneOf(ws, e).rect.x > panes(ws)[0].rect.x, true);
+});
+
+// ---- S4: the layouts (F9) ----
+
+/** The reader, then `count - 1` more panes made one after another to the right: pane ids 1..count in reading order, their one tab each 'r1', 'P2', 'P3'... */
+function many(count: number, size = SIZE) {
+  const ws = createWorkspace(reader());
+  const tabs = [1];
+  for (let i = 2; i <= count; i++) tabs.push(ws.openNewFromStrip(notes(`P${i}`)));
+  return { ws, tabs, size };
+}
+/** Where a layout puts `count` panes when the last one is moved to `box`: every pane's place and rect, in reading order. */
+function laid(layout: LayoutName, box: number, count: number, size = SIZE) {
+  const { ws, tabs } = many(count, size);
+  const moved = idOf(ws, tabs[count - 1]);
+  assert.equal(ws.drop({ kind: 'pane', pane: moved }, { kind: 'layout', layout, box }, size), true, `${layout} box ${box}`);
+  return { ws, tabs, moved, views: ws.where(size) };
+}
+const near = (a: number, b: number, by = 1) => Math.abs(a - b) <= by;
+
+test('the five layouts are halves, thirds, wide, stack and quarters, by those names, in that order (F9)', () => {
+  assert.deepEqual([...LAYOUT_NAMES], ['halves', 'thirds', 'wide', 'stack', 'quarters']);
+  assert.deepEqual(LAYOUT_NAMES.map((name) => boxCount(name)), [2, 3, 2, 3, 4]);
+});
+
+test('halves, thirds and wide are columns: equal shares, or 2 : 1 for wide (F9)', () => {
+  const halves = laid('halves', 0, 2).views;
+  assert.deepEqual(halves.map(places), [['P2'], ['r1']]);
+  assert.ok(near(halves[0].rect.width, 500) && near(halves[1].rect.width, 500) && halves.every((p) => p.rect.height === SIZE.height));
+
+  const thirds = laid('thirds', 1, 3).views;
+  assert.deepEqual(thirds.map(places), [['r1'], ['P3'], ['P2']]);
+  for (const p of thirds) assert.ok(near(p.rect.width, (SIZE.width - 2) / 3), `a third, was ${p.rect.width}`);
+
+  const wide = laid('wide', 0, 2).views;
+  assert.deepEqual(wide.map(places), [['P2'], ['r1']]);
+  assert.ok(near(wide[0].rect.width, 2 * wide[1].rect.width, 2), `twice as wide: ${wide[0].rect.width} and ${wide[1].rect.width}`);
+  const flipped = laid('wide', 1, 2).views;
+  assert.deepEqual(flipped.map(places), [['r1'], ['P2']]);
+  assert.ok(near(flipped[0].rect.width, 2 * flipped[1].rect.width, 2), 'the first column is the wide one, whoever is in it');
+});
+
+test('stack is one column, then a column of two boxes one above the other; quarters is two columns of two (F9)', () => {
+  const stack = laid('stack', 2, 3).views;
+  assert.deepEqual(stack.map(places), [['r1'], ['P2'], ['P3']], 'boxes are counted column by column, top to bottom');
+  assert.ok(stack[0].rect.height === SIZE.height && near(stack[0].rect.width, 500));
+  assert.ok(near(stack[1].rect.height, 299.5) && near(stack[2].rect.height, 299.5));
+  assert.ok(stack[1].rect.y < stack[2].rect.y && stack[1].rect.x === stack[2].rect.x && stack[1].rect.x > stack[0].rect.x);
+  assert.equal(stack[2].focused, true, 'the moved pane is in the box picked (the lower one) and is focused');
+
+  const quarters = laid('quarters', 3, 4).views;
+  assert.deepEqual(quarters.map(places), [['r1'], ['P2'], ['P3'], ['P4']], 'column by column, top to bottom');
+  const [a, b, c, d] = quarters.map((p) => p.rect);
+  assert.ok(a.x === b.x && c.x === d.x && c.x > a.x && a.y === c.y && b.y === d.y && b.y > a.y);
+  for (const r of [a, b, c, d]) assert.ok(near(r.width, 500) && near(r.height, 299.5), `a quarter, was ${r.width} by ${r.height}`);
+});
+
+test('the moved pane lands in the box picked and the others fill the rest in their reading order, whichever box (F9)', () => {
+  for (const box of [0, 1, 2, 3]) {
+    const views = laid('quarters', box, 4).views;
+    const order = ['r1', 'P2', 'P3'];
+    order.splice(box, 0, 'P4');
+    assert.deepEqual(views.map(places), order.map((p) => [p]), `box ${box}`);
+  }
+  const { ws, tabs } = many(3);
+  assert.equal(ws.drop({ kind: 'pane', pane: idOf(ws, tabs[0]) }, { kind: 'layout', layout: 'thirds', box: 2 }, SIZE), true);
+  assert.deepEqual(panes(ws).map(places), [['P2'], ['P3'], ['r1']]);
+});
+
+test('boxes left empty close up, their neighbours taking the space (F9)', () => {
+  const quarters = laid('quarters', 3, 2).views;
+  assert.deepEqual(quarters.map(places), [['r1'], ['P2']]);
+  assert.ok(quarters.every((p) => p.rect.height === SIZE.height && near(p.rect.width, 500)), 'two boxes left, side by side, whole height');
+
+  const stack = laid('stack', 2, 2).views;
+  assert.deepEqual(stack.map(places), [['r1'], ['P2']]);
+  assert.ok(stack.every((p) => p.rect.height === SIZE.height && near(p.rect.width, 500)), 'the empty box of the second column is gone');
+
+  const thirds = laid('thirds', 0, 2).views;
+  assert.deepEqual(thirds.map(places), [['P2'], ['r1']]);
+  assert.ok(thirds.every((p) => near(p.rect.width, 500)), 'two columns, not three');
+});
+
+test('panes beyond the boxes share the last box that is not the moved one\'s, one above the other (F9)', () => {
+  const four = laid('halves', 0, 4).views;
+  assert.deepEqual(four.map(places), [['P4'], ['r1'], ['P2'], ['P3']]);
+  assert.ok(four[0].rect.height === SIZE.height && near(four[0].rect.width, 500));
+  for (const p of four.slice(1)) assert.ok(near(p.rect.width, 500) && near(p.rect.height, (SIZE.height - 2) / 3), `a third of the second column, was ${p.rect.height}`);
+
+  const toLast = laid('halves', 1, 4).views;
+  assert.deepEqual(toLast.map(places), [['r1'], ['P2'], ['P3'], ['P4']], 'the moved pane is in the last box, so the extras share the one before');
+  assert.ok(near(toLast[0].rect.height, (SIZE.height - 2) / 3) && toLast[3].rect.height === SIZE.height);
+
+  const five = laid('thirds', 0, 5).views;
+  assert.deepEqual(five.map(places), [['P5'], ['r1'], ['P2'], ['P3'], ['P4']]);
+  assert.ok(near(five[1].rect.width, (SIZE.width - 2) / 3) && five[1].rect.height === SIZE.height, 'the middle box holds one');
+  assert.ok(near(five[2].rect.height, (SIZE.height - 2) / 3) && five[2].rect.x === five[4].rect.x, 'the last box holds three, stacked');
+});
+
+test('the sizes from before are forgotten, and nothing about a pane is lost (F9)', () => {
+  const { ws, tabs } = many(3);
+  const [h] = ws.hairlines(SIZE);
+  assert.equal(ws.resize(h.id, 300, SIZE), true);
+  const moved = idOf(ws, tabs[2]);
+  ws.setSpot(tabs[2], 432);
+  const b = ws.openAfter(tabs[2], entry('lumi'));
+  ws.go(b, 'tesi');
+  const kept = paneOf(ws, b).tabs;
+  assert.equal(ws.drop({ kind: 'pane', pane: moved }, { kind: 'layout', layout: 'thirds', box: 0 }, SIZE), true);
+  const views = panes(ws);
+  for (const p of views) assert.ok(near(p.rect.width, (SIZE.width - 2) / 3), `equal again, was ${p.rect.width}`);
+  assert.equal(idOf(ws, b), moved, 'a moved pane keeps its id');
+  assert.deepEqual(paneOf(ws, b).tabs.map((t) => [t.id, t.place, t.spot, t.front]), kept.map((t) => [t.id, t.place, t.spot, t.front]), 'its tabs, their spots and its front tab');
+  assert.equal(paneOf(ws, b).focused, true);
+});
+
+test('a tab dropped on a layout box becomes a pane of its own in that box, in front and focused; its pane keeps the rest (F9, F10)', () => {
+  const { ws, first, a, b, right } = twoWithTabs();
+  ws.setSpot(b, 321);
+  const before = JSON.stringify(ws.where(SIZE).flatMap((p) => p.tabs).find((t) => t.id === b));
+  assert.equal(ws.drop({ kind: 'tab', tab: b }, { kind: 'layout', layout: 'thirds', box: 1 }, SIZE), true);
+  assert.deepEqual(panes(ws).map(places), [['r1'], ['lumi'], ['baro']]);
+  assert.equal(idOf(ws, a), right, 'the pane it left keeps its id');
+  assert.equal(idOf(ws, b) === right || idOf(ws, b) === idOf(ws, first), false, 'a new pane');
+  assert.equal(paneOf(ws, b).focused, true);
+  assert.equal(frontOf(paneOf(ws, b)), 'lumi');
+  assert.equal(frontOf(paneOf(ws, a)), 'baro');
+  assert.equal(JSON.stringify(paneOf(ws, b).tabs[0]), before.replace('"front":false', '"front":true'), 'the same tab, its spot and steps unchanged');
+  for (const p of panes(ws)) assert.ok(near(p.rect.width, (SIZE.width - 2) / 3));
+});
+
+test('a tab that was the last of its pane leaves it gone, and the others fill the boxes (F9)', () => {
+  const { ws, tabs } = many(3);
+  assert.equal(ws.drop({ kind: 'tab', tab: tabs[1] }, { kind: 'layout', layout: 'halves', box: 0 }, SIZE), true);
+  assert.deepEqual(panes(ws).map(places), [['P2'], ['r1'], ['P3']], 'P2 left its pane, which is gone; the others share the second box, stacked');
+  assert.equal(panes(ws).length, 3);
+});
+
+test('a layout never moves the only pane, and a lone pane\'s tab can still become a pane of its own (F9)', () => {
+  const { ws, first } = start();
+  assert.equal(ws.drop({ kind: 'pane', pane: idOf(ws, first) }, { kind: 'layout', layout: 'halves', box: 0 }, SIZE), false);
+  assert.equal(ws.drop({ kind: 'tab', tab: first }, { kind: 'layout', layout: 'halves', box: 0 }, SIZE), false);
+  assert.deepEqual(ws.layouts({ kind: 'pane', pane: idOf(ws, first) }, SIZE), []);
+  const second = ws.openAfter(first, reader('r2'));
+  assert.deepEqual(ws.layouts({ kind: 'pane', pane: idOf(ws, first) }, SIZE), [], 'a pane that is the only pane cannot move');
+  assert.equal(ws.drop({ kind: 'tab', tab: second }, { kind: 'layout', layout: 'halves', box: 0 }, SIZE), true);
+  assert.deepEqual(panes(ws).map(places), [['r2'], ['r1']]);
+});
+
+test('a box that is not there, or a layout that is not, changes nothing', () => {
+  const { ws, tabs } = many(2);
+  const moving = { kind: 'pane', pane: idOf(ws, tabs[1]) } as const;
+  const before = JSON.stringify(ws.where(SIZE));
+  let told = 0;
+  ws.subscribe(() => told++);
+  for (const box of [-1, 2, 1.5, Number.NaN]) assert.equal(ws.drop(moving, { kind: 'layout', layout: 'halves', box }, SIZE), false, `box ${box}`);
+  assert.equal(ws.drop(moving, { kind: 'layout', layout: 'sixths' as LayoutName, box: 0 }, SIZE), false);
+  assert.equal(ws.preview(moving, { kind: 'layout', layout: 'halves', box: 5 }, SIZE), null);
+  assert.equal(JSON.stringify(ws.where(SIZE)), before);
+  assert.equal(told, 0);
+});
+
+test('a layout that would leave any pane under the smallest is not offered, and dropping it changes nothing (F9, F8)', () => {
+  const offered = (width: number, count = 2) => {
+    const { ws, tabs } = many(count, { width, height: 600 });
+    return ws.layouts({ kind: 'pane', pane: idOf(ws, tabs[count - 1]) }, { width, height: 600 });
+  };
+  assert.deepEqual(offered(1001), ['halves', 'thirds', 'wide', 'stack', 'quarters']);
+  assert.deepEqual(offered(400), ['halves', 'thirds', 'stack', 'quarters'], 'two panes: wide would leave 133');
+  assert.deepEqual(offered(300), [], 'halves of 149');
+  assert.deepEqual(offered(341), ['halves', 'thirds', 'stack', 'quarters'], 'two of 170');
+  assert.deepEqual(offered(340), [], 'one pixel less leaves 169');
+  assert.deepEqual(offered(1001, 4), ['halves', 'thirds', 'wide', 'stack', 'quarters'], 'four panes in boxes of 500 or 333 wide and 300 or 200 tall');
+
+  const { ws, tabs } = many(2, { width: 400, height: 600 });
+  const small = { width: 400, height: 600 };
+  const moving = { kind: 'pane', pane: idOf(ws, tabs[1]) } as const;
+  const before = JSON.stringify(ws.where(small));
+  assert.equal(ws.drop(moving, { kind: 'layout', layout: 'wide', box: 0 }, small), false);
+  assert.equal(ws.preview(moving, { kind: 'layout', layout: 'wide', box: 1 }, small), null);
+  assert.equal(JSON.stringify(ws.where(small)), before);
+  assert.equal(ws.drop(moving, { kind: 'layout', layout: 'halves', box: 0 }, small), true);
+});
+
+test('a layout that stacks panes is not offered when one would be under the smallest height (F9)', () => {
+  const offered = (height: number) => {
+    const size = { width: 1001, height };
+    const { ws, tabs } = many(3, size);
+    return ws.layouts({ kind: 'pane', pane: idOf(ws, tabs[2]) }, size);
+  };
+  assert.deepEqual(offered(241), ['halves', 'thirds', 'wide', 'stack', 'quarters'], 'two panes stacked, 120 each');
+  assert.deepEqual(offered(240), ['thirds'], 'one pixel less leaves 119 wherever two share a column');
+});
+
+test('showing a layout drop changes nothing kept and tells nobody; what it shows is what lands (F9)', () => {
+  const { ws, tabs } = many(4);
+  const moved = idOf(ws, tabs[3]);
+  const moving = { kind: 'pane', pane: moved } as const;
+  const drop = { kind: 'layout', layout: 'quarters', box: 1 } as const;
+  const before = JSON.stringify(ws.where(SIZE));
+  let told = 0;
+  ws.subscribe(() => told++);
+  const shown = ws.preview(moving, drop, SIZE)!;
+  assert.equal(JSON.stringify(ws.where(SIZE)), before);
+  assert.equal(told, 0);
+  assert.deepEqual(shown.landing, { kind: 'pane', pane: moved });
+  assert.equal(ws.drop(moving, drop, SIZE), true);
+  assert.equal(told, 1);
+  assert.equal(JSON.stringify(ws.where(SIZE)), JSON.stringify(shown.panes), 'the preview is what the drop made');
+
+  const { ws: ws2, b } = twoWithTabs();
+  const shownTab = ws2.preview({ kind: 'tab', tab: b }, { kind: 'layout', layout: 'halves', box: 0 }, SIZE)!;
+  assert.equal(shownTab.landing.kind, 'pane');
+  assert.equal(ws2.where(SIZE).length, 2, 'nothing yet');
+  ws2.drop({ kind: 'tab', tab: b }, { kind: 'layout', layout: 'halves', box: 0 }, SIZE);
+  assert.equal(JSON.stringify(ws2.where(SIZE)), JSON.stringify(shownTab.panes.map((p) => p)), 'the same arrangement, the new pane\'s id too');
+});
+
+test('the pane beside survives a layout, and is forgotten only when a pane is gone (F9)', () => {
+  const { ws, first, a, right } = two();
+  ws.drop({ kind: 'pane', pane: right }, { kind: 'layout', layout: 'halves', box: 0 }, SIZE);
+  assert.equal(idOf(ws, a), right);
+  ws.openBeside(first, entry('lumi'));
+  assert.deepEqual(panes(ws).map(places), [['baro', 'lumi'], ['r1']], 'the same pane, wherever it is');
 });

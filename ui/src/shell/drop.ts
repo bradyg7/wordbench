@@ -3,6 +3,7 @@
 // here on every move, so the answer does not shift as the others make room. Plain TypeScript with erasable syntax and
 // only type imports (erased), so the unit tests run it with `node --experimental-strip-types`.
 import type { Drop, Moving, PaneId, Rect, Side, Size } from './workspace';
+import type { Picture } from './layoutpicture';
 
 export interface Point { x: number; y: number }
 
@@ -89,12 +90,32 @@ export function findDrop(q: DropQuery): Drop | null {
   return own ? null : { kind: 'body', pane: box.id };
 }
 
+/**
+ * Whether the pointer is in the band along the grid's top edge, where the layouts show instead of a new row (S4): on the
+ * grid, within the band, and nearer the top than the left or right edge (a tie goes to the side, as in `findDrop`).
+ */
+export function inLayoutsBand(point: Point, grid: Size): boolean {
+  if (point.x < 0 || point.y < 0 || point.x >= grid.width || point.y >= grid.height) return false;
+  return point.y < WINDOW_BAND && point.y < point.x && point.y < grid.width - point.x;
+}
+
+/**
+ * Whether the layouts are showing after the pointer moved: they open in the band, and stay while the pointer is in the
+ * band or over the picture; once it leaves both they go, and being over where the picture would be does not open them.
+ */
+export function layoutsShowing(was: boolean, point: Point, grid: Size, picture: Picture): boolean {
+  if (inLayoutsBand(point, grid)) return true;
+  const r = picture.rect;
+  return was && point.x >= r.x && point.x < r.x + r.width && point.y >= r.y && point.y < r.y + r.height;
+}
+
 /** The same place, as far as what is drawn goes. */
 export function sameDrop(a: Drop | null, b: Drop | null): boolean {
   if (!a || !b) return a === b;
   if (a.kind !== b.kind) return false;
   if (a.kind === 'window' && b.kind === 'window') return a.side === b.side;
   if (a.kind === 'edge' && b.kind === 'edge') return a.pane === b.pane && a.side === b.side;
+  if (a.kind === 'layout' && b.kind === 'layout') return a.layout === b.layout && a.box === b.box;
   if (a.kind === 'row' && b.kind === 'row') return a.pane === b.pane && a.index === b.index;
   return a.kind === 'body' && b.kind === 'body' && a.pane === b.pane;
 }

@@ -2,7 +2,9 @@
 // window. Panes are plain boxes here: a 1001 by 600 grid of two panes side by side, each with a 34 px row.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { BAND_MAX, findDrop, sameDrop, WINDOW_BAND } from '../src/shell/drop.ts';
+import { BAND_MAX, findDrop, inLayoutsBand, layoutsShowing, sameDrop, WINDOW_BAND } from '../src/shell/drop.ts';
+import { layoutsPicture } from '../src/shell/layoutpicture.ts';
+import { LAYOUT_NAMES, LAYOUTS } from '../src/shell/workspace.ts';
 import type { DropQuery, PaneBox } from '../src/shell/drop.ts';
 import type { Moving, Side } from '../src/shell/workspace.ts';
 
@@ -130,4 +132,39 @@ test('two drops are the same place only when everything that is drawn for them i
   assert.equal(sameDrop({ kind: 'edge', pane: 1, side: 'left' }, { kind: 'edge', pane: 1, side: 'right' }), false);
   assert.equal(sameDrop({ kind: 'window', side: 'top' }, { kind: 'window', side: 'top' }), true);
   assert.equal(sameDrop({ kind: 'window', side: 'top' }, { kind: 'edge', pane: 1, side: 'top' }), false);
+});
+
+// ---- S4: the top band shows the layouts (F9) ----
+
+const PIC = layoutsPicture(GRID, LAYOUT_NAMES, LAYOUTS);
+
+test('the band along the grid\'s top edge means the layouts, where the pointer is nearer the top than a side (F9)', () => {
+  assert.equal(inLayoutsBand({ x: 500, y: 0 }, GRID), true);
+  assert.equal(inLayoutsBand({ x: 500, y: WINDOW_BAND - 1 }, GRID), true);
+  assert.equal(inLayoutsBand({ x: 500, y: WINDOW_BAND }, GRID), false, 'the band is 12 px');
+  assert.equal(inLayoutsBand({ x: 8, y: 3 }, GRID), true, 'nearer the top');
+  assert.equal(inLayoutsBand({ x: 5, y: 8 }, GRID), false, 'the corner goes to the nearer side');
+  assert.equal(inLayoutsBand({ x: 5, y: 5 }, GRID), false, 'a tie goes to the side, as findDrop does');
+  assert.equal(inLayoutsBand({ x: 995, y: 8 }, GRID), false);
+  assert.equal(inLayoutsBand({ x: -1, y: 3 }, GRID), false, 'over the strip');
+  assert.equal(inLayoutsBand({ x: 500, y: -2 }, GRID), false);
+  assert.equal(inLayoutsBand({ x: 1001, y: 3 }, GRID), false);
+});
+
+test('the layouts open in the band, stay while the pointer is in the band or over the picture, and go once it leaves both (F9)', () => {
+  const inPicture = { x: PIC.rect.x + 2, y: PIC.rect.y + PIC.rect.height - 2 };
+  assert.equal(layoutsShowing(false, { x: 500, y: 3 }, GRID, PIC), true, 'opened by the band');
+  assert.equal(layoutsShowing(true, inPicture, GRID, PIC), true, 'kept over the picture');
+  assert.equal(layoutsShowing(true, { x: 20, y: 3 }, GRID, PIC), true, 'kept in the band, away from the picture');
+  assert.equal(layoutsShowing(true, { x: 500, y: PIC.rect.y + PIC.rect.height + 5 }, GRID, PIC), false, 'gone below it');
+  assert.equal(layoutsShowing(true, { x: 20, y: 200 }, GRID, PIC), false, 'gone beside it');
+  assert.equal(layoutsShowing(false, inPicture, GRID, PIC), false, 'being where the picture would be does not open it');
+});
+
+test('two layout boxes are the same place only when layout and box both are (F9)', () => {
+  assert.equal(sameDrop({ kind: 'layout', layout: 'halves', box: 1 }, { kind: 'layout', layout: 'halves', box: 1 }), true);
+  assert.equal(sameDrop({ kind: 'layout', layout: 'halves', box: 1 }, { kind: 'layout', layout: 'halves', box: 0 }), false);
+  assert.equal(sameDrop({ kind: 'layout', layout: 'halves', box: 1 }, { kind: 'layout', layout: 'thirds', box: 1 }), false);
+  assert.equal(sameDrop({ kind: 'layout', layout: 'halves', box: 1 }, { kind: 'body', pane: 1 }), false);
+  assert.equal(sameDrop({ kind: 'layout', layout: 'halves', box: 1 }, null), false);
 });
