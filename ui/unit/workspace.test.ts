@@ -652,7 +652,7 @@ test('an index past either end is the end, and a tab alone or not open cannot be
   const [a, b] = tabs;
   ws.reorder(b, 99);
   assert.deepEqual(order(ws, a), ['baro', 'moss', 'tavi', 'lumi']);
-  ws.reorder(b, -5);
+  ws.reorder(b, -1);
   assert.deepEqual(order(ws, a), ['lumi', 'baro', 'moss', 'tavi']);
   let told = 0;
   ws.subscribe(() => told++);
