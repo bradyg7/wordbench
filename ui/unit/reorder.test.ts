@@ -72,6 +72,9 @@ test('held against an end it lands at that end, even when its centre is short of
   assert.equal(placeHeld(uneven, 0, 500, span).index, 2);
   assert.equal(placeHeld(uneven, 2, -40, span).index, 1, 'not at an end: its centre at 143 is past the first item (70) and short of the second (149)');
   assert.equal(placeHeld(uneven, 2, -500, span).index, 0);
+  // and a long last item held to the start (10) has its centre at 70, past the centres of both short items before it
+  const longLast: Span[] = [{ start: 10, size: 30 }, { start: 44, size: 30 }, { start: 78, size: 120 }];
+  assert.equal(placeHeld(longLast, 2, -500, span).index, 0);
 });
 
 test('the same rule serves a vertical list', () => {
