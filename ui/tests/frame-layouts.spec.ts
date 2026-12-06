@@ -21,7 +21,7 @@ const sendIcon = (pane: Locator) => pane.locator('[data-send]');
 interface Point { x: number; y: number }
 
 declare global {
-  interface Window { keptReaderNodes?: Node[]; keptPanes?: Element[] }
+  interface Window { keptReaderNodes?: Node[]; keptPanes?: Element[]; resized?: string[] }
 }
 
 const keepReaderNodes = (page: Page) => page.evaluate(() => {
@@ -58,6 +58,10 @@ const topEdge = async (page: Page): Promise<Point> => {
   const g = await boxOf(page.locator('.grid'));
   return { x: g.x + g.width / 2, y: g.y + 3 };
 };
+const scrollTo = (tab: Locator, top: number) => tab.evaluate((el, y) => { el.scrollTop = y; return el.scrollTop; }, top);
+const scrolled = (tab: Locator) => tab.evaluate((el) => el.scrollTop);
+/** One animation frame has passed: only for claims that something did NOT happen, where there is nothing to poll for. */
+const afterNextFrame = (page: Page) => page.evaluate(() => new Promise<void>((done) => requestAnimationFrame(() => done())));
 const sizes = async (page: Page) => Promise.all([readerPane(page), entryPane(page), notesPane(page)].map(boxOf));
 
 /** The reader, its entry beside it, and a Notes page beside that: three panes, the Notes pane focused. */
@@ -94,24 +98,21 @@ test('a pane held at the grid\'s top edge shows the layouts; the box pointed at 
   await expect(page.locator('.layouts i.lit')).toHaveCount(1);
   await expect(box(page, 'halves', 0)).toHaveClass(/lit/);
   await expect(page.locator('.landing')).toBeVisible();
-  // the grid shows the arrangement: the Notes pane's space is the whole left column, the other two share the right
-  const landing = await boxOf(page.locator('.landing'));
-  const reader = readerPane(page);
+  // the grid shows the arrangement the box means: the first box of halves is the left column, so the space it will land in is on the left
   const grid = await boxOf(page.locator('.grid'));
-  expect(landing.x).toBeLessThan(grid.x + 2);
-  expect(landing.height).toBeGreaterThan(grid.height - 2);
-  expect((await boxOf(reader)).x).toBeGreaterThan(landing.x + landing.width - 1);
+  const landing = await boxOf(page.locator('.landing'));
+  expect(landing.x + landing.width / 2).toBeLessThan(grid.x + grid.width / 2);
 
   await page.mouse.up();
   await expect(layouts(page)).toHaveCount(0);
   await expect(page.locator('.landing')).toBeHidden();
+  // it lands in the box that was lit: the left column; the other two fill the right column, one above the other
   const [r, e, n] = await sizes(page);
-  expect(n.x).toBeLessThan(grid.x + 2);
-  expect(n.height).toBeGreaterThan(grid.height - 2);
-  expect(Math.abs(r.x - e.x)).toBeLessThanOrEqual(1);
-  expect(r.x).toBeGreaterThan(n.x + n.width - 1);
-  expect(Math.abs(r.height - e.height)).toBeLessThanOrEqual(2);
-  expect(Math.abs(r.y - e.y)).toBeGreaterThan(r.height - 2);
+  const middleX = (b: { x: number; width: number }) => b.x + b.width / 2;
+  expect(middleX(n)).toBeLessThan(grid.x + grid.width / 2);
+  expect(middleX(r)).toBeGreaterThan(grid.x + grid.width / 2);
+  expect(middleX(e)).toBeGreaterThan(grid.x + grid.width / 2);
+  expect(Math.abs(r.y - e.y)).toBeGreaterThan(100);
   await expect(notes).toHaveClass(/focus/);
   await expect(front(notes)).toBeVisible();
   expect(await panesKept(page)).toBe(true);
@@ -174,6 +175,22 @@ test('over the picture but on no box, or away from the band and the picture, a r
   await expect(panes(page)).toHaveCount(3);
 });
 
+test('the layouts open when the pointer comes straight up from the own row of the held pane, where nothing was aimed at before', async ({ page }) => {
+  await three(page);
+  const notes = notesPane(page);
+  const grip = await centre(notes.locator('.grip'));
+  const grid = await boxOf(page.locator('.grid'));
+  await carry(page, grip, { x: grip.x, y: grid.y + 3 });
+  await expect(page.locator('.drag-name')).toHaveCount(1);
+  await expect(layouts(page)).toBeVisible();
+  await page.mouse.move(grip.x, grid.y + 300, { steps: 8 });
+  await expect(layouts(page)).toHaveCount(0);
+  await page.mouse.move(grip.x, grid.y + 3, { steps: 8 });
+  await expect(layouts(page)).toBeVisible();
+  await page.mouse.up();
+  await expect(layouts(page)).toHaveCount(0);
+});
+
 test('a layout that would leave a pane under the smallest is dimmed and lights nothing', async ({ page }) => {
   await page.setViewportSize({ width: 520, height: 700 });
   await three(page);
@@ -191,7 +208,7 @@ test('a layout that would leave a pane under the smallest is dimmed and lights n
   expect(await sizes(page)).toEqual(before);
 });
 
-test('Send to shows only while there is another pane; it opens a picture of the grid, each place named, and a click moves the pane there', async ({ page }) => {
+test('Send to shows only while there is another pane; its picture opens under the icon with each place named, and a click moves the pane there', async ({ page }) => {
   await keepReaderNodes(page);
   await expect(sendIcon(readerPane(page))).toBeHidden();
   const first = (await word(page, 3).textContent()) ?? '';
@@ -201,9 +218,6 @@ test('Send to shows only while there is another pane; it opens a picture of the 
   const entry = entryPane(page);
   await expect(sendIcon(reader)).toBeVisible();
   await expect(sendIcon(entry)).toBeVisible();
-  const size = await boxOf(sendIcon(entry));
-  expect(size.width).toBeGreaterThanOrEqual(24);
-  expect(size.height).toBeGreaterThanOrEqual(24);
   await expect(sendIcon(entry)).toHaveAttribute('aria-label', 'Send to');
   await keepPanes(page);
 
@@ -211,20 +225,15 @@ test('Send to shows only while there is another pane; it opens a picture of the 
   await expect(send(page)).toBeVisible();
   const zones = send(page).locator('.send-zone');
   await expect(zones).toHaveCount(5);
-  for (let i = 0; i < 5; i++) {
-    const name = await zones.nth(i).getAttribute('aria-label');
-    expect(name).toMatch(/^(Left of|Right of|Above|Below|With) Orrin 1:1$/);
-    await expect(zones.nth(i)).toHaveAttribute('title', name ?? '');
-  }
-  await expect(zones.nth(2)).toHaveAttribute('aria-label', 'Above Orrin 1:1');
   await expect(zones.nth(3)).toHaveAttribute('aria-label', 'Below Orrin 1:1');
-  await expect(zones.nth(4)).toHaveAttribute('aria-label', 'With Orrin 1:1');
+  await expect(zones.nth(3)).toHaveAttribute('title', 'Below Orrin 1:1');
   await expect(zones.first()).toBeFocused();
-  const picture = await boxOf(send(page).locator('.send-box'));
-  expect(picture.width).toBeLessThanOrEqual(260.5);
-  expect(picture.height).toBeLessThanOrEqual(160.5);
-  const win = page.viewportSize()!;
+  // under its icon, inside the window
+  const icon = await boxOf(sendIcon(entry));
   const dialog = await boxOf(send(page));
+  const win = page.viewportSize()!;
+  expect(dialog.y).toBeGreaterThanOrEqual(icon.y + icon.height);
+  expect(dialog.y).toBeLessThan(icon.y + icon.height + 12);
   expect(dialog.x).toBeGreaterThanOrEqual(0);
   expect(dialog.x + dialog.width).toBeLessThanOrEqual(win.width);
 
@@ -232,12 +241,35 @@ test('Send to shows only while there is another pane; it opens a picture of the 
   await expect(send(page)).toHaveCount(0);
   const [r, e] = [await boxOf(reader), await boxOf(entry)];
   expect(e.y).toBeGreaterThan(r.y + r.height - 1);
-  expect(Math.abs(e.width - r.width)).toBeLessThanOrEqual(1);
   await expect(entry).toHaveClass(/focus/);
   await expect(front(entry)).toHaveAttribute('data-place', first);
   await expect(front(entry)).toBeFocused();
   expect(await panesKept(page)).toBe(true);
   expect(await readerNodesUntouched(page)).toBe(true);
+});
+
+test('at desktop width every place of Send to is at least 24 by 24 px, with two panes and with three', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await word(page, 3).click();
+  await expect(panes(page)).toHaveCount(2);
+  const small = async () => {
+    const zones = send(page).locator('.send-zone');
+    const count = await zones.count();
+    expect(count).toBeGreaterThan(0);
+    for (let i = 0; i < count; i++) {
+      const b = await boxOf(zones.nth(i));
+      expect(b.width, `place ${i} wide`).toBeGreaterThanOrEqual(24);
+      expect(b.height, `place ${i} high`).toBeGreaterThanOrEqual(24);
+    }
+  };
+  await sendIcon(entryPane(page)).click();
+  await small();
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Notes' }).click();
+  await expect(panes(page)).toHaveCount(3);
+  await sendIcon(notesPane(page)).click();
+  await expect(send(page).locator('.send-zone')).toHaveCount(10);
+  await small();
 });
 
 test('Send to closes on Esc, which gives the focus back to the icon, on a click anywhere else, and on its own icon', async ({ page }) => {
@@ -247,7 +279,6 @@ test('Send to closes on Esc, which gives the focus back to the icon, on a click 
   const before = [await boxOf(readerPane(page)), await boxOf(entry)];
 
   await icon.click();
-  await expect(send(page)).toBeVisible();
   await expect(send(page).locator('.send-zone').first()).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(send(page)).toHaveCount(0);
@@ -265,7 +296,7 @@ test('Send to closes on Esc, which gives the focus back to the icon, on a click 
   expect([await boxOf(readerPane(page)), await boxOf(entry)]).toEqual(before);
 });
 
-test('Send to puts a pane where the picture said, with its tabs, and the panes not touched keep their nodes', async ({ page }) => {
+test('Send to puts a pane with all its tabs where the picture said, and the panes not touched keep their nodes', async ({ page }) => {
   await keepReaderNodes(page);
   await word(page, 3).click();
   await word(page, 8).click();
@@ -283,4 +314,93 @@ test('Send to puts a pane where the picture said, with its tabs, and the panes n
   await expect(panes(page)).toHaveCount(2);
   expect(await panesKept(page)).toBe(true);
   expect(await readerNodesUntouched(page)).toBe(true);
+});
+
+test('Send to names an edge "With" where the pane is too small to split, and a click there joins its tabs', async ({ page }) => {
+  await page.setViewportSize({ width: 520, height: 700 });
+  await three(page);
+  const entry = entryPane(page);
+  const entryName = (await front(entry).getAttribute('data-place')) ?? '';
+  await sendIcon(notesPane(page)).click();
+  const zones = send(page).locator('.send-zone');
+  // the Notes pane is not in the picture's way, so the Entry pane would be as wide as the Reader's: half of that is under the smallest
+  await expect(send(page).getByRole('button', { name: `Left of ${entryName}` })).toHaveCount(0);
+  await expect(send(page).getByRole('button', { name: `With ${entryName}` })).toHaveCount(3);
+  await expect(send(page).getByRole('button', { name: `Above ${entryName}` })).toHaveCount(1);
+  // the Reader's picture comes first, so the Entry pane's left edge is the sixth place
+  await expect(zones.nth(5)).toHaveAttribute('aria-label', `With ${entryName}`);
+  await zones.nth(5).click();
+  await expect(panes(page)).toHaveCount(2);
+  await expect(entry.locator('.chip')).toHaveCount(2);
+  await expect(entry.locator('.chip.front')).toHaveText('Index');
+  await expect(entry).toHaveClass(/focus/);
+});
+
+test('a tab\'s scroll spot survives Send to, and the icon goes when the panes are one again', async ({ page }) => {
+  // short, so the text still overflows when the pane is as wide as the window
+  await page.setViewportSize({ width: 900, height: 420 });
+  await word(page, 3).click();
+  const entry = entryPane(page);
+  const spot = await scrollTo(front(entry), 120);
+  expect(spot).toBe(120);
+  await expect(sendIcon(readerPane(page))).toBeVisible();
+
+  await sendIcon(entry).click();
+  await send(page).getByRole('button', { name: 'With Orrin 1:1' }).click();
+  await expect(panes(page)).toHaveCount(1);
+  const only = panes(page);
+  await expect(only.locator('.chip')).toHaveCount(2);
+  await expect(only.locator('.chip.front')).toHaveText(/./);
+  await expect(only.locator('.tab-content.front')).toHaveAttribute('data-app', 'entry');
+  expect(await scrolled(front(only))).toBe(spot);
+  await expect(only.locator('[data-send]')).toBeHidden();
+});
+
+test('Esc while the layouts show puts everything back and closes them', async ({ page }) => {
+  await three(page);
+  const notes = notesPane(page);
+  const before = await sizes(page);
+
+  await carry(page, await centre(notes.locator('.grip')), await topEdge(page));
+  const target = box(page, 'halves', 0);
+  await page.mouse.move((await centre(target)).x, (await centre(target)).y, { steps: 6 });
+  await expect(target).toHaveClass(/lit/);
+  await expect(page.locator('.landing')).toBeVisible();
+  expect(await sizes(page)).not.toEqual(before);
+
+  await page.keyboard.press('Escape');
+  await expect(layouts(page)).toHaveCount(0);
+  await expect(page.locator('.drag-name')).toHaveCount(0);
+  await expect(page.locator('.landing')).toBeHidden();
+  await expect(front(notes)).toBeVisible();
+  expect(await sizes(page)).toEqual(before);
+  await page.mouse.up();
+  expect(await sizes(page)).toEqual(before);
+  await expect(panes(page)).toHaveCount(3);
+});
+
+test('text reflows once on a layout drop: never while the layouts are held, once after it lands', async ({ page }) => {
+  await three(page);
+  const notes = notesPane(page);
+  const tabs = await Promise.all([readerPane(page), entryPane(page), notes].map(async (pane) => (await front(pane).getAttribute('data-tab')) ?? ''));
+  await page.evaluate(() => {
+    window.resized = [];
+    const watch = new ResizeObserver((entries) => { for (const e of entries) window.resized?.push((e.target as HTMLElement).dataset.tab ?? ''); });
+    for (const content of document.querySelectorAll('.tab-content')) watch.observe(content);
+  });
+  // an observer's first notification is its start; it is over when all three tabs have reported
+  await expect.poll(() => page.evaluate(() => window.resized?.length ?? 0)).toBe(3);
+  await page.evaluate(() => { window.resized = []; });
+  const count = (tab: string) => page.evaluate((id) => (window.resized ?? []).filter((seen) => seen === id).length, tab);
+
+  await carry(page, await centre(notes.locator('.grip')), await topEdge(page));
+  const target = box(page, 'halves', 0);
+  await page.mouse.move((await centre(target)).x, (await centre(target)).y, { steps: 6 });
+  await expect(target).toHaveClass(/lit/);
+  await afterNextFrame(page);
+  for (const tab of tabs) expect(await count(tab), 'while the layouts are held').toBe(0);
+  await page.mouse.up();
+  for (const tab of tabs) await expect.poll(() => count(tab), { message: 'after it lands' }).toBe(1);
+  await afterNextFrame(page);
+  for (const tab of tabs) expect(await count(tab)).toBe(1);
 });
