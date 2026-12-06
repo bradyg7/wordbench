@@ -342,7 +342,9 @@ Written as the grilling answers them, newest last.
   accent edge). Where it sits and how tall is a small function, unit-tested on its own (rules tested where they live).
 - **Picking and closing:** a click on an item brings that tab to the front as a chip click does (F22), its chip
   scrolled into view, and closes the list, the focus going to that tab. The front tab's item takes the focus when the
-  list opens; ↑ ↓ move, Enter picks, Esc closes and gives the focus back to the count, Tab closes. A click anywhere
+  list opens; ↑ ↓ move (wrapping round), Home and End go to the ends, Enter picks, Esc closes and gives the focus
+  back to the count, Tab closes. Esc while an item is held in the list only puts the items back; the list stays open
+  (review, 2026-12-06). A click anywhere
   else (the count again included), or any change to the arrangement (a drop, a resize, a tab opened or closed), closes
   it, except a reorder in the list itself.
 - **Dragging in the list (F12, Q39):** an item pressed and moved more than 4 px while the pointer stays in the list
@@ -744,7 +746,7 @@ feature"). The shell stays hidden (Q54) through all of them.
 | S2 | F4, F5 | Going in place with ← → to the exact spot, ↖ back to where a tab came from; the right-click menu inside its pane, icons only in [small pane] | S1 | Unit tests on each tab's steps; a spec on ← → keeping the scroll spot and the menu staying inside a small pane | done 2026-12-05: built, reviewed (/code-review, reviewer agent), fixes made; 48 unit tests and 42 spec runs pass locally |
 | S3 | F7, F8, F10, F13 | Dragging: the drop-finding module, a pane by its grip, a tab off its row, the space opening live with no outline, the join when a split will not fit, hairlines and resizing that reflows once on letting go | S1 | Unit tests on finding the drop and on the smallest size; specs driving real pointer drags (Playwright's mouse, several moves; not `measure/real-drag.mjs`, see S3 build calls); a check that text reflows once per move | done 2026-12-05: built, reviewed (/code-review, reviewer agent), fixes made; 85 unit tests and 99 spec runs (3 each, 3 projects) pass locally |
 | S4 | F9, F14 | Layouts at the window's top edge, the box under the pointer as the place; Send to's picture of the grid | S3 | Unit tests on each layout and box; specs on picking a box and on Send to | done 2026-12-06: built, reviewed (/code-review, reviewer agent), fixes made; 120 unit tests and 117 spec runs (13 tests, 3 each, 3 projects) pass locally |
-| S5 | F11, F12 | Tabs as chips: reorder along the row as a browser does, the count and the tab list inside the pane, reordering in the list | S3 | A spec on reordering (no selection, nothing else moving) and on the list staying inside its pane | |
+| S5 | F11, F12 | Tabs as chips: reorder along the row as a browser does, the count and the tab list inside the pane, reordering in the list | S3 | A spec on reordering (no selection, nothing else moving) and on the list staying inside its pane | done 2026-12-06: built, reviewed (/code-review, reviewer agent), fixes made; 139 unit tests and 135 spec runs of frame-tabs (15 tests, 3 each, 3 projects) pass locally, the earlier frame specs too |
 | S6 | F15, F17 | Full screen and back exactly; an app click ends it first; "Close all?" inside the pane, with its setting; the last reader kept | S1 | Unit tests on full screen and closing; a spec on Esc restoring the grid exactly | |
 | S7 | F18, F19, F20 | The trail's list: reopen where it was, Send to beside the list, entries and any list's items dragged into the grid; the trail as a tab | S3, S4 | A spec on each way to reopen; one list item dragged in from the test app | |
 | S8 | F23 | Keeping the arrangement, per computer, in the app's settings: the real store and an in-memory one | S1 | Unit tests through the in-memory store; a spec that closes and reopens the window exactly as left | |
