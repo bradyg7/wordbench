@@ -241,8 +241,9 @@ export function mountWindow(root: HTMLElement, apps: App[], workspace: Workspace
     const row = inPane.chips.getBoundingClientRect();
     const box = chip.chip.getBoundingClientRect();
     if (box.width === 0) return;
-    if (box.left < row.left) inPane.chips.scrollLeft -= row.left - box.left;
-    else if (box.right > row.right) inPane.chips.scrollLeft += box.right - row.right;
+    // a chip wider than the row (a narrow pane) shows its start rather than its end
+    if (box.left < row.left) inPane.chips.scrollLeft += box.left - row.left;
+    else if (box.right > row.right) inPane.chips.scrollLeft += Math.min(box.right - row.right, box.left - row.left);
   };
   const frontChip = (inPane: PaneEls) => [...inPane.chipEls.values()].find((chip) => chip.front);
 

@@ -374,12 +374,13 @@ test('the click that ends a drag is not a click on what the pointer is over', as
   const entry = paneWith(page, b);
   await expect(entry.locator('.chip.front')).toHaveText(b);
   const own = await centre(chip(entry, a));
-  // a is not in front. Dropped on itself, it is no click
+  // a is not in front. Dropped on the middle of its own body (no change), it is no click
   await page.mouse.move(own.x, own.y);
   await page.mouse.down();
   await page.mouse.move(own.x, own.y + 80, { steps: 6 });
   await expect(dragName(page)).toHaveText(a);
-  await page.mouse.move(own.x, own.y, { steps: 6 });
+  const middle = await inBand(entry, 'middle');
+  await page.mouse.move(middle.x, middle.y, { steps: 6 });
   await page.mouse.up();
   await expect(dragName(page)).toHaveCount(0);
   await expect(entry.locator('.chip.front')).toHaveText(b);
