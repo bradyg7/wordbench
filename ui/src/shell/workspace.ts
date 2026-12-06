@@ -125,6 +125,12 @@ export interface Workspace {
    * in front and its pane focused; a pane left with no tabs is removed. False when nothing changed.
    */
   drop(moving: Moving, drop: Drop, size: Size): boolean;
+  /**
+   * Puts a tab at `index` among the other tabs of its pane (F11, F12), in front, its pane focused; nothing else changes.
+   * Told once, and not at all when the order, the front tab and the focus are all as they were. False when the tab is not
+   * open or is the only one in its pane.
+   */
+  reorder(tab: TabId, index: number): boolean;
   /** What `drop` would make, by the same code, changing nothing and telling nobody; null when it would change nothing. */
   preview(moving: Moving, drop: Drop, size: Size): Preview | null;
   /**
@@ -516,8 +522,8 @@ export function createWorkspace(first: Spec): Workspace {
     if (panes.size === 1 && from.tabs.length === 1) return null;
     const onto = drop.kind === 'window' ? undefined : panes.get(drop.pane);
     if (drop.kind !== 'window' && !onto) return null;
-    // along its own row or body a tab only reorders (S5), and a pane cannot land on itself
-    if (onto === from && (drop.kind === 'row' || drop.kind === 'body' || moving.kind === 'pane')) return null;
+    // a tab's own row is a row like any other (S5: it reorders); its own body means no change, and a pane cannot land on itself
+    if (onto === from && (drop.kind === 'body' || moving.kind === 'pane')) return null;
     if (onto === from && from.tabs.length === 1) return null;
     return moving.kind === 'pane' ? placePane(from, drop, onto) : placeTab(tab!, from, drop, onto);
   };
@@ -704,6 +710,19 @@ export function createWorkspace(first: Spec): Workspace {
     drop(moving, drop, size) {
       if (!attempt(moving, drop, size)) return false;
       emit();
+      return true;
+    },
+    reorder(tab, index) {
+      const pane = paneOf(tab);
+      if (!pane || pane.tabs.length < 2) return false;
+      const was = `${pane.tabs.join()}|${pane.front}|${focused}`;
+      const at = Math.max(0, Math.min(Math.trunc(index), pane.tabs.length - 1));
+      pane.tabs.splice(pane.tabs.indexOf(tab), 1);
+      pane.tabs.splice(at, 0, tab);
+      pane.front = tab;
+      focused = pane.id;
+      tabs.get(tab)!.touched = ++clock;
+      if (`${pane.tabs.join()}|${pane.front}|${focused}` !== was) emit();
       return true;
     },
     preview(moving, drop, size) {

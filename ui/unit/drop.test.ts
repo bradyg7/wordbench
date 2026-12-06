@@ -11,10 +11,10 @@ import type { Moving, Side } from '../src/shell/workspace.ts';
 const GRID = { width: 1001, height: 600 };
 const ALL: Side[] = ['left', 'right', 'top', 'bottom'];
 
-/** A pane at x, width w, full height, its row 34 px high, and chipCount chips 80 px wide with 4 px between, from x + 30. */
+/** A pane at x, width w, full height, its row 34 px high, and chipCount chips 80 px wide with 4 px between, from x + 30; its tabs are id * 10, id * 10 + 1, ... */
 function box(id: number, x: number, w: number, chipCount = 0): PaneBox {
   const chips = Array.from({ length: chipCount }, (_, i) => ({ x: x + 30 + i * 84, y: 4, width: 80, height: 26 }));
-  return { id, rect: { x, y: 0, width: w, height: 600 }, row: { x, y: 0, width: w, height: 34 }, chips, tabCount: chipCount || 1 };
+  return { id, rect: { x, y: 0, width: w, height: 600 }, row: { x, y: 0, width: w, height: 34 }, chips, tabs: Array.from({ length: chipCount || 1 }, (_, i) => id * 10 + i), tabCount: chipCount || 1 };
 }
 const left = box(1, 0, 500, 3);
 const right = box(2, 501, 500);
@@ -108,11 +108,24 @@ test('a pane can still be dropped on a window edge while it is over itself', () 
   assert.deepEqual(ask(995, 300, { windowSides: ALL }), { kind: 'window', side: 'right' });
 });
 
-test('a tab\'s own row and the middle of its own body mean no change; its own edges make a pane of its own', () => {
-  assert.equal(ask(800, 15, tab), null);
+test('the middle of a tab\'s own body means no change, and its own edges make a pane of its own', () => {
   assert.equal(ask(750, 300, tab), null);
   assert.deepEqual(ask(520, 300, tab), { kind: 'edge', pane: 2, side: 'left' });
   assert.deepEqual(ask(750, 570, tab), { kind: 'edge', pane: 2, side: 'bottom' });
+});
+
+test('a tab\'s own row is a row like any other, counted among the other chips (S5)', () => {
+  // the right pane now shows three chips, tabs 20, 21 and 22, centred at 571, 655 and 739; the second is held
+  const own = { moving: { kind: 'tab', tab: 21 } as Moving, ownPane: 2, panes: [left, box(2, 501, 500, 3)] };
+  assert.deepEqual(ask(520, 15, own), { kind: 'row', pane: 2, index: 0 }, 'before every other chip');
+  assert.deepEqual(ask(600, 15, own), { kind: 'row', pane: 2, index: 1 }, 'past the first chip (571); the held chip itself is not counted');
+  assert.deepEqual(ask(655, 15, own), { kind: 'row', pane: 2, index: 1 }, 'over its own chip: where it already is');
+  assert.deepEqual(ask(740, 15, own), { kind: 'row', pane: 2, index: 2 }, 'past the third chip (739): after both others');
+  assert.deepEqual(ask(980, 15, own), { kind: 'row', pane: 2, index: 2 }, 'past the last chip: the end');
+  const first = { ...own, moving: { kind: 'tab', tab: 20 } as Moving };
+  assert.deepEqual(ask(660, 15, first), { kind: 'row', pane: 2, index: 1 }, 'the first chip held, past the second (655)');
+  assert.deepEqual(ask(655, 15, first), { kind: 'row', pane: 2, index: 0 }, 'level with it is not past it');
+  assert.equal(ask(800, 15, tab), null, 'a pane that shows no chips has one tab: nothing to reorder');
 });
 
 test('a tab over another pane means that pane\'s row, edges and body, as a pane does', () => {

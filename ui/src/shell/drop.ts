@@ -2,7 +2,7 @@
 // the panes are, which place a drop means. No page: the window measures the panes once, when a drag starts, and asks
 // here on every move, so the answer does not shift as the others make room. Plain TypeScript with erasable syntax and
 // only type imports (erased), so the unit tests run it with `node --experimental-strip-types`.
-import type { Drop, Moving, PaneId, Rect, Side, Size } from './workspace';
+import type { Drop, Moving, PaneId, Rect, Side, Size, TabId } from './workspace';
 import type { Picture } from './layoutpicture';
 
 export interface Point { x: number; y: number }
@@ -20,6 +20,8 @@ export interface PaneBox {
   row: Rect;
   /** Each chip, in tab order; none when the pane shows no chips (it holds one tab). */
   chips: Rect[];
+  /** Each tab of the pane, in tab order (the chips' tabs, when it shows chips). */
+  tabs: TabId[];
   tabCount: number;
 }
 
@@ -51,8 +53,8 @@ function nearest(reaches: Reach[]): Side | null {
 
 /**
  * Which drop the pointer means, or null when letting go there changes nothing: outside the grid (over the strip too), on
- * a hairline, over the pane being dragged, and, for a tab, over its own row or the middle of its own body (reordering
- * along the row is S5).
+ * a hairline, over the pane being dragged, and, for a tab, over the middle of its own body. A tab's own row is a row like
+ * any other (S5): the spot is counted among the other chips, as the workspace counts it.
  */
 export function findDrop(q: DropQuery): Drop | null {
   const p = q.point;
@@ -72,8 +74,10 @@ export function findDrop(q: DropQuery): Drop | null {
   if (own && q.moving.kind === 'pane') return null;
 
   if (inside(box.row, p)) {
-    if (own) return null;
-    const index = box.chips.length ? box.chips.filter((chip) => chip.x + chip.width / 2 < p.x).length : box.tabCount;
+    // a pane with no chips has one tab, and a tab alone in its row has nowhere else to go
+    if (own && !box.chips.length) return null;
+    const held = own && q.moving.kind === 'tab' ? box.tabs.indexOf(q.moving.tab) : -1;
+    const index = box.chips.length ? box.chips.filter((chip, i) => i !== held && chip.x + chip.width / 2 < p.x).length : box.tabCount;
     return { kind: 'row', pane: box.id, index };
   }
 

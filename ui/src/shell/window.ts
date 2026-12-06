@@ -464,7 +464,7 @@ export function mountWindow(root: HTMLElement, apps: App[], workspace: Workspace
       const drawn = paneEls.get(view.id);
       if (!drawn) return [];
       return [{
-        id: view.id, rect: view.rect, tabCount: view.tabs.length,
+        id: view.id, rect: view.rect, tabCount: view.tabs.length, tabs: view.tabs.map((tab) => tab.id),
         row: relative(drawn.row.getBoundingClientRect()),
         chips: [...drawn.chips.children].map((chip) => relative(chip.getBoundingClientRect())),
       }];

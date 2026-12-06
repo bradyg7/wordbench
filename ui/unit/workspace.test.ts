@@ -595,11 +595,10 @@ test('a tab keeps its spot, steps and origin through a move', () => {
   assert.deepEqual([view.place, view.spot, view.cameFrom, view.back?.place], ['tesi', 0, a, 'lumi']);
 });
 
-test('a tab dropped on its own row or body changes nothing; on its own edge it becomes a pane of its own (F10)', () => {
+test('a tab dropped on its own body changes nothing; on its own edge it becomes a pane of its own (F10)', () => {
   const { ws, b, right } = twoWithTabs();
   let told = 0;
   ws.subscribe(() => told++);
-  assert.equal(ws.drop({ kind: 'tab', tab: b }, { kind: 'row', pane: right, index: 0 }, SIZE), false);
   assert.equal(ws.drop({ kind: 'tab', tab: b }, { kind: 'body', pane: right }, SIZE), false);
   assert.equal(told, 0);
   assert.equal(ws.preview({ kind: 'tab', tab: b }, { kind: 'body', pane: right }, SIZE), null);
@@ -608,6 +607,91 @@ test('a tab dropped on its own row or body changes nothing; on its own edge it b
   const [, upper, lower] = panes(ws);
   assert.deepEqual([places(upper), places(lower)], [['baro'], ['lumi']]);
   assert.ok(lower.rect.y > upper.rect.y);
+});
+
+test('a tab dropped on its own row is a drop like on any other: it lands there, in front, and shows its space (F10, F11)', () => {
+  const { ws, tabs, right } = fourInOnePane();
+  const [a, b, c, d] = tabs;
+  const shown = ws.preview({ kind: 'tab', tab: a }, { kind: 'row', pane: right, index: 2 }, SIZE);
+  assert.deepEqual(shown?.landing, { kind: 'row', pane: right, index: 2 });
+  assert.deepEqual(places(shown!.panes.find((p) => p.id === right)!), ['lumi', 'moss', 'baro', 'tavi'], 'the order it would make');
+  assert.deepEqual(places(paneOf(ws, a)), ['baro', 'lumi', 'moss', 'tavi'], 'a preview changes nothing');
+  assert.equal(ws.drop({ kind: 'tab', tab: a }, { kind: 'row', pane: right, index: 2 }, SIZE), true);
+  assert.deepEqual(paneOf(ws, a).tabs.map((t) => t.id), [b, c, a, d]);
+  assert.equal(frontOf(paneOf(ws, a)), 'baro');
+  assert.equal(paneOf(ws, a).focused, true);
+});
+
+/** Four tabs in one pane, right of the reader: baro, lumi, moss, tavi, with the last in front. */
+function fourInOnePane() {
+  const { ws, first, a, left, right } = two();
+  const b = ws.openAfter(a, entry('lumi'));
+  const c = ws.openAfter(b, entry('moss'));
+  const d = ws.openAfter(c, entry('tavi'));
+  return { ws, first, left, right, tabs: [a, b, c, d] };
+}
+const order = (ws: Workspace, tab: number) => paneOf(ws, tab).tabs.map((t) => t.place);
+
+test('reordering puts a tab at an index among the others, in front, its pane focused (F11)', () => {
+  const { ws, left, tabs } = fourInOnePane();
+  const [a, b, c, d] = tabs;
+  assert.equal(frontOf(paneOf(ws, a)), 'tavi');
+  ws.focus(left);
+  assert.equal(ws.reorder(a, 2), true);
+  assert.deepEqual(paneOf(ws, a).tabs.map((t) => t.id), [b, c, a, d], 'among the others: after lumi and moss');
+  assert.equal(frontOf(paneOf(ws, a)), 'baro', 'in front, though it was not');
+  assert.equal(paneOf(ws, a).focused, true, 'its pane focused');
+  ws.reorder(d, 0);
+  assert.deepEqual(order(ws, a), ['tavi', 'lumi', 'moss', 'baro']);
+  ws.reorder(d, 3);
+  assert.deepEqual(order(ws, a), ['lumi', 'moss', 'baro', 'tavi'], 'index 3 is the end');
+});
+
+test('an index past either end is the end, and a tab alone or not open cannot be reordered', () => {
+  const { ws, first, tabs } = fourInOnePane();
+  const [a, b] = tabs;
+  ws.reorder(b, 99);
+  assert.deepEqual(order(ws, a), ['baro', 'moss', 'tavi', 'lumi']);
+  ws.reorder(b, -5);
+  assert.deepEqual(order(ws, a), ['lumi', 'baro', 'moss', 'tavi']);
+  let told = 0;
+  ws.subscribe(() => told++);
+  assert.equal(ws.reorder(first, 0), false, 'the reader is alone in its pane');
+  assert.equal(ws.reorder(99, 0), false);
+  assert.equal(told, 0);
+});
+
+test('reordering changes nothing else: the other panes, the sizes, and the spot, steps and origin of each tab (F11)', () => {
+  const { ws, first, tabs } = fourInOnePane();
+  const [a, b] = tabs;
+  ws.setSpot(b, 321);
+  ws.go(b, 'tesi');
+  const other = (p: PaneView) => JSON.stringify([p.rect, p.tabs]);
+  const before = { reader: other(paneOf(ws, first)), rect: paneOf(ws, a).rect, b: paneOf(ws, b).tabs.find((t) => t.id === b) };
+  ws.reorder(b, 3);
+  assert.equal(other(paneOf(ws, first)), before.reader, 'the pane of the reader is the same');
+  assert.deepEqual(paneOf(ws, a).rect, before.rect, 'no pane changed size');
+  const after = paneOf(ws, b).tabs.find((t) => t.id === b)!;
+  assert.deepEqual([after.place, after.spot, after.cameFrom, after.back?.place, after.back?.spot], [before.b!.place, before.b!.spot, before.b!.cameFrom, 'lumi', 321]);
+});
+
+test('reordering tells the window once, and not at all when the order, the front tab and the focus are as they were', () => {
+  const { ws, left, tabs } = fourInOnePane();
+  const [a, b, , d] = tabs;
+  let told = 0;
+  ws.subscribe(() => told++);
+  ws.reorder(b, 0);
+  assert.equal(told, 1, 'once');
+  ws.reorder(b, 0);
+  assert.equal(told, 1, 'again, to where it is, in front, focused: nothing to tell');
+  ws.reorder(a, 1);
+  assert.equal(told, 2);
+  ws.reorder(d, 3);
+  assert.equal(told, 3, 'to the same place but not in front: a drag is not a click, so it comes to the front');
+  ws.focus(left);
+  assert.equal(told, 4);
+  ws.reorder(d, 3);
+  assert.equal(told, 5, 'the same place, in front already, but its pane was not focused');
 });
 
 test('a pane, or the only tab of the only pane, cannot be dropped on itself, and a lone pane cannot move', () => {
