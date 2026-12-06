@@ -3,11 +3,16 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { inside } from '../src/shell/drop.ts';
-import { BOX_GAP, layoutBoxAt, layoutsPicture, PAD, THUMB, TOP } from '../src/shell/layoutpicture.ts';
+import { layoutBoxAt, layoutsPicture } from '../src/shell/layoutpicture.ts';
 import type { Picture } from '../src/shell/layoutpicture.ts';
 import { LAYOUT_NAMES, LAYOUTS, boxCount } from '../src/shell/workspace.ts';
 import type { Rect } from '../src/shell/workspace.ts';
 
+// the design's numbers, written out here so a change to them is seen: a 72 by 44 layout, 8 px between and around, 2 px between boxes, 4 px from the top
+const THUMB = { width: 72, height: 44 };
+const PAD = 8;
+const BOX_GAP = 2;
+const TOP = 4;
 const picture = (width: number): Picture => layoutsPicture({ width, height: 600 }, LAYOUT_NAMES, LAYOUTS);
 const within = (inner: Rect, outer: Rect) =>
   inner.x >= outer.x - 1e-6 && inner.y >= outer.y - 1e-6 && inner.x + inner.width <= outer.x + outer.width + 1e-6 && inner.y + inner.height <= outer.y + outer.height + 1e-6;

@@ -2,7 +2,7 @@
 // opens. No window: the panes are plain boxes.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { sendPicture, sendPlace, PICTURE_MAX, ZONE_MAX } from '../src/shell/sendplan.ts';
+import { sendPicture, sendPlace } from '../src/shell/sendplan.ts';
 import type { SendPane } from '../src/shell/sendplan.ts';
 import type { Drop, Rect } from '../src/shell/workspace.ts';
 
@@ -19,13 +19,13 @@ const apart = (a: Rect, b: Rect) => a.x + a.width <= b.x + 1e-6 || b.x + b.width
 
 test('the picture has the grid\'s shape, at most 320 by 200 (F14)', () => {
   const wide = sendPicture(GRID, PANES, 1, never).size;
-  assert.ok(Math.abs(wide.width - PICTURE_MAX.width) < 1e-6, 'a grid this wide is limited by the width: 320');
-  assert.ok(wide.height < PICTURE_MAX.height, 'and is then under 200 tall');
+  assert.ok(Math.abs(wide.width - 320) < 1e-6, 'a grid this wide is limited by the width: 320');
+  assert.ok(wide.height < 200, 'and is then under 200 tall');
   assert.ok(Math.abs(wide.width / wide.height - 1000 / 600) < 1e-6, 'the same shape');
   const square = sendPicture({ width: 800, height: 800 }, PANES, 1, never).size;
-  assert.ok(Math.abs(square.height - PICTURE_MAX.height) < 1e-6 && square.width <= PICTURE_MAX.width, 'a grid this tall is limited by the height: 200');
+  assert.ok(Math.abs(square.height - 200) < 1e-6 && square.width <= 320, 'a grid this tall is limited by the height: 200');
   const phone = sendPicture({ width: 346, height: 844 }, PANES, 1, never).size;
-  assert.ok(Math.abs(phone.height - PICTURE_MAX.height) < 1e-6 && phone.width < 100, 'a tall grid is a tall picture');
+  assert.ok(Math.abs(phone.height - 200) < 1e-6 && phone.width < 100, 'a tall grid is a tall picture');
   assert.ok(Math.abs(phone.width / phone.height - 346 / 844) < 1e-6);
   const small = sendPicture({ width: 100, height: 60 }, PANES, 1, never).size;
   assert.deepEqual(small, { width: 100, height: 60 }, 'a small grid is never made bigger');
@@ -52,10 +52,10 @@ test('every other pane has a band along each edge and its middle, in that order;
 test('a band is a third of its pane\'s picture, at most 24 px, in each direction on its own (F14)', () => {
   const [, upper] = sendPicture(GRID, PANES, 1, never).panes;
   const [left, right, top, bottom] = upper.zones;
-  assert.equal(left.rect.width, ZONE_MAX, 'a big pane: 24 px wide');
-  assert.equal(right.rect.width, ZONE_MAX);
-  assert.equal(top.rect.height, ZONE_MAX, 'and 24 px high');
-  assert.equal(bottom.rect.height, ZONE_MAX);
+  assert.equal(left.rect.width, 24, 'a big pane: 24 px wide');
+  assert.equal(right.rect.width, 24);
+  assert.equal(top.rect.height, 24, 'and 24 px high');
+  assert.equal(bottom.rect.height, 24);
   const grid = { width: 100, height: 45 };
   const [, small] = sendPicture(grid, [{ id: 1, rect: { x: 0, y: 0, width: 50, height: 45 }, label: 'a' }, { id: 2, rect: { x: 50, y: 0, width: 50, height: 45 }, label: 'b' }], 1, never).panes;
   const [l, r, t, b, mid] = small.zones;
