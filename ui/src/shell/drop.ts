@@ -34,7 +34,8 @@ export interface DropQuery {
   windowSides: readonly Side[];
 }
 
-const inside = (r: Rect, p: Point): boolean => p.x >= r.x && p.x < r.x + r.width && p.y >= r.y && p.y < r.y + r.height;
+/** Whether a point is in a rect: its left and top edges are in, its right and bottom edges are not. */
+export const inside = (r: Rect, p: Point): boolean => p.x >= r.x && p.x < r.x + r.width && p.y >= r.y && p.y < r.y + r.height;
 
 interface Reach { side: Side; distance: number; limit: number }
 
@@ -104,9 +105,20 @@ export function inLayoutsBand(point: Point, grid: Size): boolean {
  * band or over the picture; once it leaves both they go, and being over where the picture would be does not open them.
  */
 export function layoutsShowing(was: boolean, point: Point, grid: Size, picture: Picture): boolean {
-  if (inLayoutsBand(point, grid)) return true;
-  const r = picture.rect;
-  return was && point.x >= r.x && point.x < r.x + r.width && point.y >= r.y && point.y < r.y + r.height;
+  return inLayoutsBand(point, grid) || (was && inside(picture.rect, point));
+}
+
+/** The window edges a pointer drag may drop on: the top edge is not one, since it shows the layouts instead (S4). */
+export function pointerWindowSides(sides: readonly Side[]): Side[] {
+  return sides.filter((side) => side !== 'top');
+}
+
+/** What a drag last drew for the pointer: whether the layouts were showing, and the drop shown. */
+export interface Aim { open: boolean; drop: Drop | null }
+
+/** Whether the window must draw again for the pointer's new aim: the first time, and whenever the layouts or the drop differ. */
+export function aimChanged(drawn: Aim | null, now: Aim): boolean {
+  return !drawn || drawn.open !== now.open || !sameDrop(drawn.drop, now.drop);
 }
 
 /** The same place, as far as what is drawn goes. */

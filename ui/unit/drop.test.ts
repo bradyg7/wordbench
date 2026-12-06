@@ -2,7 +2,7 @@
 // window. Panes are plain boxes here: a 1001 by 600 grid of two panes side by side, each with a 34 px row.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { BAND_MAX, findDrop, inLayoutsBand, layoutsShowing, sameDrop, WINDOW_BAND } from '../src/shell/drop.ts';
+import { aimChanged, BAND_MAX, findDrop, inLayoutsBand, inside, layoutsShowing, pointerWindowSides, sameDrop, WINDOW_BAND } from '../src/shell/drop.ts';
 import { layoutsPicture } from '../src/shell/layoutpicture.ts';
 import { LAYOUT_NAMES, LAYOUTS } from '../src/shell/workspace.ts';
 import type { DropQuery, PaneBox } from '../src/shell/drop.ts';
@@ -167,4 +167,46 @@ test('two layout boxes are the same place only when layout and box both are (F9)
   assert.equal(sameDrop({ kind: 'layout', layout: 'halves', box: 1 }, { kind: 'layout', layout: 'thirds', box: 1 }), false);
   assert.equal(sameDrop({ kind: 'layout', layout: 'halves', box: 1 }, { kind: 'body', pane: 1 }), false);
   assert.equal(sameDrop({ kind: 'layout', layout: 'halves', box: 1 }, null), false);
+});
+
+test('layouts stay while the pointer is in the picture, including its left and top edges and not its right and bottom (F9)', () => {
+  const { x, y, width, height } = PIC.rect;
+  const at = (px: number, py: number) => layoutsShowing(true, { x: px, y: py }, GRID, PIC);
+  assert.equal(at(x, y + height / 2), true, 'the left edge is in');
+  assert.equal(at(x - 1, y + height / 2), false, 'one pixel left of it is out');
+  assert.equal(at(x + width - 1, y + height / 2), true);
+  assert.equal(at(x + width, y + height / 2), false, 'the right edge is out');
+  assert.equal(at(x + width / 2, y + height - 1), true);
+  assert.equal(at(x + width / 2, y + height), false, 'the bottom edge is out');
+  assert.equal(at(x + width / 2, y), true);
+});
+
+test('a point is in a rect by its left and top edges, not its right and bottom', () => {
+  const r = { x: 10, y: 20, width: 30, height: 40 };
+  assert.equal(inside(r, { x: 10, y: 20 }), true);
+  assert.equal(inside(r, { x: 39.5, y: 59.5 }), true);
+  assert.equal(inside(r, { x: 40, y: 30 }), false);
+  assert.equal(inside(r, { x: 20, y: 60 }), false);
+  assert.equal(inside(r, { x: 9.5, y: 30 }), false);
+  assert.equal(inside(r, { x: 20, y: 19.5 }), false);
+});
+
+test('the top edge is not one of the window sides a pointer may drop on, since it shows the layouts (F9)', () => {
+  assert.deepEqual(pointerWindowSides(['left', 'right', 'top', 'bottom']), ['left', 'right', 'bottom']);
+  assert.deepEqual(pointerWindowSides(['top']), []);
+  assert.deepEqual(pointerWindowSides([]), []);
+  assert.deepEqual(pointerWindowSides(['bottom', 'left']), ['bottom', 'left']);
+});
+
+test('the window draws again for the first aim, and whenever the layouts or the drop differ, even while the drop stays none (F9)', () => {
+  const none = { open: false, drop: null };
+  assert.equal(aimChanged(null, none), true, 'the first move draws');
+  assert.equal(aimChanged(none, { open: false, drop: null }), false, 'nothing changed');
+  assert.equal(aimChanged(none, { open: true, drop: null }), true, 'the layouts open, no box yet');
+  assert.equal(aimChanged({ open: true, drop: null }, none), true, 'the layouts close, still no drop');
+  const body = { kind: 'body', pane: 1 } as const;
+  assert.equal(aimChanged({ open: false, drop: body }, { open: false, drop: { kind: 'body', pane: 1 } }), false);
+  assert.equal(aimChanged({ open: false, drop: body }, { open: false, drop: { kind: 'body', pane: 2 } }), true);
+  assert.equal(aimChanged({ open: true, drop: { kind: 'layout', layout: 'halves', box: 0 } }, { open: true, drop: { kind: 'layout', layout: 'halves', box: 1 } }), true);
+  assert.equal(aimChanged({ open: true, drop: { kind: 'layout', layout: 'halves', box: 0 } }, { open: true, drop: { kind: 'layout', layout: 'halves', box: 0 } }), false);
 });

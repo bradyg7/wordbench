@@ -1,7 +1,9 @@
 // The picture of the layouts (design/features/frame, F9; S4 build calls): where each layout and each of its boxes sits
 // when they are drawn side by side at the top centre of the grid, and which box a point is over. No page: the window
-// draws what this says and the drag asks it on every move. Plain TypeScript with erasable syntax and only type imports
-// (erased), so the unit tests run it with `node --experimental-strip-types`; the layouts' shapes are handed in.
+// draws what this says and the drag asks it on every move. Plain TypeScript with erasable syntax, importing `inside` from
+// drop.ts with its extension, so the unit tests run it with `node --experimental-strip-types`; the layouts' shapes are handed in.
+import { inside } from './drop.ts';
+import type { Point } from './drop.ts';
 import type { LayoutDrop, LayoutName, LayoutShape, Rect, Size } from './workspace';
 
 /** One layout drawn at full size (px); the whole picture shrinks together when the grid is narrower than the row. */
@@ -16,8 +18,6 @@ export const SIDE_MIN = 4;
 
 export interface PictureLayout { name: LayoutName; rect: Rect; /** Each box, counted column by column, top to bottom within a column. */ boxes: Rect[] }
 export interface Picture { rect: Rect; layouts: PictureLayout[]; scale: number }
-
-const inside = (r: Rect, x: number, y: number): boolean => x >= r.x && x < r.x + r.width && y >= r.y && y < r.y + r.height;
 
 /** One layout's boxes inside its rect: columns by their shares, a small gap between neighbours. */
 function boxesOf(shape: LayoutShape, rect: Rect, gap: number): Rect[] {
@@ -49,14 +49,11 @@ export function layoutsPicture(grid: Size, order: readonly LayoutName[], shapes:
   return { rect, layouts, scale };
 }
 
-/** Whether a point is over the picture, its margin included. */
-export const overPicture = (picture: Picture, point: { x: number; y: number }): boolean => inside(picture.rect, point.x, point.y);
-
 /** The box under a point, as a drop; only boxes of layouts that are offered answer, so a dimmed layout lights nothing. */
-export function layoutBoxAt(picture: Picture, point: { x: number; y: number }, offered: readonly LayoutName[]): LayoutDrop | null {
+export function layoutBoxAt(picture: Picture, point: Point, offered: readonly LayoutName[]): LayoutDrop | null {
   for (const layout of picture.layouts) {
     if (!offered.includes(layout.name)) continue;
-    const box = layout.boxes.findIndex((r) => inside(r, point.x, point.y));
+    const box = layout.boxes.findIndex((r) => inside(r, point));
     if (box >= 0) return { kind: 'layout', layout: layout.name, box };
   }
   return null;

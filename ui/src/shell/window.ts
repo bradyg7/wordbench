@@ -6,6 +6,7 @@ import type { App, OpenRequest } from './content';
 import { make } from './dom';
 import { mountDrag } from './drag';
 import type { LayoutsView } from './drag';
+import { sameDrop } from './drop';
 import type { PaneBox } from './drop';
 import { BACK, CAME_FROM, CLOSE, FORWARD, GRIP, SEND_TO } from './icons';
 import { showMenu } from './menu';
@@ -15,7 +16,7 @@ import { closeSend, openSendIcon, showSend } from './sendto';
 import { sendPicture } from './sendplan';
 import { mountStrip } from './strip';
 import { READER } from './workspace';
-import type { AppId, Drop, Moving, PaneId, PaneView, Preview, Rect, Spec, TabId, TabView, Workspace } from './workspace';
+import type { AppId, Drop, LayoutDrop, Moving, PaneId, PaneView, Preview, Rect, Spec, TabId, TabView, Workspace } from './workspace';
 
 interface ChipEls { chip: HTMLElement; name: HTMLButtonElement; label: string; front: boolean; closable: boolean }
 interface PaneEls {
@@ -39,6 +40,8 @@ interface ContentEls { content: HTMLElement; place: string; front: boolean }
 interface LineEls { strip: HTMLElement; key: string }
 /** About 8 px wide around the 1 px line (Q36). */
 const STRIP_REACH = 4;
+/** The tab in front in a pane, if the pane is there. */
+const frontOf = (view: PaneView | undefined): TabView | undefined => view?.tabs.find((tab) => tab.front);
 const rectCss = (r: Rect) => `left:${r.x}px;top:${r.y}px;width:${r.width}px;height:${r.height}px`;
 
 export function mountWindow(root: HTMLElement, apps: App[], workspace: Workspace): void {
@@ -75,7 +78,7 @@ export function mountWindow(root: HTMLElement, apps: App[], workspace: Workspace
   const sizeOfGrid = () => ({ width: grid.clientWidth, height: grid.clientHeight });
   const tabView = (id: TabId): TabView | undefined => workspace.where(sizeOfGrid()).flatMap((view) => view.tabs).find((tab) => tab.id === id);
   const frontTabOf = (pane: HTMLElement): TabView | undefined =>
-    workspace.where(sizeOfGrid()).find((view) => view.id === Number(pane.dataset.pane))?.tabs.find((tab) => tab.front);
+    frontOf(workspace.where(sizeOfGrid()).find((view) => view.id === Number(pane.dataset.pane)));
 
   /** The tab the person is now looking at takes the focus (not scrolling it, so its spot stays exact). */
   const focusTab = (id: TabId) => contentEls.get(id)?.content.focus({ preventScroll: true });
@@ -140,11 +143,11 @@ export function mountWindow(root: HTMLElement, apps: App[], workspace: Workspace
     const size = sizeOfGrid();
     const views = workspace.where(size);
     const moving: Moving = { kind: 'pane', pane: id };
-    const front = views.find((view) => view.id === id)?.tabs.find((tab) => tab.front);
+    const front = frontOf(views.find((view) => view.id === id));
     if (views.length < 2 || !front) return;
     // an edge too small to split joins that pane's tabs, and is then named "With ...": the same code as a drop decides
     const joins = (drop: Drop) => workspace.preview(moving, drop, size)?.landing.kind === 'row';
-    const panes = views.map((view) => ({ id: view.id, rect: view.rect, label: labelOf(view.tabs.find((tab) => tab.front)!) }));
+    const panes = views.map((view) => ({ id: view.id, rect: view.rect, label: labelOf(frontOf(view)!) }));
     showSend({
       icon, picture: sendPicture(size, panes, id, joins),
       onPick: (drop) => {
@@ -254,7 +257,7 @@ export function mountWindow(root: HTMLElement, apps: App[], workspace: Workspace
   };
 
   const drawCameFrom = (inPane: PaneEls, view: PaneView, labels: Map<TabId, string>) => {
-    const cameFrom = view.tabs.find((tab) => tab.front)?.cameFrom ?? null;
+    const cameFrom = frontOf(view)?.cameFrom ?? null;
     const key = cameFrom === null ? '' : `${cameFrom}:${labels.get(cameFrom) ?? ''}`;
     if (inPane.cameFromKey === key) return;
     inPane.cameFromKey = key;
@@ -269,7 +272,7 @@ export function mountWindow(root: HTMLElement, apps: App[], workspace: Workspace
 
   /** ← and → show only while the front tab has a step that way, each naming where it goes. */
   const drawSteps = (inPane: PaneEls, view: PaneView) => {
-    const tab = view.tabs.find((candidate) => candidate.front);
+    const tab = frontOf(view);
     const name = (step: { place: string } | null | undefined, word: string) => (tab && step ? `${word} ${labelOf({ app: tab.app, place: step.place })}` : '');
     const back = name(tab?.back, 'Back to');
     const forward = name(tab?.forward, 'Forward to');
@@ -427,9 +430,9 @@ export function mountWindow(root: HTMLElement, apps: App[], workspace: Workspace
 
   /** The layouts' picture over the top panes: made when it opens, gone when it closes; only the lit box changes while it shows. */
   let layoutsEl: HTMLElement | null = null;
-  let litKey = '';
+  let lit: LayoutDrop | null = null;
   const drawLayouts = (state: LayoutsView | null) => {
-    if (!state) { layoutsEl?.remove(); layoutsEl = null; litKey = ''; return; }
+    if (!state) { layoutsEl?.remove(); layoutsEl = null; lit = null; return; }
     if (!layoutsEl) {
       const picture = state.picture;
       const el = make('div', 'layouts', { 'aria-hidden': 'true' });
@@ -446,11 +449,10 @@ export function mountWindow(root: HTMLElement, apps: App[], workspace: Workspace
       }
       grid.append(el);
       layoutsEl = el;
-      litKey = '';
+      lit = null;
     }
-    const key = state.lit ? `${state.lit.layout}:${state.lit.box}` : '';
-    if (key === litKey) return;
-    litKey = key;
+    if (sameDrop(lit, state.lit)) return;
+    lit = state.lit;
     layoutsEl.querySelector('.lit')?.classList.remove('lit');
     if (state.lit) layoutsEl.querySelector(`i[data-layout="${state.lit.layout}"][data-box="${state.lit.box}"]`)?.classList.add('lit');
   };
@@ -492,7 +494,7 @@ export function mountWindow(root: HTMLElement, apps: App[], workspace: Workspace
       const views = workspace.where(sizeOfGrid());
       const tab = moving.kind === 'tab'
         ? views.flatMap((view) => view.tabs).find((candidate) => candidate.id === moving.tab)
-        : views.find((view) => view.id === moving.pane)?.tabs.find((candidate) => candidate.front);
+        : frontOf(views.find((view) => view.id === moving.pane));
       return tab ? labelOf(tab) : '';
     },
     show,

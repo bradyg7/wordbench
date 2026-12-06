@@ -1062,3 +1062,20 @@ test('the pane beside survives a layout, and is forgotten only when a pane is go
   ws.openBeside(first, entry('lumi'));
   assert.deepEqual(panes(ws).map(places), [['baro', 'lumi'], ['r1']], 'the same pane, wherever it is');
 });
+
+test('after a layout drop a click on the strip brings the moved tab, as the one most recently in front (F9, F6)', () => {
+  const { ws, tabs } = many(3);
+  const second = ws.openAfter(tabs[1], notes('Moss'));
+  ws.front(tabs[1]);
+  assert.equal(ws.openFromStrip(notes()), tabs[1], 'the Notes tab in front last');
+  ws.front(second);
+  ws.front(tabs[1]);
+  assert.equal(ws.drop({ kind: 'tab', tab: second }, { kind: 'layout', layout: 'halves', box: 0 }, SIZE), true);
+  assert.equal(ws.openFromStrip(notes()), second, 'a tab moved into a layout box was fronted last');
+
+  const { ws: ws2, tabs: t2 } = many(3);
+  ws2.front(t2[1]);
+  ws2.front(t2[2]);
+  assert.equal(ws2.drop({ kind: 'pane', pane: idOf(ws2, t2[1]) }, { kind: 'layout', layout: 'thirds', box: 2 }, SIZE), true);
+  assert.equal(ws2.openFromStrip(notes()), t2[1], 'so is a pane moved there, through its front tab');
+});

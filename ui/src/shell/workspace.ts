@@ -55,6 +55,8 @@ export type Drop =
   | LayoutDrop;
 /** One box of one layout (F9): the moved thing takes it and the other panes fill the rest. */
 export interface LayoutDrop { kind: 'layout'; layout: LayoutName; box: number }
+/** A drop that is a place beside or among panes (everything but a layout box, which rebuilds the arrangement). */
+type Placed = Exclude<Drop, LayoutDrop>;
 /** The space a move will land in: a pane of its own, or a spot among a pane's chips. */
 export type Landing = { kind: 'pane'; pane: PaneId } | { kind: 'row'; pane: PaneId; index: number };
 /** The arrangement as it would be after a drop, and where the moved thing lands in it. */
@@ -239,6 +241,42 @@ function hairlinesOf(n: Node, rect: Rect, path: number[], out: Hairline[]): void
   n.children.forEach((c, i) => hairlinesOf(c, rects[i], [...path, i], out));
 }
 
+/** Whether a layout box names a layout that exists and a box it has. */
+const validBox = (drop: LayoutDrop): boolean => !!LAYOUTS[drop.layout] && Number.isInteger(drop.box) && drop.box >= 0 && drop.box < boxCount(drop.layout);
+
+/**
+ * Which panes go in which box (Q33): the moved one in the box picked, the others in the remaining boxes in their reading
+ * order, one each; any left over share the last box that is not the moved one's.
+ */
+function fillBoxes(layout: LayoutName, box: number, moved: PaneId, others: PaneId[]): PaneId[][] {
+  const count = boxCount(layout);
+  const boxes: PaneId[][] = Array.from({ length: count }, () => []);
+  boxes[box].push(moved);
+  let next = 0;
+  for (let b = 0; b < count && next < others.length; b++) if (b !== box) boxes[b].push(others[next++]);
+  boxes[box === count - 1 ? count - 2 : count - 1].push(...others.slice(next));
+  return boxes;
+}
+
+/** The arrangement for panes in a layout's boxes: boxes left empty close up, a column's boxes share its height equally, the columns have the layout's shares. */
+function boxesToTree(layout: LayoutName, boxes: PaneId[][]): Node {
+  const shape = LAYOUTS[layout];
+  const columns: Node[] = [];
+  const shares: number[] = [];
+  let at = 0;
+  shape.cols.forEach((share, c) => {
+    const mine = boxes.slice(at, at + shape.rows[c]).filter((box) => box.length);
+    at += shape.rows[c];
+    if (!mine.length) return;
+    const stacked: Node[] = mine.map((box) => (box.length === 1
+      ? { kind: 'pane', id: box[0] }
+      : { kind: 'split', dir: 'column', children: box.map((id): Node => ({ kind: 'pane', id })), weights: box.map(() => 1) }));
+    columns.push(stacked.length === 1 ? stacked[0] : { kind: 'split', dir: 'column', children: stacked, weights: stacked.map(() => 1) });
+    shares.push(share);
+  });
+  return tidy(columns.length === 1 ? columns[0] : { kind: 'split', dir: 'row', children: columns, weights: shares });
+}
+
 const SIDES: Side[] = ['left', 'right', 'top', 'bottom'];
 
 export function createWorkspace(first: Spec): Workspace {
@@ -393,10 +431,10 @@ export function createWorkspace(first: Spec): Workspace {
   };
 
   /** Where in `target`'s tabs a join lands: the row's index, else the end. */
-  const joinAt = (drop: Exclude<Drop, LayoutDrop>, target: Pane) => Math.max(0, Math.min(drop.kind === 'row' ? drop.index : target.tabs.length, target.tabs.length));
+  const joinAt = (drop: Placed, target: Pane) => Math.max(0, Math.min(drop.kind === 'row' ? drop.index : target.tabs.length, target.tabs.length));
 
   /** A whole pane moved: to a side of a pane or of the window it keeps its id; onto a row or body its tabs join and it is gone. */
-  const placePane = (from: Pane, drop: Exclude<Drop, LayoutDrop>, onto: Pane | undefined): Landing => {
+  const placePane = (from: Pane, drop: Placed, onto: Pane | undefined): Landing => {
     const front = tabs.get(from.front)!;
     let landing: Landing;
     if (drop.kind === 'edge' || drop.kind === 'window') {
@@ -420,7 +458,7 @@ export function createWorkspace(first: Spec): Workspace {
   };
 
   /** One tab moved out of its pane, which is removed when it was the last. */
-  const placeTab = (moved: Tab, from: Pane, drop: Exclude<Drop, LayoutDrop>, onto: Pane | undefined): Landing => {
+  const placeTab = (moved: Tab, from: Pane, drop: Placed, onto: Pane | undefined): Landing => {
     const index = from.tabs.indexOf(moved.id);
     from.tabs.splice(index, 1);
     if (from.tabs.length === 0) removePane(from.id);
@@ -448,8 +486,7 @@ export function createWorkspace(first: Spec): Workspace {
    * last box that is not the moved one's. The arrangement is rebuilt, so the sizes from before are forgotten.
    */
   const placeLayout = (moving: Moving, drop: LayoutDrop): Landing | null => {
-    const shape = LAYOUTS[drop.layout];
-    if (!shape || !Number.isInteger(drop.box) || drop.box < 0 || drop.box >= boxCount(drop.layout)) return null;
+    if (!validBox(drop)) return null;
     const tab = moving.kind === 'tab' ? tabs.get(moving.tab) : undefined;
     const from = moving.kind === 'pane' ? panes.get(moving.pane) : tab && paneOf(tab.id);
     if (!from || (moving.kind === 'tab' && !tab)) return null;
@@ -464,26 +501,7 @@ export function createWorkspace(first: Spec): Workspace {
       panes.set(moved.id, moved);
     } else moved = from;
     const others = leavesOf(root).filter((id) => id !== moved.id);
-    const count = boxCount(drop.layout);
-    const boxes: PaneId[][] = Array.from({ length: count }, () => []);
-    boxes[drop.box].push(moved.id);
-    let next = 0;
-    for (let b = 0; b < count && next < others.length; b++) if (b !== drop.box) boxes[b].push(others[next++]);
-    boxes[drop.box === count - 1 ? count - 2 : count - 1].push(...others.slice(next));
-    const columns: Node[] = [];
-    const shares: number[] = [];
-    let at = 0;
-    shape.cols.forEach((share, c) => {
-      const mine = boxes.slice(at, at + shape.rows[c]).filter((box) => box.length);
-      at += shape.rows[c];
-      if (!mine.length) return;
-      const stacked: Node[] = mine.map((box) => (box.length === 1
-        ? { kind: 'pane', id: box[0] }
-        : { kind: 'split', dir: 'column', children: box.map((id): Node => ({ kind: 'pane', id })), weights: box.map(() => 1) }));
-      columns.push(stacked.length === 1 ? stacked[0] : { kind: 'split', dir: 'column', children: stacked, weights: stacked.map(() => 1) });
-      shares.push(share);
-    });
-    root = tidy(columns.length === 1 ? columns[0] : { kind: 'split', dir: 'row', children: columns, weights: shares });
+    root = boxesToTree(drop.layout, fillBoxes(drop.layout, drop.box, moved.id, others));
     focused = moved.id;
     tabs.get(moved.front)!.touched = ++clock;
     return { kind: 'pane', pane: moved.id };
@@ -509,7 +527,6 @@ export function createWorkspace(first: Spec): Workspace {
 
   /** Whether a layout leaves every pane at least the smallest, wherever the moved thing goes in it. */
   const layoutFits = (moving: Moving, layout: LayoutName, size: Size): boolean => {
-    if (!LAYOUTS[layout]) return false;
     for (let box = 0; box < boxCount(layout); box++) {
       const restore = snapshot();
       const landing = place(moving, { kind: 'layout', layout, box });
@@ -519,12 +536,11 @@ export function createWorkspace(first: Spec): Workspace {
     }
     return true;
   };
-  const boxCountOk = (drop: LayoutDrop) => Number.isInteger(drop.box) && drop.box >= 0 && drop.box < boxCount(drop.layout);
 
   /** What a drop really is: a split that would leave a part under the smallest pane joins the pane's tabs instead (F8); a window edge that would squeeze a pane is not offered (null). */
   const resolve = (moving: Moving, drop: Drop, size: Size): Drop | null => {
     if (drop.kind === 'row' || drop.kind === 'body') return drop;
-    if (drop.kind === 'layout') return layoutFits(moving, drop.layout, size) && boxCountOk(drop) ? drop : null;
+    if (drop.kind === 'layout') return validBox(drop) && layoutFits(moving, drop.layout, size) ? drop : null;
     const before = rectsOf(size);
     const restore = snapshot();
     const landing = place(moving, drop);

@@ -3,7 +3,8 @@
 // system's file drop never sees them. This is only the pointer's side: it finds the drop (drop.ts), asks the workspace what
 // the arrangement would be (preview) and makes the move (drop); what is drawn is the window's, through DragView.
 import { make } from './dom';
-import { findDrop, layoutsShowing, sameDrop } from './drop';
+import { aimChanged, findDrop, layoutsShowing, pointerWindowSides } from './drop';
+import type { Aim } from './drop';
 import { layoutBoxAt, layoutsPicture } from './layoutpicture';
 import type { Picture } from './layoutpicture';
 import type { PaneBox } from './drop';
@@ -36,9 +37,11 @@ export interface DragView {
 
 interface Press { pointer: number; x: number; y: number; moving: Moving; pane: PaneId; row: HTMLElement | null }
 interface Drag {
-  pointer: number; moving: Moving; pane: PaneId; boxes: PaneBox[]; sides: Side[]; size: Size; name: HTMLElement; drop: Drop | null; shown: boolean;
-  /** The layouts' picture, which layouts are offered for this move, and whether the picture is showing. */
-  picture: Picture; offered: LayoutName[]; open: boolean;
+  pointer: number; moving: Moving; pane: PaneId; boxes: PaneBox[]; sides: Side[]; size: Size; name: HTMLElement;
+  /** What was last drawn for the pointer (null before the first move). */
+  aim: Aim | null;
+  /** The layouts' picture, and which layouts are offered for this move. */
+  picture: Picture; offered: LayoutName[];
 }
 interface Resize { pointer: number; line: string; axis: 'x' | 'y'; origin: number; at: number; strip: HTMLElement }
 
@@ -62,9 +65,9 @@ export function mountDrag(grid: HTMLElement, workspace: Workspace, view: DragVie
     drag = {
       pointer: from.pointer, moving: from.moving, pane: from.pane, boxes: view.boxes(), size,
       // the grid's top edge shows the layouts instead of making a new row (S4)
-      sides: workspace.windowSides(from.moving, size).filter((side) => side !== 'top'),
-      name: make('div', 'drag-name', {}, view.nameOf(from.moving)), drop: null, shown: false,
-      picture: layoutsPicture(size, LAYOUT_NAMES, LAYOUTS), offered: workspace.layouts(from.moving, size), open: false,
+      sides: pointerWindowSides(workspace.windowSides(from.moving, size)),
+      name: make('div', 'drag-name', {}, view.nameOf(from.moving)), aim: null,
+      picture: layoutsPicture(size, LAYOUT_NAMES, LAYOUTS), offered: workspace.layouts(from.moving, size),
     };
     document.body.append(drag.name);
     capture(from.pointer);
@@ -80,15 +83,13 @@ export function mountDrag(grid: HTMLElement, workspace: Workspace, view: DragVie
     const origin = grid.getBoundingClientRect();
     const point = { x: e.clientX - origin.left, y: e.clientY - origin.top };
     // the layouts open in the top band and stay while the pointer is in it or over their picture; while they show, the drops underneath are not offered
-    const open = layoutsShowing(drag.open, point, drag.size, drag.picture);
+    const open = layoutsShowing(drag.aim?.open ?? false, point, drag.size, drag.picture);
     const drop: Drop | null = open
       ? layoutBoxAt(drag.picture, point, drag.offered)
       : findDrop({ point, grid: drag.size, panes: drag.boxes, moving: drag.moving, ownPane: drag.pane, windowSides: drag.sides });
     // only a change of drop is drawn again; this saves asking the workspace for a preview on every pixel and is not otherwise visible
-    if (drag.shown && drag.open === open && sameDrop(drag.drop, drop)) return;
-    drag.shown = true;
-    drag.open = open;
-    drag.drop = drop;
+    if (!aimChanged(drag.aim, { open, drop })) return;
+    drag.aim = { open, drop };
     view.layouts(open ? { picture: drag.picture, offered: drag.offered, lit: drop?.kind === 'layout' ? drop : null } : null);
     view.show(drop ? workspace.preview(drag.moving, drop, drag.size) : null, drag.moving);
   };
@@ -102,10 +103,11 @@ export function mountDrag(grid: HTMLElement, workspace: Workspace, view: DragVie
     done.name.remove();
     view.layouts(null);
     grid.classList.remove('dragging');
-    if (commit && done.drop) view.settle(done.moving);
+    const drop = commit ? done.aim?.drop ?? null : null;
+    if (drop) view.settle(done.moving);
     view.show(null, null);
     view.freeze(false);
-    if (commit && done.drop) workspace.drop(done.moving, done.drop, done.size);
+    if (drop) workspace.drop(done.moving, drop, done.size);
     view.redraw();
     justDragged = armClick;
   };
