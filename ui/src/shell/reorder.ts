@@ -24,15 +24,17 @@ export interface Placing {
  */
 export function placeHeld(items: readonly Span[], held: number, delta: number, bounds: { min: number; max: number }): Placing {
   const me = items[held];
-  const low = bounds.min - me.start;
-  const high = bounds.max - (me.start + me.size);
+  // an item half out of view at the start can always move the other way, so it never jumps when it is picked up
+  const low = Math.min(0, bounds.min - me.start);
+  const high = Math.max(0, bounds.max - (me.start + me.size));
   const offset = Math.max(low, Math.min(high, delta));
   const centre = me.start + offset + me.size / 2;
   let index = 0;
   items.forEach((other, i) => { if (i !== held && other.start + other.size / 2 < centre) index++; });
-  // held against an end it lands at that end, whatever the widths: a long item's centre may never reach a short last one's
-  if (delta >= high) index = items.length - 1;
-  else if (delta <= low) index = 0;
+  // held against an end of the items it lands at that end, whatever the widths: a long item's centre may never reach a short last one's
+  const last = items[items.length - 1];
+  if (me.start + offset + me.size >= last.start + last.size) index = items.length - 1;
+  else if (me.start + offset <= items[0].start) index = 0;
   // the gap is read from the layout: after the held item when something follows it, else before it
   const gap = held + 1 < items.length ? items[held + 1].start - (me.start + me.size)
     : held > 0 ? me.start - (items[held - 1].start + items[held - 1].size) : 0;

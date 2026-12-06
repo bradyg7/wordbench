@@ -83,3 +83,14 @@ test('the same rule serves a vertical list', () => {
   assert.equal(placeHeld(list, 2, -31, span).index, 1);
   assert.equal(placeHeld(list, 0, 30, span).index, 0, 'centre at 84: level, not past');
 });
+
+test('an item that starts partly out of view does not jump when it is picked up', () => {
+  // the first item runs from -20 to 60, but only 0 to 200 shows
+  const scrolled: Span[] = [{ start: -20, size: 80 }, { start: 64, size: 80 }, { start: 148, size: 80 }];
+  const span = { min: 0, max: 200 };
+  assert.equal(placeHeld(scrolled, 0, 0, span).offset, 0, 'at rest it is where it is');
+  assert.equal(placeHeld(scrolled, 0, -10, span).offset, 0, 'it does not go further out of view');
+  assert.equal(placeHeld(scrolled, 0, 30, span).offset, 30);
+  assert.equal(placeHeld(scrolled, 0, 0, span).index, 0);
+  assert.equal(placeHeld(scrolled, 2, 0, span).index, 2, 'a last item partly out of view at the right stays last at rest');
+});
