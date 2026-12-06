@@ -298,9 +298,11 @@ Written as the grilling answers them, newest last.
 - **Send to moves the whole pane (F14):** the pane's row has a Send-to icon at its right end, shown only while there is
   another pane to send to (Q40). Moving one tab is by dragging its chip, and later by the trail (S7).
 - **The picture (F14, Q13, Q18):** a click opens a picture of the person's own grid under the icon, kept inside the
-  window (it may cover other panes: window-wide, Q40), with the grid's shape, at most 260 × 160 px. Every other pane
-  has a band along each edge (a quarter of its picture, at most 14 px) and its middle, each clickable; the pane's own
-  place is shown, not clickable. No words in it: each place is named on hover and to a screen reader ("Left of …",
+  window (it may cover other panes: window-wide, Q40), with the grid's shape, at most 320 × 200 px. Every other pane
+  has a band along each edge (a third of its picture, at most 24 px, so each place is the 24 px target
+  DESIGN_STANDARDS asks for wherever the pane's picture is big enough: review, 2026-12-06) and its middle, each
+  clickable; the left and right bands run the pane's full height, so a corner belongs to them (as S3's corners answer
+  left or right first); the pane's own place is shown, not clickable. No words in it: each place is named on hover and to a screen reader ("Left of …",
   "Right of …", "Above …", "Below …", "With …", by the front tab's label of that pane), and lights on hover.
 - **As if dragged:** a pick moves the pane by the same code as a drop (S3), so an edge too small to split joins that
   pane's tabs, and its name then says "With …". Afterwards the pane is focused and its text reflows once; the panes
