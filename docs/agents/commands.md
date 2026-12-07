@@ -13,6 +13,7 @@ npm install && npm run tauri dev             # the app (from the repo root)
 npm run package                              # the buyer's ZIP (BUYER-README.md ships as README.md); npm run check:package checks it
 npx playwright test <spec> -g "<title>"      # one UI test in Playwright's WebKit (the whole suite runs in CI)
 npx stryker run --mutate <file>              # mutation testing: which changes to the file no unit test catches ([Survived])
+node scripts/proven-by.mjs                   # quick: every "proven by" name in a design folder is a test; no-import-listeners.mjs: no shell module listens to the document or window when it loads (each has an npm run test:... for its own test)
 npm run shots                                # on purpose only: re-takes the committed screenshots; `-- --desk` adds the real-app desk scripts (release build, instance lock); tests save pictures to test-results/shots
 node measure/desk.mjs                        # the desktop checked in the real app (its own instance and scratch copy)
 npm run measure                              # the speed budgets (after npx tauri build --no-bundle)
