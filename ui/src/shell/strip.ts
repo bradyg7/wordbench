@@ -34,5 +34,5 @@ export function mountStrip(strip: HTMLElement, menuParent: HTMLElement, apps: Ap
   document.addEventListener('pointerdown', (e) => {
     if (menu && !(e.target instanceof Node && menu.contains(e.target))) closeMenu();
   }, true);
-  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && menu) closeMenu(); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && menu) { e.preventDefault(); closeMenu(); } });
 }

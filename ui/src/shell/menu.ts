@@ -91,5 +91,6 @@ export function mountMenu(): void {
   document.addEventListener('pointerdown', (e) => {
     if (open && !(e.target instanceof Node && open.element.contains(e.target))) closeMenu();
   }, true);
-  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && open) closeMenu(true); });
+  // preventDefault says an Esc was taken, so it does not also end full screen
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && open) { e.preventDefault(); closeMenu(true); } });
 }

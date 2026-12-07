@@ -8,7 +8,9 @@ import { mountDrag } from './drag';
 import type { HoldKind, HoldSetup, LayoutsView } from './drag';
 import { sameDrop } from './drop';
 import type { PaneBox } from './drop';
-import { BACK, CAME_FROM, CLOSE, FORWARD, GRIP, SEND_TO } from './icons';
+import { asksFirst, askingAfter, defaultSettings } from './closeplan';
+import type { ShellSettings } from './closeplan';
+import { BACK, BACK_FROM_FULL, CAME_FROM, CLOSE, FORWARD, FULL_SCREEN, GRIP, SEND_TO } from './icons';
 import { mountMenu, showMenu } from './menu';
 import { menuItems } from './menuplan';
 import type { Choice } from './menuplan';
@@ -17,6 +19,7 @@ import { sendPicture } from './sendplan';
 import { mountStrip } from './strip';
 import { createCrowd } from './crowd';
 import type { Extent, Placing } from './reorder';
+import { createQuestion } from './question';
 import { createTabList } from './tablist';
 import type { ListItem } from './tablist';
 import { READER } from './workspace';
@@ -35,6 +38,14 @@ interface PaneEls {
   forwardButton: HTMLButtonElement;
   sendButton: HTMLButtonElement;
   sendShown: boolean;
+  /** Full screen's icon: shown with Send to, and named for what a click does (start, or back). */
+  fullButton: HTMLButtonElement;
+  fullKey: string;
+  /** The pane's ✕, not shown on the pane that holds the last reader. */
+  closeButton: HTMLButtonElement;
+  closeShown: boolean;
+  /** Whether this pane is the one filling the window. */
+  full: boolean;
   stage: HTMLElement;
   chipEls: Map<TabId, ChipEls>;
   rect: string;
@@ -51,7 +62,7 @@ const STRIP_REACH = 4;
 const frontOf = (view: PaneView | undefined): TabView | undefined => view?.tabs.find((tab) => tab.front);
 const rectCss = (r: Rect) => `left:${r.x}px;top:${r.y}px;width:${r.width}px;height:${r.height}px`;
 
-export function mountWindow(root: HTMLElement, apps: App[], workspace: Workspace): void {
+export function mountWindow(root: HTMLElement, apps: App[], workspace: Workspace, settings: ShellSettings = defaultSettings()): void {
   // these two listened to the document from the moment their modules loaded, before the drag's: they still come first
   mountMenu();
   mountSend();
@@ -60,6 +71,7 @@ export function mountWindow(root: HTMLElement, apps: App[], workspace: Workspace
   const contentEls = new Map<TabId, ContentEls>();
   const lineEls = new Map<string, LineEls>();
   const tabList = createTabList();
+  const question = createQuestion();
   const crowd = createCrowd((count) => { if (tabList.open()?.count === count) tabList.close(); });
 
   const strip = make('nav', 'strip', { 'aria-label': 'Apps' });
@@ -149,6 +161,49 @@ export function mountWindow(root: HTMLElement, apps: App[], workspace: Workspace
     if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 't') { e.preventDefault(); workspace.reopen(); }
   });
 
+  // ---- full screen (F15) ----
+
+  /** The front tab of the focused pane: what Ctrl+Enter makes full. */
+  const focusedFront = (): TabView | undefined => frontOf(workspace.where(sizeOfGrid()).find((view) => view.focused));
+
+  /** The tab ends full screen (back exactly, as render puts it) and has the focus again. */
+  const leaveFull = () => {
+    const was = workspace.fullScreen();
+    if (was === null || !workspace.leaveFull()) return;
+    focusTab(was);
+  };
+  const startFull = (tab: TabView | undefined) => {
+    if (tab && workspace.full(tab.id)) focusTab(tab.id);
+  };
+  const toggleFull = () => {
+    if (workspace.fullScreen() !== null) leaveFull();
+    else startFull(focusedFront());
+  };
+
+  // ---- closing a pane (F17): a pane of one tab closes at once, a pane of several asks first ----
+
+  /** Every tab goes to the closed list, spots read first; then the pane that has the focus now has it in the window too. */
+  const closePaneNow = (view: PaneView) => {
+    for (const tab of view.tabs) flushSpot(tab.id);
+    if (!workspace.closePane(view.id)) return;
+    const next = frontOf(workspace.where(sizeOfGrid()).find((candidate) => candidate.focused));
+    if (next) focusTab(next.id);
+  };
+  const closeWhole = (button: HTMLButtonElement, id: PaneId) => {
+    const views = workspace.where(sizeOfGrid());
+    const view = views.find((candidate) => candidate.id === id);
+    const drawn = paneEls.get(id);
+    if (!view || !drawn) return;
+    if (!asksFirst(view.tabs.length, settings.askBeforeClosingPane)) { closePaneNow(view); return; }
+    question.show({
+      paneId: id, pane: drawn.pane, row: drawn.row, close: button, arrangement: arrangementKey(views),
+      onAnswer: (answer, dontAsk) => {
+        settings.askBeforeClosingPane = askingAfter(settings.askBeforeClosingPane, dontAsk, answer);
+        if (answer === 'close') closePaneNow(view);
+      },
+    });
+  };
+
   /** The Send-to icon: opens the picture of the grid under it, or closes it when it is already open (F14). */
   const toggleSend = (icon: HTMLButtonElement, id: PaneId) => {
     if (openSendIcon() === icon) { closeSend(true); return; }
@@ -176,9 +231,13 @@ export function mountWindow(root: HTMLElement, apps: App[], workspace: Workspace
     if (pane) workspace.focus(Number(pane.dataset.pane));
   }, true);
   grid.addEventListener('click', (e) => {
-    const hit = e.target instanceof Element ? e.target.closest<HTMLElement>('[data-front],[data-close],[data-back],[data-step],[data-send],[data-count],[data-item]') : null;
+    const hit = e.target instanceof Element ? e.target.closest<HTMLElement>('[data-front],[data-close],[data-back],[data-step],[data-send],[data-full],[data-close-pane],[data-count],[data-item]') : null;
     if (!hit) return;
     if (hit.dataset.send) toggleSend(hit as HTMLButtonElement, Number(hit.dataset.send));
+    else if (hit.dataset.full) {
+      if (workspace.fullScreen() !== null) leaveFull();
+      else startFull(frontOf(workspace.where(sizeOfGrid()).find((view) => view.id === Number(hit.dataset.full))));
+    } else if (hit.dataset.closePane) closeWhole(hit as HTMLButtonElement, Number(hit.dataset.closePane));
     else if (hit.dataset.count) toggleList(hit as HTMLButtonElement, Number(hit.dataset.count));
     else if (hit.dataset.item) pickFromList(Number(hit.dataset.item));
     else if (hit.dataset.front) workspace.front(Number(hit.dataset.front));
@@ -249,12 +308,18 @@ export function mountWindow(root: HTMLElement, apps: App[], workspace: Workspace
     const sendButton = make('button', 'ib', { type: 'button', 'data-send': String(view.id), title: 'Send to', 'aria-label': 'Send to' });
     sendButton.innerHTML = SEND_TO;
     sendButton.hidden = true;
-    row.append(grip, chips, count, backButton, forwardButton, cameFromButton, sendButton);
+    const fullButton = make('button', 'ib', { type: 'button', 'data-full': String(view.id) });
+    fullButton.hidden = true;
+    const closeButton = make('button', 'ib', { type: 'button', 'data-close-pane': String(view.id), title: 'Close pane', 'aria-label': 'Close pane' });
+    closeButton.innerHTML = CLOSE;
+    closeButton.hidden = true;
+    row.append(grip, chips, count, backButton, forwardButton, cameFromButton, sendButton, fullButton, closeButton);
     const stage = make('div', 'stage');
     pane.append(row, stage);
     grid.append(pane);
     const made: PaneEls = {
-      pane, row, chips, count, countKey: '', cameFromButton, backButton, forwardButton, sendButton, sendShown: false, stage,
+      pane, row, chips, count, countKey: '', cameFromButton, backButton, forwardButton, sendButton, sendShown: false,
+      fullButton, fullKey: '', closeButton, closeShown: false, full: false, stage,
       chipEls: new Map(), rect: '', focused: false, cameFromKey: '', stepsKey: '',
     };
     crowd.watch(made);
@@ -350,8 +415,22 @@ export function mountWindow(root: HTMLElement, apps: App[], workspace: Workspace
     }
   };
 
+  /** The pane filling the window as last drawn, and the spots its tabs were at when it began: full screen gives them back exactly. */
+  let fullDrawn: PaneId | null = null;
+  let keptSpots: { tab: TabId; place: string; spot: number }[] = [];
+
   const render = () => {
-    const views = workspace.where(sizeOfGrid());
+    const size = sizeOfGrid();
+    const views = workspace.where(size);
+    const fullTab = workspace.fullScreen();
+    const fullPane = fullTab === null ? null : views.find((view) => view.tabs.some((tab) => tab.id === fullTab))?.id ?? null;
+    // the spots are read before the pane changes size, since a bigger pane can clamp a tab scrolled near its end
+    if (fullPane !== null && fullDrawn === null) {
+      keptSpots = (views.find((view) => view.id === fullPane)?.tabs ?? []).flatMap((tab) => {
+        const drawn = contentEls.get(tab.id);
+        return drawn ? [{ tab: tab.id, place: drawn.place, spot: drawn.content.scrollTop }] : [];
+      });
+    }
     const labels = new Map<TabId, string>();
     for (const view of views) for (const tab of view.tabs) labels.set(tab.id, labelOf(tab));
     const livePanes = new Set(views.map((view) => view.id));
@@ -368,7 +447,9 @@ export function mountWindow(root: HTMLElement, apps: App[], workspace: Workspace
       let drawn = paneEls.get(view.id);
       if (!drawn) { drawn = makePane(view); paneEls.set(view.id, drawn); }
 
-      placePane(drawn, view.rect);
+      const isFull = view.id === fullPane;
+      placePane(drawn, isFull ? { x: 0, y: 0, ...size } : view.rect);
+      if (drawn.full !== isFull) { drawn.pane.classList.toggle('full', isFull); drawn.full = isFull; }
       if (drawn.focused !== view.focused) { drawn.pane.classList.toggle('focus', view.focused); drawn.focused = view.focused; }
 
       drawChips(drawn, view, labels);
@@ -377,6 +458,17 @@ export function mountWindow(root: HTMLElement, apps: App[], workspace: Workspace
       // Send to shows only while there is another pane to send to (Q40: no pixel to chrome that does nothing)
       const canSend = views.length > 1;
       if (drawn.sendShown !== canSend) { drawn.sendButton.hidden = !canSend; drawn.sendShown = canSend; }
+      // full screen's icon shows with Send to, and says what a click does
+      const fullKey = `${canSend}|${isFull}`;
+      if (drawn.fullKey !== fullKey) {
+        const name = isFull ? 'Back from full screen (Esc)' : 'Full screen';
+        drawn.fullKey = fullKey;
+        drawn.fullButton.hidden = !canSend;
+        drawn.fullButton.innerHTML = isFull ? BACK_FROM_FULL : FULL_SCREEN;
+        drawn.fullButton.title = name;
+        drawn.fullButton.setAttribute('aria-label', name);
+      }
+      if (drawn.closeShown !== view.closable) { drawn.closeButton.hidden = !view.closable; drawn.closeShown = view.closable; }
 
       for (const tab of view.tabs) {
         let content = contentEls.get(tab.id);
@@ -392,7 +484,19 @@ export function mountWindow(root: HTMLElement, apps: App[], workspace: Workspace
       }
     }
     drawLines();
+    if ((fullPane !== null) !== (fullDrawn !== null)) grid.classList.toggle('full', fullPane !== null);
+    if (fullPane === null && fullDrawn !== null) {
+      for (const kept of keptSpots) {
+        const drawn = contentEls.get(kept.tab);
+        if (!drawn || drawn.place !== kept.place) continue;
+        drawn.content.scrollTop = kept.spot;
+        workspace.setSpot(kept.tab, kept.spot);
+      }
+      keptSpots = [];
+    }
+    fullDrawn = fullPane;
     tabList.follow(views.map((view) => view.id), arrangementKey(views));
+    question.follow(views.map((view) => view.id), arrangementKey(views));
     if (views.length < 2 || !openSendIcon()?.isConnected) closeSend();
   };
 
@@ -666,6 +770,12 @@ export function mountWindow(root: HTMLElement, apps: App[], workspace: Workspace
 
   // the list listens after the drag, so an Esc that takes a drag back is seen by the drag first
   tabList.mount();
+  question.mount();
+  // last, so an Esc that a drag, a menu, the list, the picture or the question took (they say so with preventDefault) is not also an end to full screen
+  document.addEventListener('keydown', (e) => {
+    if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); toggleFull(); }
+    else if (e.key === 'Escape' && !e.defaultPrevented) leaveFull();
+  });
 
   workspace.subscribe(render);
   new ResizeObserver(render).observe(grid);

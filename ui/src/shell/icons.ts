@@ -12,5 +12,8 @@ export const FORWARD = icon('<path d="M5 12h14M13 6l6 6-6 6"/>');
 export const NEW_TAB = icon('<rect x="4" y="7" width="16" height="12" rx="2"/><path d="M12 10v6M9 13h6"/>');
 export const BESIDE = icon('<rect x="3.5" y="5" width="17" height="14" rx="2"/><path d="M12 5v14"/>');
 export const NEW_PANE = icon('<rect x="3.5" y="5" width="17" height="14" rx="2"/><path d="M15 9v6M12 12h6"/>');
+/** Full screen, in the row: four corners pointing out; and the way back, pointing in. */
+export const FULL_SCREEN = icon('<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>');
+export const BACK_FROM_FULL = icon('<path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/>');
 /** Send to, in the row: a pane and an arrow going out of it. */
 export const SEND_TO = icon('<rect x="3.5" y="5" width="12" height="14" rx="2"/><path d="M12 12h9M18 9l3 3-3 3"/>');
