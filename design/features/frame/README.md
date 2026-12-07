@@ -785,7 +785,8 @@ In [`/codebase-design`](../../../docs/agents/how-work-is-done.md#the-main-flow)'
 
 **Agreed by the person (2026-12-05), as drafted; not to be started until the person says so.** Tracer bullets: each one ends in something that runs in the new
 window and is tested on its own; built one at a time on `feature/frame` in Main, in this order. A ticket is done when
-every item it names passes on synthetic scratch data at desktop and phone widths, through the seams above: unit tests
+every item it names passes on synthetic scratch data at desktop width (phone widths wait for the phone's frame, Q15:
+the person, 2026-12-07, [desktop first](../../../docs/agents/how-work-is-done.md#tickets)), through the seams above: unit tests
 at the workspace and drop seams (`ui/unit`), and Playwright specs through the window (Chromium and `msedge`),
 which also check that panes not touched are never redrawn. **Changed by the person, 2026-12-05:** no ticket gates on
 a millisecond timing or on 20 local runs. After S10, the whole frame gets one `measure/frame.mjs` run for Instant and

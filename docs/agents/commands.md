@@ -34,7 +34,8 @@ tests (Edge's `chromium-editor` and WebKit's `webkit-desktop`). Any other change
 configs, `package.json`, the lock files, `scripts/`, `datasets/`, a new folder) runs both, so nothing is silently
 untested; `docs/releases/` counts as Rust, because `wb-core`'s build reads it. A change to only docs, design, Markdown
 or the site runs nothing. If the file-choosing job itself fails, everything runs. Main and manual runs
-(`workflow_dispatch`) run every suite. The phone tests (`webkit-phone`) run only on a manual run (and the weekly job), never on a pull request or on main. A test tagged `@flaky` is a known flake: it runs in a
+(`workflow_dispatch`) run every suite. The phone tests (`webkit-phone`) run only on a manual run (and the weekly job), never on a pull request or on main, and while the desktop comes first
+their failures block nothing ([desktop first](how-work-is-done.md#tickets), the person, 2026-12-07). A test tagged `@flaky` is a known flake: it runs in a
 last step of its own that is reported and never blocks a merge, and every blocking step skips it
 (`--grep-invert @flaky`). Tag a test with `test('name', { tag: '@flaky' }, ...)` and give it a parking-lot row; take
 the tag off only when the test is fixed and passes 20 times in a row under load. Nothing is ever retried until it

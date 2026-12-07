@@ -90,8 +90,11 @@ through this process; its drawn frames and interaction table are history, not a 
 - The lead cuts an accepted design into tickets of a few *what must be true* items (the folder's `## Tickets`
   table), each buildable and testable on its own. Before delegating, the lead checks that the design is accepted and that the branch and its base commit are
   what the record says.
-- A ticket is done only when every one of its items has a passing test on synthetic scratch data, at desktop and phone
-  widths; a feature is done only when every item is. Each item records which ticket built it; an item built only in
+- A ticket is done only when every one of its items has a passing test on synthetic scratch data, at desktop width
+  (`webkit-desktop` and `chromium-editor`); a feature is done only when every item is. **Desktop first** (the person,
+  2026-12-07): the desktop app comes first, so phone widths (`webkit-phone`) gate no ticket and no feature until the
+  phone's frame is designed (the frame's Q15). Builders and reviewers do not run or fix phone-only failures; a test
+  written for a phone journey waits for that design. Each item records which ticket built it; an item built only in
   part is marked `[ ] partly (…)`, and what is missing goes first in the next ticket's brief as its Part A.
 - **File forms** (the person, 2026-11-21): how something is kept in Markdown or settings is the lead's call, in the most
   compatible form (Obsidian's where one exists), recorded dated under `## Decisions`. Other open questions go to the
