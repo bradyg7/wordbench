@@ -76,7 +76,8 @@ export function findDrop(q: DropQuery): Drop | null {
   if (inside(box.row, p)) {
     // a pane with no chips has one tab, and a tab alone in its row has nowhere else to go
     if (own && !box.chips.length) return null;
-    const held = own && q.moving.kind === 'tab' ? box.tabs.indexOf(q.moving.tab) : -1;
+    // a tab is in one pane only, so another pane's row finds nothing (-1)
+    const held = q.moving.kind === 'tab' ? box.tabs.indexOf(q.moving.tab) : -1;
     const index = box.chips.length ? box.chips.filter((chip, i) => i !== held && chip.x + chip.width / 2 < p.x).length : box.tabCount;
     return { kind: 'row', pane: box.id, index };
   }

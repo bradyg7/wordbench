@@ -706,6 +706,38 @@ test('a pane, or the only tab of the only pane, cannot be dropped on itself, and
   assert.equal(two2.drop({ kind: 'pane', pane: right }, { kind: 'body', pane: 99 }, SIZE), false);
 });
 
+test('a whole pane dropped on its own row changes nothing, whatever the index (F7, F11)', () => {
+  const { ws, tabs } = fourInOnePane();
+  const a = tabs[0];
+  const own = idOf(ws, a);
+  const before = JSON.stringify(ws.where(SIZE));
+  let told = 0;
+  ws.subscribe(() => told++);
+  assert.equal(ws.drop({ kind: 'pane', pane: own }, { kind: 'row', pane: own, index: 1 }, SIZE), false);
+  assert.equal(ws.drop({ kind: 'pane', pane: own }, { kind: 'row', pane: own, index: 0 }, SIZE), false);
+  assert.equal(JSON.stringify(ws.where(SIZE)), before);
+  assert.equal(told, 0);
+  assert.deepEqual(order(ws, tabs[0]), ['baro', 'lumi', 'moss', 'tavi']);
+});
+
+test('a pane of exactly two tabs can be reordered', () => {
+  const { ws, a, b } = twoWithTabs();
+  assert.equal(ws.reorder(a, 1), true);
+  assert.deepEqual(order(ws, a), ['lumi', 'baro']);
+  assert.equal(ws.reorder(a, 0), true);
+  assert.deepEqual(order(ws, b), ['baro', 'lumi']);
+});
+
+test('after a reorder a click on the strip brings the reordered tab, as the one most recently in front (F11, F6)', () => {
+  const { ws, tabs } = many(3);
+  const second = ws.openAfter(tabs[1], notes('Moss'));
+  ws.front(second);
+  ws.front(tabs[1]);
+  assert.equal(ws.openFromStrip(notes()), tabs[1], 'the Notes tab in front last');
+  assert.equal(ws.reorder(second, 0), true);
+  assert.equal(ws.openFromStrip(notes()), second, 'a tab reordered was fronted last');
+});
+
 test('a pane emptied by a move is removed as closing does, and its neighbour takes the space (F10)', () => {
   const { ws, first, a, left } = two();
   const n = ws.openFromStrip(notes());

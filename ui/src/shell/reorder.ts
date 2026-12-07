@@ -43,7 +43,6 @@ export function placeHeld(
     : heldAt > 0 ? me.start - (items[heldAt - 1].start + items[heldAt - 1].size) : 0;
   const step = me.size + gap;
   const slides = items.map((_, i) => {
-    if (i === heldAt) return 0;
     const among = i < heldAt ? i : i - 1;
     if (i > heldAt && among < index) return -step;
     if (i < heldAt && among >= index) return step;
