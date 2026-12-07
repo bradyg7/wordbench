@@ -399,6 +399,45 @@ test('in the smallest pane the box is wholly inside it with every target at leas
   expect(await ask(page).evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true);
 });
 
+test('a pane 170 px wide showing ← → ↖ and the count keeps every row target inside it at 24 px or more, with Send to and full screen hidden; a wide pane shows them', async ({ page }) => {
+  await page.setViewportSize({ width: 900, height: 300 });
+  await openWords(page, 3);
+  const entry = entryPane(page);
+  await front(entry).locator('a[data-go]').nth(0).click();
+  await front(entry).locator('a[data-go]').nth(1).click();
+  await entry.getByRole('button', { name: /^Back to / }).click();
+  await expect(entry.getByRole('button', { name: /^Forward to / })).toBeVisible();
+  await expect(entry.getByRole('button', { name: /^Came from / })).toBeVisible();
+  await expect(sendIcon(entry)).toBeVisible();
+  await expect(fullIcon(entry)).toBeVisible();
+
+  // the grid is the viewport less the strip: two panes, each about 170 px wide
+  await page.setViewportSize({ width: 386, height: 300 });
+  await expect.poll(async () => Math.round((await boxOf(entry)).width)).toBeLessThanOrEqual(172);
+  expect((await boxOf(entry)).width).toBeGreaterThanOrEqual(168);
+  await expect(entry.locator('[data-count]')).toBeVisible();
+  await expect(entry.getByRole('button', { name: /^Back to / })).toBeVisible();
+  await expect(entry.getByRole('button', { name: /^Forward to / })).toBeVisible();
+  await expect(entry.getByRole('button', { name: /^Came from / })).toBeVisible();
+  await expect(closeIcon(entry)).toBeVisible();
+  await expect(sendIcon(entry)).toBeHidden();
+  await expect(fullIcon(entry)).toBeHidden();
+  const pane = await boxOf(entry);
+  const targets = entry.locator('.row .grip, .row [data-count], .row .ib:visible');
+  expect(await targets.count()).toBe(6);
+  for (let i = 0; i < 6; i++) {
+    const b = await boxOf(targets.nth(i));
+    expect(b.width).toBeGreaterThanOrEqual(24);
+    expect(b.height).toBeGreaterThanOrEqual(24);
+    expect(b.x).toBeGreaterThanOrEqual(pane.x - 0.5);
+    expect(b.x + b.width).toBeLessThanOrEqual(pane.x + pane.width + 0.5);
+  }
+
+  await page.setViewportSize({ width: 900, height: 300 });
+  await expect(sendIcon(entry)).toBeVisible();
+  await expect(fullIcon(entry)).toBeVisible();
+});
+
 test('an open Send-to picture closes with its pane, which closes from the keyboard; nothing is left focused in the picture', async ({ page }) => {
   await openWords(page, 1);
   await page.getByRole('button', { name: 'Notes' }).click();

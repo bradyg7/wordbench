@@ -18,6 +18,7 @@ import { closeSend, mountSend, openSendIcon, showSend } from './sendto';
 import { sendPicture } from './sendplan';
 import { mountStrip } from './strip';
 import { createCrowd } from './crowd';
+import { planRow } from './rowplan';
 import type { Extent, Placing } from './reorder';
 import { createQuestion } from './question';
 import { createTabList } from './tablist';
@@ -41,6 +42,9 @@ interface PaneEls {
   /** Full screen's icon: shown with Send to, and named for what a click does (start, or back). */
   fullButton: HTMLButtonElement;
   fullKey: string;
+  /** Whether the full-screen icon, and the row's tight spacing, are drawn now (the row's plan, from rowplan.ts). */
+  fullShown: boolean;
+  tight: boolean;
   /** The pane's ✕, not shown on the pane that holds the last reader. */
   closeButton: HTMLButtonElement;
   closeShown: boolean;
@@ -319,7 +323,7 @@ export function mountWindow(root: HTMLElement, apps: App[], workspace: Workspace
     grid.append(pane);
     const made: PaneEls = {
       pane, row, chips, count, countKey: '', cameFromButton, backButton, forwardButton, sendButton, sendShown: false,
-      fullButton, fullKey: '', closeButton, closeShown: false, full: false, stage,
+      fullButton, fullKey: '', fullShown: false, tight: false, closeButton, closeShown: false, full: false, stage,
       chipEls: new Map(), rect: '', focused: false, cameFromKey: '', stepsKey: '',
     };
     crowd.watch(made);
@@ -455,20 +459,28 @@ export function mountWindow(root: HTMLElement, apps: App[], workspace: Workspace
       drawChips(drawn, view, labels);
       drawCameFrom(drawn, view, labels);
       drawSteps(drawn, view);
-      // Send to shows only while there is another pane to send to (Q40: no pixel to chrome that does nothing)
+      // Send to and full screen show only while there is another pane (Q40: no pixel to chrome that does nothing), and, in a row too
+      // narrow for them, give way to the grip, the count, ← → ↖ and ✕ (rowplan.ts)
       const canSend = views.length > 1;
-      if (drawn.sendShown !== canSend) { drawn.sendButton.hidden = !canSend; drawn.sendShown = canSend; }
-      // full screen's icon shows with Send to, and says what a click does
       const fullKey = `${canSend}|${isFull}`;
       if (drawn.fullKey !== fullKey) {
         const name = isFull ? 'Back from full screen (Esc)' : 'Full screen';
         drawn.fullKey = fullKey;
-        drawn.fullButton.hidden = !canSend;
         drawn.fullButton.innerHTML = isFull ? BACK_FROM_FULL : FULL_SCREEN;
         drawn.fullButton.title = name;
         drawn.fullButton.setAttribute('aria-label', name);
       }
       if (drawn.closeShown !== view.closable) { drawn.closeButton.hidden = !view.closable; drawn.closeShown = view.closable; }
+      // the full-screen pane's row is its own slim one (CSS), as wide as the grid
+      const plan = isFull
+        ? { sendTo: canSend, fullScreen: canSend, tight: false }
+        : planRow({
+          width: view.rect.width, count: view.tabs.length > 1, closable: view.closable, sendTo: canSend, fullScreen: canSend,
+          steps: [drawn.backButton, drawn.forwardButton, drawn.cameFromButton].filter((button) => !button.hidden).length,
+        });
+      if (drawn.sendShown !== plan.sendTo) { drawn.sendButton.hidden = !plan.sendTo; drawn.sendShown = plan.sendTo; }
+      if (drawn.fullShown !== plan.fullScreen) { drawn.fullButton.hidden = !plan.fullScreen; drawn.fullShown = plan.fullScreen; }
+      if (drawn.tight !== plan.tight) { drawn.pane.classList.toggle('tight', plan.tight); drawn.tight = plan.tight; }
 
       for (const tab of view.tabs) {
         let content = contentEls.get(tab.id);

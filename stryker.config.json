@@ -6,6 +6,7 @@
     "ui/src/shell/crowd.ts:23-26",
     "ui/src/shell/drop.ts",
     "ui/src/shell/closeplan.ts",
+    "ui/src/shell/rowplan.ts",
     "ui/src/shell/layoutpicture.ts",
     "ui/src/shell/listplan.ts",
     "ui/src/shell/menuplan.ts",
