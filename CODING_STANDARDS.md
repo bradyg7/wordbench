@@ -46,6 +46,10 @@ public surface, no `any`). A rule is added or changed with the person's go-ahead
 - **Tests go through the public surface**: the `wb` command, a wb-core function the app calls, or what the person sees
   in the window; not private helpers. A test that breaks when the inside is rearranged, with the behavior unchanged, is
   testing the wrong thing.
+- **A test states the design's numbers** (the S4 retro, 2026-12-07). A size, count, limit or name the design folder
+  gives is written in the test as a literal (`expect(size.width).toBe(320)`), not imported from the code under test
+  (`PICTURE_MAX`): a wrong constant in the code must fail the test, not move it along. *Check: the reviewer flags a
+  test that imports a constant from the module it tests and compares against it.*
 - **A rule is tested where it lives** (the person, 2026-12-03, `ci-failures.md` Q10). Rules are tested in Rust or in
   small TypeScript functions, with no browser. A browser test is only for a journey on the short named list (to start:
   writing a page without losing words, opening a verse, returning to the reader's place) or to check the screen is wired

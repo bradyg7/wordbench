@@ -65,6 +65,8 @@ $steps = @(
   @{ Job = 'quick-light'; Name = 'test:ratchet'; Run = { npm run test:ratchet } }
   @{ Job = 'quick-light'; Name = 'test:hooks'; Run = { npm run test:hooks } }
   @{ Job = 'quick-light'; Name = 'test:flakes'; Run = { npm run test:flakes } }
+  @{ Job = 'quick-light'; Name = 'proven-by'; Run = { node scripts/proven-by.mjs } }
+  @{ Job = 'quick-light'; Name = 'test:proven-by'; Run = { npm run test:proven-by } }
   @{ Job = 'quick-light'; Name = 'No TODO, FIXME or XXX'; Run = {
       git grep -nIE '\b(TODO|FIXME|XXX)\b' -- . ':!docs' ':!design' ':!datasets' ':!*.md' ':!.github/workflows/ci.yml' ':!scripts/ci-local.ps1'
       # git grep exits 1 when nothing is found, which is the pass

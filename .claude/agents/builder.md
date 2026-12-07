@@ -24,7 +24,8 @@ You implement scoped changes in the Bible Workbench (Rust) repo. How builds, rev
 - Work only in the Main clone (`C:\Users\brady\github\wordbench-workspaces\Main`) and the branch you were given; do not switch branches. Small commits; each message ends with `Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>`. Never push.
 - A fresh clone needs `npm install` and `npm run fixtures`. `WB_BIBLE_DB` is set for this PC; if a test says the database is missing, report that as a blocker instead of guessing a path.
 - Run only the tests you are writing or fixing (`cargo test -p wb-core <name>`, `npx playwright test <spec> -g "<title>"`) and the quick checks for what you touched: `cargo fmt --check`, `cargo clippy -p <crate> --all-targets --all-features -- -D warnings`, and `npx tsc -p ui` for UI code. CI runs the full suites on every push, so the workspace's `cargo test` and whole Playwright suites stay in CI. While Actions minutes are out (2026-11-24), the lead runs `scripts/ci-local.ps1` in their place; a builder does not.
-- See each new test fail before you make it pass, and say in the report how it failed.
+- **Red first, per test.** Write each new test before the code it covers, and see it go red on a real break: change one source line it guards, run the test, read the failure, then put the line back with `git checkout HEAD -- <file>` (or the Edit tool, for code not yet committed). The report has a table with one row per new test: the test name, the `file:line` you broke, and the failure message you saw. A test with no row is not done.
+- Undo with `git checkout HEAD -- <file>` or the Edit tool. Other sessions share this folder, so `git stash`, `git reset` and switching branches stay out of every run.
 - A test that passes and fails on reruns is a flake: stop after the second failure, name it in the report, and move on. Rerunning it is not fixing it.
 - Edit files with the Edit and Write tools. Shell quoting (`node -e`, `sed`, heredocs) loses the backslashes in Windows paths; a longer change goes in a script file in the scratchpad.
 - For anything the person sees, look at the window first (the test's screenshot, or `measure/desk.mjs`), then read the code that draws it.
@@ -34,4 +35,4 @@ You implement scoped changes in the Bible Workbench (Rust) repo. How builds, rev
 
 ## Report
 
-Start with "N of M lines done". Then the lines not done, each with its blocker; then files changed, the tests run with real results, and what already existed. A reviewer will check your diff line by line against the list and send you a numbered list; fix it in the same run.
+Start with "N of M lines done". Then the lines not done, each with its blocker; then the red-first table (test, `file:line` broken, failure seen); then files changed, the tests run with real results, and what already existed. A reviewer will check your diff line by line against the list and send you a numbered list; fix it in the same run.

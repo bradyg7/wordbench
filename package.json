@@ -11,11 +11,13 @@
     "ratchet": "node scripts/ratchet.mjs",
     "test:ratchet": "node --test scripts/ratchet.test.mjs",
     "test:flakes": "node --test scripts/flake-summary.test.mjs",
+    "test:proven-by": "node --test scripts/proven-by.test.mjs",
     "test:hooks": "node --test scripts/hooks/*.test.mjs",
     "scripture": "node --no-warnings scripts/scripture-check.mjs",
     "test:scripture": "node --no-warnings --test scripts/scripture-check.test.mjs",
     "test:tokens": "node --test scripts/tokens.test.mjs",
     "test:unit": "node --experimental-strip-types --no-warnings --test ui/unit/*.test.ts",
+    "mutate": "stryker run",
     "test:commands-cases": "node --test scripts/commands-cases.test.mjs",
     "test:webkit": "playwright test",
     "shots": "node scripts/shots-run.mjs",
@@ -39,6 +41,7 @@
   "devDependencies": {
     "@axe-core/playwright": "^4.14.0",
     "@playwright/test": "^1.64.1",
+    "@stryker-mutator/core": "^10.1.1",
     "@tauri-apps/cli": "^2.12.4",
     "typescript": "^7.0.2",
     "vite": "^8.3.5"

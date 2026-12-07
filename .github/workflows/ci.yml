@@ -74,6 +74,10 @@ jobs:
       - run: npm run test:hooks
       - run: npm run test:flakes
 
+      # a design folder's "proven by" lines name tests that exist, by their exact titles (the S4 retro, 2026-12-07)
+      - run: node scripts/proven-by.mjs
+      - run: npm run test:proven-by
+
       # CODING_STANDARDS.md: no TODO, FIXME or XXX in merged code (open thoughts go to docs/turnaround-parked.md).
       # Upper case whole words, so "todo" in a UI string is not a hit. Docs, design and *.md state the rule in those
       # words, as do this file and scripts/ci-local.ps1 (which runs this check); datasets is data.

@@ -12,6 +12,7 @@ cargo test -p wb-core <name>                 # one Rust test (the whole workspac
 npm install && npm run tauri dev             # the app (from the repo root)
 npm run package                              # the buyer's ZIP (BUYER-README.md ships as README.md); npm run check:package checks it
 npx playwright test <spec> -g "<title>"      # one UI test in Playwright's WebKit (the whole suite runs in CI)
+npx stryker run --mutate <file>              # mutation testing: which changes to the file no unit test catches ([Survived])
 npm run shots                                # on purpose only: re-takes the committed screenshots; `-- --desk` adds the real-app desk scripts (release build, instance lock); tests save pictures to test-results/shots
 node measure/desk.mjs                        # the desktop checked in the real app (its own instance and scratch copy)
 npm run measure                              # the speed budgets (after npx tauri build --no-bundle)
@@ -38,6 +39,10 @@ last step of its own that is reported and never blocks a merge, and every blocki
 the tag off only when the test is fixed and passes 20 times in a row under load. Nothing is ever retried until it
 passes. `scripts/ci-local.ps1` is the manual full run: it runs every suite, the phone tests included, with the
 `@flaky` tests last and not blocking.
+
+**Waiting on a CI run:** start `gh run watch <run-id> --exit-status` with `run_in_background: true`; the harness wakes you
+when it ends, and `gh run view <run-id>` gives each job's result. A sleep or polling loop is refused by the no-wait hook
+(`scripts/hooks/no-wait.mjs`). The run's id is in `gh run list --branch <branch> --limit 1`.
 
 **The weekly flake job** (`.github/workflows/weekly-flakes.yml`, `ci-failures.md` Q2) is not part of any pull request or
 push and blocks nothing. It runs Sundays at 05:17 UTC (a schedule starts only from the default branch), and by hand with
