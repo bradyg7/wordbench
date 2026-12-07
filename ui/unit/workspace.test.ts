@@ -1363,3 +1363,39 @@ test('the pane holding the last reader cannot be closed whole, and its view says
   assert.equal(ws.closePane(idOf(ws, first)), true);
   assert.equal(panes(ws).filter((p) => p.tabs.some((t) => t.id === r2)).every((p) => !p.closable), true, 'and the other is then the last');
 });
+
+test('bringing forward the front tab of an unfocused pane focuses that pane and tells the window once (F15, F17)', () => {
+  const { ws, first, b } = twoWithTabs();
+  ws.focus(idOf(ws, first));
+  assert.equal(panes(ws).find((p) => p.focused)?.id, idOf(ws, first));
+  let told = 0;
+  ws.subscribe(() => told++);
+  ws.front(b);
+  assert.equal(paneOf(ws, b).focused, true);
+  assert.equal(told, 1, 'it was already in front, yet the focus moved');
+  ws.front(b);
+  assert.equal(told, 1, 'now nothing changes');
+});
+
+test('bringing forward a tab that is not open changes nothing, tells nobody and keeps full screen (F15)', () => {
+  const { ws, a, b } = twoWithTabs();
+  ws.close(a);
+  ws.full(b);
+  let told = 0;
+  ws.subscribe(() => told++);
+  assert.doesNotThrow(() => ws.front(a), 'a closed tab');
+  assert.doesNotThrow(() => ws.front(99), 'a tab never opened');
+  assert.equal(ws.fullScreen(), b);
+  assert.equal(told, 0);
+});
+
+test('after Close all, a later tab joins the pane the first made; it does not use the first one\'s spot (F17, F16)', () => {
+  const { ws, a, b, middle, notesPane } = threePanes();
+  ws.closePane(middle);
+  assert.equal(ws.reopen(), a);
+  // the reopened pane goes away again: its only tab is dropped into the notes pane
+  ws.drop({ kind: 'tab', tab: a }, { kind: 'body', pane: notesPane }, SIZE);
+  assert.deepEqual(panes(ws).map(places), [['r1'], ['Index', 'baro']]);
+  assert.equal(ws.reopen(), b);
+  assert.deepEqual(panes(ws).map(places), [['r1'], ['Index', 'baro'], ['lumi']], 'beside the focused pane, to its right');
+});
