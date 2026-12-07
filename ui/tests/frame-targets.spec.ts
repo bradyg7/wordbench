@@ -90,6 +90,8 @@ test('every control the shell shows is at least 24 by 24 px: the rows, the strip
   await page.keyboard.press('Escape');
   await expect(page.locator('.ask')).toHaveCount(0);
 
+  // a pane this narrow has no room for Send to (rowplan.ts), so the window is widened for it
+  await page.setViewportSize({ width: 900, height: page.viewportSize()!.height });
   await entry.locator('[data-send]').click();
   await expect(page.locator('.send')).toBeVisible();
   await expectTargets(page, info.project.name, 'Send to open');

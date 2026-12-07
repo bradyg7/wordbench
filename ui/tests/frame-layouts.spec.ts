@@ -297,6 +297,8 @@ test('Send to closes on Esc, which gives the focus back to the icon, on a click 
 });
 
 test('Send to puts a pane with all its tabs where the picture said, and the panes not touched keep their nodes', async ({ page }) => {
+  // wide enough for Send to to have room in its row (rowplan.ts)
+  await page.setViewportSize({ width: 900, height: 700 });
   await keepReaderNodes(page);
   await word(page, 3).click();
   await word(page, 8).click();
