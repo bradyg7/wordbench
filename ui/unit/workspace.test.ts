@@ -1195,3 +1195,171 @@ test('after a layout drop a click on the strip brings the moved tab, as the one 
   assert.equal(ws2.drop({ kind: 'pane', pane: idOf(ws2, t2[1]) }, { kind: 'layout', layout: 'thirds', box: 2 }, SIZE), true);
   assert.equal(ws2.openFromStrip(notes()), t2[1], 'so is a pane moved there, through its front tab');
 });
+
+// ---- S6: full screen and closing a whole pane (F15, F17) ----
+
+/** [reader] [baro lumi tesi] [Index]: the middle pane holds three tabs, the notes pane has the focus. */
+function threePanes() {
+  const { ws, first } = start();
+  const a = ws.openBeside(first, entry('baro'));
+  const b = ws.openAfter(a, entry('lumi'));
+  const c = ws.openAfter(b, entry('tesi'));
+  const n = ws.openFromStrip(notes());
+  return { ws, first, a, b, c, n, middle: idOf(ws, a), notesPane: idOf(ws, n) };
+}
+
+test('full screen is the workspace\'s state: one tab fills the window, and where() answers the same before, during and after (F15)', () => {
+  const { ws, first, b } = twoWithTabs();
+  ws.setSpot(first, 120);
+  const before = JSON.stringify(panes(ws));
+  assert.equal(ws.fullScreen(), null);
+  assert.equal(ws.full(b), true);
+  assert.equal(ws.fullScreen(), b);
+  assert.equal(JSON.stringify(panes(ws)), before, 'the sizes, order, front tabs, focus and spots are as they were');
+  assert.equal(ws.leaveFull(), true);
+  assert.equal(ws.fullScreen(), null);
+  assert.equal(JSON.stringify(panes(ws)), before);
+});
+
+test('full screen starts only for the front tab of a pane, with two panes or more, and not while it is already on (F15)', () => {
+  const { ws, first } = start();
+  assert.equal(ws.full(first), false, 'one pane: nothing to cover');
+  assert.equal(ws.fullScreen(), null);
+  const a = ws.openBeside(first, entry('baro'));
+  const b = ws.openAfter(a, entry('lumi'));
+  assert.equal(ws.full(a), false, 'a tab behind another is not what fills the window');
+  assert.equal(ws.full(99), false, 'a tab that is not open');
+  assert.equal(ws.full(b), true);
+  assert.equal(ws.full(first), false, 'another tab while one is full');
+  assert.equal(ws.fullScreen(), b);
+});
+
+test('starting and ending full screen tell the window once each; ending when it is not on tells nobody (F15)', () => {
+  const { ws, b } = twoWithTabs();
+  let told = 0;
+  ws.subscribe(() => told++);
+  assert.equal(ws.leaveFull(), false);
+  assert.equal(told, 0);
+  ws.full(b);
+  assert.equal(told, 1);
+  ws.full(b);
+  assert.equal(told, 1, 'already on: nothing to draw');
+  ws.leaveFull();
+  assert.equal(told, 2);
+  ws.full(99);
+  assert.equal(told, 2, 'a start that did not happen tells nobody');
+});
+
+/** Each way to open a tab or change the arrangement, from [reader] [lumi tesi] with tesi full and baro closed once before. */
+const ENDING: [string, (ws: Workspace, t: { first: number; a: number; b: number; c: number; right: number }) => unknown][] = [
+  ['a word beside', (ws, t) => ws.openBeside(t.first, entry('x1'))],
+  ['a link as a new tab', (ws, t) => ws.openAfter(t.c, entry('x2'))],
+  ['a new pane', (ws, t) => ws.openInNewPane(t.c, entry('x3'))],
+  ['an app in the strip with none open', (ws) => ws.openFromStrip(notes())],
+  ['an app in the strip whose tab is the one full', (ws) => ws.openFromStrip(entry('tesi'))],
+  ['"New one" from the strip', (ws) => ws.openNewFromStrip(notes())],
+  ['another tab brought to the front (↖)', (ws, t) => ws.front(t.first)],
+  ['a tab closed', (ws, t) => ws.close(t.c)],
+  ['a tab reopened', (ws) => ws.reopen()],
+  ['a pane closed', (ws, t) => ws.closePane(t.right)],
+  ['a pane dropped', (ws, t) => ws.drop({ kind: 'tab', tab: t.c }, { kind: 'edge', pane: 1, side: 'bottom' }, SIZE)],
+  ['a tab reordered', (ws, t) => ws.reorder(t.c, 0)],
+  ['a pane resized', (ws) => ws.resize(ws.hairlines(SIZE)[0].id, 600, SIZE)],
+];
+for (const [what, act] of ENDING) {
+  test(`${what} ends full screen first, and the window is told once (F15, Q12)`, () => {
+    const two = twoWithTabs();
+    const { ws } = two;
+    const t = { ...two, c: ws.openAfter(two.b, entry('tesi')) };
+    ws.close(t.a);
+    ws.full(t.c);
+    assert.equal(ws.fullScreen(), t.c, 'full before');
+    let told = 0;
+    ws.subscribe(() => told++);
+    act(ws, t);
+    assert.equal(ws.fullScreen(), null, 'full screen ended');
+    assert.equal(told, 1);
+  });
+}
+
+test('going somewhere in place keeps full screen: Here, ← and →, a spot and a focus change nothing about it (F15)', () => {
+  const { ws, b, first } = twoWithTabs();
+  ws.full(b);
+  assert.equal(ws.go(b, 'tesi'), true);
+  assert.equal(ws.back(b), true);
+  assert.equal(ws.forward(b), true);
+  ws.setSpot(b, 50);
+  ws.focus(idOf(ws, first));
+  assert.equal(ws.fullScreen(), b);
+  ws.front(b);
+  assert.equal(ws.fullScreen(), b, 'bringing the full tab itself to the front keeps it');
+});
+
+test('a move that does nothing does not end full screen, nor tell anybody', () => {
+  const { ws, b, first, right } = twoWithTabs();
+  ws.full(b);
+  let told = 0;
+  ws.subscribe(() => told++);
+  assert.equal(ws.drop({ kind: 'pane', pane: right }, { kind: 'body', pane: right }, SIZE), false);
+  assert.equal(ws.reorder(first, 0), false);
+  assert.equal(ws.reorder(b, 1), true, 'the front tab is already last: the order, the front and the focus are as they were');
+  assert.equal(ws.closePane(99), false);
+  assert.equal(ws.close(99), false);
+  assert.equal(ws.fullScreen(), b);
+  assert.equal(told, 0);
+});
+
+test('closing a pane removes it, its neighbour takes the space and the focus, and it tells the window once (F17)', () => {
+  const { ws, first, right } = twoWithTabs();
+  let told = 0;
+  ws.subscribe(() => told++);
+  assert.equal(ws.closePane(right), true);
+  assert.equal(told, 1);
+  const [only, ...rest] = panes(ws);
+  assert.equal(rest.length, 0);
+  assert.deepEqual(only.rect, { x: 0, y: 0, ...SIZE });
+  assert.equal(only.focused, true);
+  assert.equal(only.tabs[0].id, first);
+  assert.equal(ws.closePane(right), false, 'it is gone');
+  assert.equal(told, 1);
+});
+
+test('closing a pane that is not the focused one leaves the focus where it was (F17)', () => {
+  const { ws, middle, notesPane } = threePanes();
+  assert.equal(panes(ws).find((p) => p.focused)?.id, notesPane);
+  ws.closePane(middle);
+  assert.deepEqual(panes(ws).map(places), [['r1'], ['Index']]);
+  assert.equal(panes(ws).find((p) => p.focused)?.id, notesPane);
+});
+
+test('tabs of a closed pane reopen first tab first: the first into a new pane where it was, the rest into it (F17, F16)', () => {
+  const { ws, a, b, c, middle } = threePanes();
+  ws.setSpot(b, 77);
+  ws.closePane(middle);
+  assert.deepEqual(panes(ws).map(places), [['r1'], ['Index']]);
+  assert.equal(ws.reopen(), a);
+  assert.deepEqual(panes(ws).map(places), [['r1'], ['baro'], ['Index']], 'the first, where the pane was');
+  assert.equal(panes(ws)[1].id, middle, 'it is the same pane');
+  assert.equal(ws.reopen(), b);
+  assert.equal(ws.reopen(), c);
+  assert.deepEqual(panes(ws).map(places), [['r1'], ['baro', 'lumi', 'tesi'], ['Index']]);
+  assert.equal(panes(ws)[1].tabs[1].spot, 77, 'each at its own spot');
+  assert.equal(frontOf(panes(ws)[1]), 'tesi', 'the last to come back is in front');
+  assert.equal(ws.reopen(), null, 'nothing else was closed');
+});
+
+test('the pane holding the last reader cannot be closed whole, and its view says so; another reader\'s pane can (F17)', () => {
+  const { ws, first, a } = twoWithTabs();
+  const [left, beside] = panes(ws);
+  assert.equal(left.closable, false);
+  assert.equal(beside.closable, true);
+  assert.equal(ws.closePane(left.id), false);
+  assert.equal(panes(ws).length, 2, 'nothing changed');
+  // the reader's pane that also holds other tabs is still the last reader's pane
+  ws.drop({ kind: 'tab', tab: a }, { kind: 'body', pane: left.id }, SIZE);
+  assert.equal(ws.closePane(left.id), false);
+  const r2 = ws.openNewFromStrip(reader('r2'));
+  assert.ok(panes(ws).filter((p) => p.tabs.some((t) => t.id === r2 || t.id === first)).every((p) => p.closable), 'with two readers either can go');
+  assert.equal(ws.closePane(idOf(ws, first)), true);
+  assert.equal(panes(ws).filter((p) => p.tabs.some((t) => t.id === r2)).every((p) => !p.closable), true, 'and the other is then the last');
+});

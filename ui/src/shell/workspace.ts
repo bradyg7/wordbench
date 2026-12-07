@@ -85,6 +85,8 @@ export interface PaneView {
   rect: Rect;
   tabs: TabView[];
   focused: boolean;
+  /** False for the pane that holds the last reader: it cannot be closed whole (F17), so its ✕ is not shown. */
+  closable: boolean;
 }
 
 export interface Workspace {
@@ -117,6 +119,21 @@ export interface Workspace {
   close(tab: TabId): boolean;
   /** The most recently closed tab, back where it was and in front; null when none was closed (F16). */
   reopen(): TabId | null;
+  /**
+   * Closes a whole pane (F17), told once: every tab goes to the closed list, last to first, so `reopen` brings them back
+   * first tab first, the first into a new pane where this one was. False when the pane is not open or holds the last
+   * reader.
+   */
+  closePane(pane: PaneId): boolean;
+  /**
+   * Makes a tab fill the window (F15): it must be the front tab of its pane and there must be two panes or more. It is
+   * a state of the workspace only; `where` answers the same during it as before and after. False when it did not start.
+   */
+  full(tab: TabId): boolean;
+  /** Ends full screen, changing nothing else; false when there was none. */
+  leaveFull(): boolean;
+  /** The tab that fills the window, or null. Anything that opens a tab or changes the arrangement ends it first. */
+  fullScreen(): TabId | null;
   /** Where each pane is, for a window of this size, with its tabs. */
   where(size: Size): PaneView[];
   /**
@@ -323,6 +340,18 @@ export function createWorkspace(first: Spec): Workspace {
     return walk(root);
   };
   const readers = () => [...tabs.values()].filter((t) => t.app === READER && paneOf(t.id)).length;
+  /** Whether a reader is open in some other pane, so closing this pane whole leaves the window its reader (F17). */
+  const readerElsewhere = (id: PaneId) => [...tabs.values()].some((t) => {
+    const at = paneOf(t.id);
+    return t.app === READER && at !== undefined && at.id !== id;
+  });
+  /** The tab that fills the window; ended, without telling anybody, by whatever then tells them itself. */
+  let fullTab: TabId | null = null;
+  const endFull = (): boolean => {
+    const was = fullTab !== null;
+    fullTab = null;
+    return was;
+  };
 
   /** `pane` as a new pane next to `target`, taking half of it. */
   const insertPane = (target: PaneId, side: Side, pane: Pane): Pane => {
@@ -574,10 +603,21 @@ export function createWorkspace(first: Spec): Workspace {
   root = { kind: 'pane', id: pane0.id };
   focused = pane0.id;
 
+  /** A tab to the front of its pane, its pane focused; told when something changed, or when `ended` (full screen was ended for it). */
+  const bringFront = (tab: TabId, ended: boolean) => {
+    const pane = paneOf(tab)!;
+    const changed = pane.front !== tab || focused !== pane.id;
+    pane.front = tab;
+    focused = pane.id;
+    tabs.get(tab)!.touched = ++clock;
+    if (changed || ended) emit();
+  };
+
   const api: Workspace = {
     openBeside(origin, spec) {
       const src = paneOf(origin);
       if (!src) throw new Error(`tab ${origin} is not open`);
+      endFull();
       const tab = makeTab(spec, origin);
       const known = beside.get(src.id);
       const target = known === undefined ? undefined : panes.get(known);
@@ -593,6 +633,7 @@ export function createWorkspace(first: Spec): Workspace {
     openAfter(origin, spec) {
       const src = paneOf(origin);
       if (!src) throw new Error(`tab ${origin} is not open`);
+      endFull();
       const tab = makeTab(spec, origin);
       add(src, tab, src.tabs.indexOf(origin) + 1);
       emit();
@@ -601,6 +642,7 @@ export function createWorkspace(first: Spec): Workspace {
     openInNewPane(origin, spec) {
       const src = paneOf(origin);
       if (!src) throw new Error(`tab ${origin} is not open`);
+      endFull();
       const tab = makeTab(spec, origin);
       focused = split(src.id, 'right', tab.id).id;
       emit();
@@ -609,23 +651,20 @@ export function createWorkspace(first: Spec): Workspace {
     openFromStrip(spec) {
       let best: Tab | undefined;
       for (const t of tabs.values()) if (t.app === spec.app && paneOf(t.id) && (!best || t.touched > best.touched)) best = t;
-      if (best) { api.front(best.id); return best.id; }
+      if (best) { bringFront(best.id, endFull()); return best.id; }
       return api.openNewFromStrip(spec);
     },
     openNewFromStrip(spec) {
+      endFull();
       const tab = makeTab(spec, null);
       focused = split(focused, 'right', tab.id).id;
       emit();
       return tab.id;
     },
     front(tab) {
-      const pane = paneOf(tab);
-      if (!pane) return;
-      const changed = pane.front !== tab || focused !== pane.id;
-      pane.front = tab;
-      focused = pane.id;
-      tabs.get(tab)!.touched = ++clock;
-      if (changed) emit();
+      if (!paneOf(tab)) return;
+      // the tab already filling the window stays full; any other tab fronted is another tab, so full screen ends
+      bringFront(tab, tab !== fullTab && endFull());
     },
     focus(id) {
       if (!panes.has(id) || focused === id) return;
@@ -653,6 +692,7 @@ export function createWorkspace(first: Spec): Workspace {
       const pane = paneOf(tab);
       if (!t || !pane) return false;
       if (t.app === READER && readers() === 1) return false;
+      endFull();
       const index = pane.tabs.indexOf(tab);
       pane.tabs.splice(index, 1);
       let gone: Closed['gone'] = null;
@@ -669,6 +709,7 @@ export function createWorkspace(first: Spec): Workspace {
     reopen() {
       const c = closed.pop();
       if (!c) return null;
+      endFull();
       const live = panes.get(c.pane);
       if (live) add(live, c.tab, Math.min(c.index, live.tabs.length));
       else {
@@ -679,6 +720,31 @@ export function createWorkspace(first: Spec): Workspace {
       emit();
       return c.tab.id;
     },
+    closePane(id) {
+      const pane = panes.get(id);
+      if (!pane || !readerElsewhere(id)) return false;
+      endFull();
+      const was = [...pane.tabs];
+      const gone = removePane(id);
+      if (focused === id) focused = gone.neighbour;
+      // last to first, so that reopening brings the first tab back first, into the pane's place, and the rest after it
+      for (let i = was.length - 1; i >= 0; i--) closed.push({ tab: tabs.get(was[i])!, pane: id, index: i, gone: i === 0 ? gone : null });
+      emit();
+      return true;
+    },
+    full(tab) {
+      const pane = paneOf(tab);
+      if (fullTab !== null || !pane || pane.front !== tab || panes.size < 2) return false;
+      fullTab = tab;
+      emit();
+      return true;
+    },
+    leaveFull() {
+      if (!endFull()) return false;
+      emit();
+      return true;
+    },
+    fullScreen: () => fullTab,
     where(size) {
       const rects = new Map<PaneId, Rect>();
       layout(root, { x: 0, y: 0, width: size.width, height: size.height }, rects);
@@ -691,6 +757,7 @@ export function createWorkspace(first: Spec): Workspace {
           id: pane.id,
           rect: rects.get(pane.id)!,
           focused: pane.id === focused,
+          closable: readerElsewhere(pane.id),
           tabs: pane.tabs.map((id) => {
             const t = tabs.get(id)!;
             return {
@@ -709,6 +776,7 @@ export function createWorkspace(first: Spec): Workspace {
     },
     drop(moving, drop, size) {
       if (!attempt(moving, drop, size)) return false;
+      endFull();
       emit();
       return true;
     },
@@ -722,7 +790,7 @@ export function createWorkspace(first: Spec): Workspace {
       pane.front = tab;
       focused = pane.id;
       tabs.get(tab)!.touched = ++clock;
-      if (`${pane.tabs.join()}|${pane.front}|${focused}` !== was) emit();
+      if (`${pane.tabs.join()}|${pane.front}|${focused}` !== was) { endFull(); emit(); }
       return true;
     },
     preview(moving, drop, size) {
@@ -766,6 +834,7 @@ export function createWorkspace(first: Spec): Workspace {
       const together = node.weights[i] + node.weights[i + 1];
       node.weights[i] = (together * sizeA) / (sizeA + sizeB);
       node.weights[i + 1] = together - node.weights[i];
+      endFull();
       emit();
       return true;
     },
