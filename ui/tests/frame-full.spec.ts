@@ -140,15 +140,20 @@ test('full screen fills the grid with the strip kept and a row of only ← → �
   expect(await mutations(page), 'the pane that was hidden was never touched').toBe(0);
 });
 
-test('Ctrl+Enter, or ⌘+Enter, takes the focused pane\'s front tab full screen and brings it back', async ({ page }) => {
-  await openWords(page, 1);
-  await front(readerPane(page)).click({ position: { x: 5, y: 5 } });
+test('Ctrl+Enter, or ⌘+Enter, takes the front tab of the focused pane full screen, with no chips in its row, and brings it back', async ({ page }) => {
+  await openWords(page, 2);
+  const entry = entryPane(page);
+  await expect(entry.locator('.chip')).toHaveCount(2);
+  await entry.locator('.row').click({ position: { x: 100, y: 10 } });
   await page.keyboard.press(KEY);
   await expect(grid(page)).toHaveClass(/full/);
-  expect(await boxOf(readerPane(page))).toEqual(await boxOf(grid(page)));
+  expect(await boxOf(entry)).toEqual(await boxOf(grid(page)));
+  await expect(entry.locator('.chip').first()).toBeHidden();
+  await expect(closeIcon(entry)).toBeHidden();
   await page.keyboard.press(KEY);
   await expect(grid(page)).not.toHaveClass(/full/);
-  await expect(entryPane(page)).toBeVisible();
+  await expect(readerPane(page)).toBeVisible();
+  await expect(entry.locator('.chip').first()).toBeVisible();
 });
 
 test('going in place keeps full screen; an app clicked in the strip ends it first and then opens beside', async ({ page }) => {
