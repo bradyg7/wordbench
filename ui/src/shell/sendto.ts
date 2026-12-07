@@ -58,8 +58,11 @@ export function showSend(request: SendRequest): void {
   element.querySelector<HTMLElement>('.send-zone')?.focus({ preventScroll: true });
 }
 
-// a click anywhere else closes it; the icon's own click decides whether it opens again
-document.addEventListener('pointerdown', (e) => {
-  if (open && !(e.target instanceof Node && (open.element.contains(e.target) || open.icon.contains(e.target)))) closeSend();
-}, true);
-document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && open) { e.preventDefault(); closeSend(true); } });
+/** Starts listening to the document, once, from the window (a listener registered at import would run before the window is ready). */
+export function mountSend(): void {
+  // a click anywhere else closes it; the icon's own click decides whether it opens again
+  document.addEventListener('pointerdown', (e) => {
+    if (open && !(e.target instanceof Node && (open.element.contains(e.target) || open.icon.contains(e.target)))) closeSend();
+  }, true);
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && open) { e.preventDefault(); closeSend(true); } });
+}

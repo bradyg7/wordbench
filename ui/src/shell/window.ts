@@ -9,10 +9,10 @@ import type { HoldKind, HoldSetup, LayoutsView } from './drag';
 import { sameDrop } from './drop';
 import type { PaneBox } from './drop';
 import { BACK, CAME_FROM, CLOSE, FORWARD, GRIP, SEND_TO } from './icons';
-import { showMenu } from './menu';
+import { mountMenu, showMenu } from './menu';
 import { menuItems } from './menuplan';
 import type { Choice } from './menuplan';
-import { closeSend, openSendIcon, showSend } from './sendto';
+import { closeSend, mountSend, openSendIcon, showSend } from './sendto';
 import { sendPicture } from './sendplan';
 import { mountStrip } from './strip';
 import { createCrowd } from './crowd';
@@ -52,6 +52,9 @@ const frontOf = (view: PaneView | undefined): TabView | undefined => view?.tabs.
 const rectCss = (r: Rect) => `left:${r.x}px;top:${r.y}px;width:${r.width}px;height:${r.height}px`;
 
 export function mountWindow(root: HTMLElement, apps: App[], workspace: Workspace): void {
+  // these two listened to the document from the moment their modules loaded, before the drag's: they still come first
+  mountMenu();
+  mountSend();
   const appById = new Map(apps.map((app) => [app.id, app]));
   const paneEls = new Map<PaneId, PaneEls>();
   const contentEls = new Map<TabId, ContentEls>();

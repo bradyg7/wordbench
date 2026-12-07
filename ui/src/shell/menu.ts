@@ -86,7 +86,10 @@ export function showMenu(request: MenuRequest): void {
   element.querySelector<HTMLElement>('.menu-item')?.focus();
 }
 
-document.addEventListener('pointerdown', (e) => {
-  if (open && !(e.target instanceof Node && open.element.contains(e.target))) closeMenu();
-}, true);
-document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && open) closeMenu(true); });
+/** Starts listening to the document, once, from the window (a listener registered at import would run before the window is ready). */
+export function mountMenu(): void {
+  document.addEventListener('pointerdown', (e) => {
+    if (open && !(e.target instanceof Node && open.element.contains(e.target))) closeMenu();
+  }, true);
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && open) closeMenu(true); });
+}
