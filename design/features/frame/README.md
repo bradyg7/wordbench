@@ -358,6 +358,54 @@ Written as the grilling answers them, newest last.
   its end; moving a tab by keys (Ctrl+Shift+PgUp/PgDn) and `tab left|right` (S9, F25, Q55); touch (S10); keeping the
   order (S8). **`wb` and on disk:** none in S5.
 
+### S6 build calls (the lead, 2026-12-07)
+
+- **Which tab goes full screen (F15, Q9):** the front tab of the pane whose full-screen icon was clicked, or, by
+  Ctrl+Enter (⌘+Enter on a Mac, as Ctrl+Shift+T), the focused pane's front tab. Ctrl+Enter again, or Esc, ends it.
+- **The icon (F15, Q40):** in the row, after Send to, named "Full screen" on hover and to a screen reader; shown only
+  while there are two or more panes, as Send to is (with one pane there is nothing to cover, so Ctrl+Enter then does
+  nothing). In full screen it becomes "Back from full screen (Esc)", with its own icon.
+- **What fills (F15, the glossary's [full screen]):** that one tab covers the whole grid; the strip stays where it is,
+  so an app can still be clicked (Q12). The full-screen tab keeps a slim row with only ← →, ↖ and the icon back: no
+  grip, no chips, no count, no Send to, no ✕, and no hairlines, so nothing in full screen is dragged or closed.
+- **Back exactly (F15):** full screen is a state of the workspace (its seam lists "full screen"), not of the window:
+  entering and leaving change nothing else, so after Esc `where()` is what it was before (sizes, order, front tabs,
+  focus, spots). In the window the other panes are hidden, never redrawn: the same elements, at the same spots,
+  come back. The tab's text is the same element in full screen and after, at its own spot, and reflows once each way.
+  The full-screen tab has the focus while full; afterwards its pane is focused, as before.
+- **Esc's order:** an open menu, list, picture or question (and a drag) takes Esc first, as now; only an Esc with none
+  open ends full screen.
+- **What ends it first (Q12's rule, made general):** anything that opens a tab or changes the arrangement ends full
+  screen first, then happens as usual: an app clicked in the strip (F6) or its "New one", Ctrl+Shift+T, a word or
+  link followed from the tab (beside, a new tab, a new pane, from a click or the right-click menu). Going in place
+  (Here, a "Go to" place, ← →) keeps full screen, since the same tab stays. ↖ ends it and brings the tab it came from
+  forward, since that is another tab.
+- **Not kept:** full screen is a moment, so S8 reopens the window without it. **`wb`:** S9's `full` and `full off`
+  (Q55).
+- **The pane's ✕ (F17):** at the row's right end, after the full-screen icon, named "Close pane" on hover and to a
+  screen reader. It is not shown on the pane that holds the last reader (that pane cannot be closed whole; its other
+  tabs close by their chips), so the window always keeps its reader.
+- **One tab, no question:** a pane of one tab closes at once (S1's accepted gap: the pane removed and its neighbour
+  taking the space is now proven in the window). Only a pane of several tabs asks.
+- **"Close all?" (F17, Q35, Q40):** a small box inside the pane, right under its row, as wide as the pane, covering
+  the top of its text, never past its edges, in the smallest pane (170 × 120) too (scrolling inside past that, as the
+  tab list does). It holds the words "Close all?", the tick box "Don't ask again", and two buttons, "Close all" and
+  "Cancel", each at least 24 px tall. "Close all" takes the focus (closing is safe: each tab is reopenable); Enter
+  picks it, Esc or Cancel closes the box and gives the focus back to the pane's ✕. A click anywhere else, or any
+  change to the arrangement, cancels it. One question open at a time.
+- **Closing all:** one workspace command (`closePane`), told once: every tab goes to the closed list, last to first,
+  so Ctrl+Shift+T brings them back one by one in their order, the first into a new pane where the pane was (S1's
+  reopen cases). The pane is removed and its neighbour takes the space.
+- **The setting (F17, "a setting stops asking"):** "Don't ask again" ticked and "Close all" picked turns asking off;
+  ticked and Cancel changes nothing. Off, the pane's ✕ closes at once. It is a setting of the shell's, kept in memory in
+  S6, kept on disk with the arrangement in S8 (Q47), and turned back on in the Settings app once it moves in; S6 has no
+  other way back but a reload.
+- **Send to's picture goes with its pane (S4's accepted gap):** the spec opens a pane's picture, then closes that pane
+  without a pointer press (by keyboard, on its ✕), and checks the picture is gone and nothing is left focused in it.
+- **`wb` and on disk:** none in S6 but the setting in memory. Q55 has no line for closing a pane; S9 adds
+  `pane close` (the focused pane, never asking: a typed command is deliberate and every tab is reopenable) unless the
+  person says otherwise.
+
 ### One pull request for the frame (the person, 2026-12-05)
 
 - No pull request per ticket. Each ticket is built, reviewed (`/code-review`, then the `reviewer` agent) and pushed on
