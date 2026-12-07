@@ -3,6 +3,28 @@
 // whenever it comes to the front. This is the window's, drawn into the elements it passes; it keeps no state of its own.
 import type { TabId } from './workspace';
 
+/** What the rule on whether the chips fit is decided from: sizes the window measures, in px. */
+export interface Fit {
+  /** How many chips the row holds. */
+  chips: number;
+  /** The width of all the chips together, and the width of the box they scroll in. */
+  scrollWidth: number;
+  clientWidth: number;
+  /** Whether the count shows now, how wide it is, and the gap between it and the chips. */
+  countShown: boolean;
+  countWidth: number;
+  gap: number;
+}
+
+/**
+ * Whether the row is crowded. It is decided as if the count were not there (it takes room itself, and counting it would
+ * flip the answer back and forth): the chips do not fit when they are wider than their box plus the room the count takes now.
+ */
+export function isCrowded(fit: Fit): boolean {
+  const room = fit.clientWidth + (fit.countShown ? fit.countWidth + fit.gap : 0);
+  return fit.chips > 0 && fit.scrollWidth > room;
+}
+
 /** What a row needs for this: its elements, and the chips it shows. */
 export interface CrowdRow {
   pane: HTMLElement;
@@ -39,15 +61,12 @@ export function createCrowd(onUncrowded: (count: HTMLElement) => void): Crowd {
     else if (box.right > inside.right) row.chips.scrollLeft += Math.min(box.right - inside.right, box.left - inside.left);
   };
 
-  /**
-   * Whether the chips fit is decided as if the count were not there (it takes room itself, and counting it would flip the
-   * answer back and forth): they do not fit when they are wider than their box plus the room the count takes now.
-   */
   const check = (row: CrowdRow) => {
     const shown = !row.count.hidden;
-    const gap = parseFloat(getComputedStyle(row.row).columnGap) || 0;
-    const room = row.chips.clientWidth + (shown ? row.count.offsetWidth + gap : 0);
-    const crowded = row.chipEls.size > 0 && row.chips.scrollWidth > room;
+    const crowded = isCrowded({
+      chips: row.chipEls.size, scrollWidth: row.chips.scrollWidth, clientWidth: row.chips.clientWidth,
+      countShown: shown, countWidth: row.count.offsetWidth, gap: parseFloat(getComputedStyle(row.row).columnGap) || 0,
+    });
     if (crowded === shown) return;
     row.count.hidden = !crowded;
     if (!crowded) onUncrowded(row.count);

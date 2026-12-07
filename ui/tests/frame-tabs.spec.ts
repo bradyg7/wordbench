@@ -275,14 +275,8 @@ test('the count shows only while the chips do not fit, checked as the row or its
   // as wide as before: they fit again, and it goes
   await page.setViewportSize({ width: 1000, height: 800 });
   await expect(count(entry)).toBeHidden();
-  // more chips than the row holds
-  await openWords(page, 14);
-  await expect(entry.locator('.chip')).toHaveCount(18);
-  await expect(count(entry)).toBeVisible();
-  // fewer again: it goes when they fit
-  while ((await entry.locator('.chip').count()) > 2) await entry.locator('.chip.front .chip-x').click();
-  await expect(count(entry)).toBeHidden();
   expect(await entry.locator('.chips').evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+  // when the count shows is the rule in ui/unit/crowd.test.ts
 });
 
 test('the count is named, at least 24 by 24 px, and the front tab\'s chip is in view when it comes to the front', async ({ page }) => {

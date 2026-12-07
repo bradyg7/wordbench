@@ -3,6 +3,7 @@
   "testRunner": "command",
   "commandRunner": { "command": "npm run test:unit" },
   "mutate": [
+    "ui/src/shell/crowd.ts:23-26",
     "ui/src/shell/drop.ts",
     "ui/src/shell/layoutpicture.ts",
     "ui/src/shell/listplan.ts",
