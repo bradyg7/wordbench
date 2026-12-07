@@ -43,9 +43,9 @@ export function placeHeld(
     : heldAt > 0 ? me.start - (items[heldAt - 1].start + items[heldAt - 1].size) : 0;
   const step = me.size + gap;
   const slides = items.map((_, i) => {
-    const among = i < heldAt ? i : i - 1;
-    if (i > heldAt && among < index) return -step;
-    if (i < heldAt && among >= index) return step;
+    // an item after the held one is at one less once the held one is taken out of the order
+    if (i > heldAt && i - 1 < index) return -step;
+    if (i < heldAt && i >= index) return step;
     return 0;
   });
   return { offset, index, slides };
