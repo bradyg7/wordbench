@@ -83,6 +83,13 @@ test('every control the shell shows is at least 24 by 24 px: the rows, the strip
   await expectTargets(page, info.project.name, 'the strip\'s menu open');
   await page.keyboard.press('Escape');
 
+  await entry.locator('[data-close-pane]').focus();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('.ask')).toBeVisible();
+  await expectTargets(page, info.project.name, 'Close all? open');
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.ask')).toHaveCount(0);
+
   await entry.locator('[data-send]').click();
   await expect(page.locator('.send')).toBeVisible();
   await expectTargets(page, info.project.name, 'Send to open');

@@ -102,7 +102,7 @@ export function createTabList(): TabList {
       }, true);
       // an Esc that took a drag back (it calls preventDefault) is not also a close
       document.addEventListener('keydown', (e) => {
-        if (e.key === 'Escape' && current && !e.defaultPrevented) { e.preventDefault(); close(true); }
+        if (e.key === 'Escape' && current && !e.defaultPrevented) close(true);
       });
     },
     show(request) {

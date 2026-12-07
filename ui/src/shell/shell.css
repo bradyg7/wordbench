@@ -142,3 +142,10 @@ button { font: inherit; color: inherit; }
 .ask-buttons button:hover { background: var(--accent-soft); }
 .ask-yes { border-color: var(--accent); }
 .ask button:focus-visible, .ask input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+/* The smallest pane (170 px) must still show every icon of a row that has a count and ↖ (F17: its ✕ is the last): a tighter gap and count. */
+.row { gap: 2px; }
+.count { padding: 0 var(--space-1); }
+/* In a pane this narrow every pixel of the row counts: the icons touch (each is still 24 px) so the chips keep what room is left. */
+.pane { container-type: inline-size; }
+@container (max-width: 200px) { .row { gap: 0; padding: 0; } .count { padding: 0 2px; } }
