@@ -773,7 +773,7 @@ export function mountWindow(root: HTMLElement, apps: App[], workspace: Workspace
   question.mount();
   // last, so an Esc that a drag, a menu, the list, the picture or the question took (they say so with preventDefault) is not also an end to full screen
   document.addEventListener('keydown', (e) => {
-    if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); toggleFull(); }
+    if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') toggleFull();
     else if (e.key === 'Escape' && !e.defaultPrevented) leaveFull();
   });
 

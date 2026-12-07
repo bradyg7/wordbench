@@ -223,7 +223,7 @@ test('Esc closes an open Send-to picture first, then the next one ends full scre
   await expect(grid(page)).not.toHaveClass(/full/);
 });
 
-test('Esc closes the "Close all?" box first, and Ctrl+Enter with the focus on its button is not a pick', async ({ page }) => {
+test('Esc closes the "Close all?" box first, and only a second Esc ends full screen', async ({ page }) => {
   await openWords(page, 2);
   const entry = entryPane(page);
   await closeIcon(entry).click();
@@ -237,6 +237,17 @@ test('Esc closes the "Close all?" box first, and Ctrl+Enter with the focus on it
   await expect(grid(page)).toHaveClass(/full/);
   await page.keyboard.press('Escape');
   await expect(grid(page)).not.toHaveClass(/full/);
+});
+
+test('the last reader pane loses its ✕ when the other reader pane closes', async ({ page }) => {
+  await page.getByRole('button', { name: 'Reader' }).click({ button: 'right' });
+  await page.getByRole('menuitem', { name: 'New one' }).click();
+  await expect(panes(page)).toHaveCount(2);
+  await expect(closeIcon(panes(page).first())).toBeVisible();
+  await expect(closeIcon(panes(page).last())).toBeVisible();
+  await closeIcon(panes(page).last()).click();
+  await expect(panes(page)).toHaveCount(1);
+  await expect(closeIcon(panes(page).first())).toBeHidden();
 });
 
 test('a pane of one tab closes at once with its ✕ and its neighbour takes the space; the pane holding the last reader has none', async ({ page }) => {
