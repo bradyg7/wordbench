@@ -11,26 +11,26 @@ test('a wide row shows every icon wanted, with its normal spacing', () => {
   assert.deepEqual(planRow({ width: 600, count: true, steps: 3, closable: true, ...BOTH }), { sendTo: true, fullScreen: true, tight: false });
 });
 
-test('a row of 8 + grip 24 + chips 0 + 3 steps 72 + count 40 + two icons 48 + close 24 + 8 gaps of 4 = 248 px fits at 248 and not at 247', () => {
+test('a row of 8 + grip 24 + chips 48 + 3 steps 72 + count 40 + two icons 48 + close 24 + 8 gaps of 4 = 296 px fits at 296 and not at 295', () => {
   const need = { count: true, steps: 3, closable: true, ...BOTH };
-  assert.deepEqual(planRow({ width: 248, ...need }), { sendTo: true, fullScreen: true, tight: false });
-  // one px short: tight spacing (no padding, no gaps, a count of 28) holds everything: 24 + 28 + 72 + 24 + 48 = 196
-  assert.deepEqual(planRow({ width: 247, ...need }), { sendTo: true, fullScreen: true, tight: true });
+  assert.deepEqual(planRow({ width: 296, ...need }), { sendTo: true, fullScreen: true, tight: false });
+  // one px short: tight spacing (no padding, no gaps, a count of 28) holds everything: 24 + 48 + 28 + 72 + 24 + 48 = 244
+  assert.deepEqual(planRow({ width: 295, ...need }), { sendTo: true, fullScreen: true, tight: true });
 });
 
 test('when not everything fits even tight, Send to goes first, then full screen', () => {
   const need = { count: true, steps: 3, closable: true, ...BOTH };
-  assert.deepEqual(planRow({ width: 195, ...need }), { sendTo: false, fullScreen: true, tight: true });
-  assert.deepEqual(planRow({ width: 171, ...need }), { sendTo: false, fullScreen: false, tight: true });
+  assert.deepEqual(planRow({ width: 220, ...need }), { sendTo: false, fullScreen: true, tight: true });
+  assert.deepEqual(planRow({ width: 219, ...need }), { sendTo: false, fullScreen: false, tight: true });
 });
 
 test('the 170 px pane showing ← → ↖ and the count keeps grip, count, the steps and ✕, and drops both icons', () => {
-  // tight: grip 24 + count 28 + steps 72 + close 24 = 148 fits; with full screen 172 does not
+  // tight: grip 24 + chips 48 + count 28 + steps 72 + close 24 = 196 and even that is more than 170: the chips give way, the icons go
   assert.deepEqual(planRow({ width: 170, count: true, steps: 3, closable: true, ...BOTH }), { sendTo: false, fullScreen: false, tight: true });
 });
 
 test('a pane with room for one of the two icons shows full screen, not Send to', () => {
-  assert.deepEqual(planRow({ width: 172, count: true, steps: 3, closable: true, ...BOTH }), { sendTo: false, fullScreen: true, tight: true });
+  assert.deepEqual(planRow({ width: 230, count: true, steps: 3, closable: true, ...BOTH }), { sendTo: false, fullScreen: true, tight: true });
 });
 
 test('icons not wanted are never shown, and a row that needs no room for them keeps normal spacing', () => {

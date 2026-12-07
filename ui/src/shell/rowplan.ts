@@ -7,7 +7,7 @@
 export interface RowNeeds {
   /** The pane's width. */
   width: number;
-  /** Whether the pane holds several tabs, so its count may show (it keeps its room whether or not it shows right now, so the answer never flips with it). */
+  /** Whether the pane holds several tabs, so its count may show (it and the chips keep their room whether or not the count shows right now, so the answer never flips with it). */
   count: boolean;
   /** How many of ←, → and ↖ the row shows. */
   steps: number;
@@ -28,11 +28,13 @@ export interface RowPlan {
 const ICON = 24;
 const NORMAL = { gap: 4, padding: 4, count: 40 };
 const TIGHT = { gap: 0, padding: 0, count: 28 };
+/** What the chips' box keeps while the pane holds several tabs: a chip's name and its ✕, so a chip can still be pressed and dragged. */
+const CHIPS = 48;
 
-/** The width the row needs: its padding, its items (the grip, the chips' box with no width of its own, and the rest) and the gaps between them. */
+/** The width the row needs: its padding, its items (the grip, the chips' box, which has room of its own only in a pane of several tabs, and the rest) and the gaps between them. */
 const needed = (spacing: typeof NORMAL, needs: RowNeeds, icons: number): number => {
   const items = 2 + (needs.count ? 1 : 0) + needs.steps + icons + (needs.closable ? 1 : 0);
-  const widths = ICON + (needs.count ? spacing.count : 0) + (needs.steps + icons + (needs.closable ? 1 : 0)) * ICON;
+  const widths = ICON + (needs.count ? spacing.count + CHIPS : 0) + (needs.steps + icons + (needs.closable ? 1 : 0)) * ICON;
   return 2 * spacing.padding + widths + (items - 1) * spacing.gap;
 };
 
