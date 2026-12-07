@@ -400,6 +400,11 @@ Written as the grilling answers them, newest last.
   ticked and Cancel changes nothing. Off, the pane's ✕ closes at once. It is a setting of the shell's, kept in memory in
   S6, kept on disk with the arrangement in S8 (Q47), and turned back on in the Settings app once it moves in; S6 has no
   other way back but a reload.
+- **A row too narrow for its icons (build, 2026-12-07):** with full screen and the pane's ✕ added, a pane near the
+  smallest (170 px) showing ← → ↖ and the count cannot fit every icon at 24 px. When they do not all fit, Send to and
+  full screen are the first to go from that row (both stay reachable: Send to by dragging the grip, full screen by
+  Ctrl+Enter); the grip, the count, ← → ↖ and ✕ always stay, each at least 24 × 24 px, and nothing spills past the
+  pane's edge. Whether they fit is a small function, unit-tested; a spec checks the 170 px pane.
 - **Send to's picture goes with its pane (S4's accepted gap):** the spec opens a pane's picture, then closes that pane
   without a pointer press (by keyboard, on its ✕), and checks the picture is gone and nothing is left focused in it.
 - **`wb` and on disk:** none in S6 but the setting in memory. Q55 has no line for closing a pane; S9 adds
