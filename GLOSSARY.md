@@ -442,12 +442,16 @@ is decided on the map.
 Where deleted things wait until it is emptied, so a delete can be turned back (the person, 2026-11-25).
 
 ### Trail
-Back and forward through where the person has been, and only that: what makes a rabbit trail rewarding instead of a
-way to get lost. Kept, and its clunky menu is redesigned (the person, 2026-11-18 and 2026-11-25). The trail and the
+Back and forward through where the person has been, including the tabs they closed: what makes a rabbit trail
+rewarding instead of a way to get lost. Closed tabs are reopened from the trail, through **the trail's list** (the Trail
+button in the strip, or the same list opened as a tab), newest first (Q27). Kept, and its clunky menu is redesigned (the person, 2026-11-18 and 2026-11-25). The trail and the
 app's history are **one record and one word** (the person, 2026-12-02, map issue #63): every step kept in order, shown
 in core as each open thing's back and forward and its "came from" link; the later scrubber, branches and map are "the
 whole trail", a larger way to look through the same record. *Avoid* "history" in the window; *avoid* "trail" for
-questions to follow up: those are **questions**. *In code:* `history/`, `history.rs`, `wb history`.
+questions to follow up: those are **questions**. One word in the window and in code alike (the person, 2026-12-08).
+*In code:* `ui/src/trail.ts`, `ui/src/shell/trail.ts`; the older names `history.rs`, `wb history` and
+`design/features/tab-history/` move to "trail" in a fix of their own after the frame merges. The study folder's
+`history/` keeps its name until a designed move of the person's files says otherwise.
 
 ## U
 
