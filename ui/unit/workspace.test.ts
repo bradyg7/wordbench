@@ -1364,8 +1364,8 @@ test('the pane holding the last reader cannot be closed whole, and its view says
   assert.equal(panes(ws).filter((p) => p.tabs.some((t) => t.id === r2)).every((p) => !p.closable), true, 'and the other is then the last');
 });
 
-test('bringing forward the front tab of an unfocused pane focuses that pane and tells the window once (F15, F17)', () => {
-  const { ws, first, b } = twoWithTabs();
+test('bringing forward the front tab of an unfocused pane focuses that pane and tells the window once; in full screen the same tab keeps it and another tab ends it (F15)', () => {
+  const { ws, first, a, b } = twoWithTabs();
   ws.focus(idOf(ws, first));
   assert.equal(panes(ws).find((p) => p.focused)?.id, idOf(ws, first));
   let told = 0;
@@ -1375,6 +1375,14 @@ test('bringing forward the front tab of an unfocused pane focuses that pane and 
   assert.equal(told, 1, 'it was already in front, yet the focus moved');
   ws.front(b);
   assert.equal(told, 1, 'now nothing changes');
+  ws.full(b);
+  told = 0;
+  ws.front(b);
+  assert.equal(ws.fullScreen(), b, 'the tab already filling the window stays full');
+  assert.equal(told, 0);
+  ws.front(a);
+  assert.equal(ws.fullScreen(), null, 'another tab brought forward ends full screen');
+  assert.equal(told, 1);
 });
 
 test('bringing forward a tab that is not open changes nothing, tells nobody and keeps full screen (F15)', () => {
