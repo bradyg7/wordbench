@@ -190,13 +190,18 @@ export interface Workspace {
   resize(hairline: string, to: number, size: Size): boolean;
   /** Called after any command that changes what `where` answers. */
   subscribe(listener: () => void): () => void;
+  /**
+   * Everything the arrangement is made of, as plain data, copied: what a store keeps (F23). `createWorkspace(first, kept)`
+   * made from it answers every query the same. Full screen is not in it: it is a moment (S6).
+   */
+  snapshot(): Arrangement;
 }
 
-interface Leaf { kind: 'pane'; id: PaneId }
-interface Split { kind: 'split'; dir: 'row' | 'column'; children: Node[]; weights: number[] }
-type Node = Leaf | Split;
+export interface Leaf { kind: 'pane'; id: PaneId }
+export interface Split { kind: 'split'; dir: 'row' | 'column'; children: Node[]; weights: number[] }
+export type Node = Leaf | Split;
 
-interface Tab {
+export interface Tab {
   id: TabId;
   app: AppId;
   place: string;
@@ -207,13 +212,27 @@ interface Tab {
   before: Step[];
   after: Step[];
 }
-interface Pane { id: PaneId; tabs: TabId[]; front: TabId }
-interface Closed {
+export interface Pane { id: PaneId; tabs: TabId[]; front: TabId }
+export interface Closed {
   tab: Tab;
   pane: PaneId;
   index: number;
   /** Set when closing this tab removed its pane: who its neighbour was and on which side of it the pane sat. */
   gone: { neighbour: PaneId; side: Side } | null;
+}
+
+/** What the workspace keeps and is made again from (S8, F23): the grid and each one's share, the panes, the tabs (open ones, with their steps), the pane beside each reader, the closed list in order, and the counters. */
+export interface Arrangement {
+  root: Node;
+  panes: Pane[];
+  tabs: Tab[];
+  focused: PaneId;
+  beside: [PaneId, PaneId][];
+  /** Oldest first, as the workspace holds it. */
+  closed: Closed[];
+  nextTab: number;
+  nextPane: number;
+  clock: number;
 }
 
 const HAIRLINE = 1;
@@ -224,7 +243,7 @@ const firstLeaf = (n: Node): PaneId => (n.kind === 'pane' ? n.id : firstLeaf(n.c
 const lastLeaf = (n: Node): PaneId => (n.kind === 'pane' ? n.id : lastLeaf(n.children[n.children.length - 1]));
 
 /** One child in a split with the same direction as its parent is the parent's own child; a split of one is its child. */
-function tidy(n: Node): Node {
+export function tidy(n: Node): Node {
   if (n.kind === 'pane') return n;
   const children: Node[] = [];
   const weights: number[] = [];
@@ -326,7 +345,7 @@ function boxesToTree(layout: LayoutName, boxes: PaneId[][]): Node {
 
 const SIDES: Side[] = ['left', 'right', 'top', 'bottom'];
 
-export function createWorkspace(first: Spec): Workspace {
+export function createWorkspace(first: Spec, kept?: Arrangement): Workspace {
   let nextTab = 1;
   let nextPane = 1;
   let clock = 0;
@@ -660,11 +679,24 @@ export function createWorkspace(first: Spec): Workspace {
     return resolved ? place(moving, resolved) : null;
   };
 
-  const first0 = makeTab(first, null);
-  const pane0: Pane = { id: nextPane++, tabs: [first0.id], front: first0.id };
-  panes.set(pane0.id, pane0);
-  root = { kind: 'pane', id: pane0.id };
-  focused = pane0.id;
+  if (kept) {
+    const own = structuredClone(kept);
+    root = own.root;
+    for (const t of own.tabs) tabs.set(t.id, t);
+    for (const p of own.panes) panes.set(p.id, p);
+    for (const [source, target] of own.beside) beside.set(source, target);
+    for (const c of own.closed) { tabs.set(c.tab.id, c.tab); closed.push(c); }
+    focused = own.focused;
+    nextTab = own.nextTab;
+    nextPane = own.nextPane;
+    clock = own.clock;
+  } else {
+    const first0 = makeTab(first, null);
+    const pane0: Pane = { id: nextPane++, tabs: [first0.id], front: first0.id };
+    panes.set(pane0.id, pane0);
+    root = { kind: 'pane', id: pane0.id };
+    focused = pane0.id;
+  }
 
   /** A tab to the front of its pane, its pane focused; told when something changed, or when `ended` (full screen was ended for it). */
   const bringFront = (tab: TabId, ended: boolean) => {
@@ -924,6 +956,17 @@ export function createWorkspace(first: Spec): Workspace {
     subscribe(listener) {
       listeners.add(listener);
       return () => { listeners.delete(listener); };
+    },
+    snapshot() {
+      return structuredClone({
+        root,
+        panes: [...panes.values()],
+        tabs: [...tabs.values()].filter((t) => paneOf(t.id)),
+        focused,
+        beside: [...beside],
+        closed,
+        nextTab, nextPane, clock,
+      });
     },
   };
   return api;
