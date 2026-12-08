@@ -1,4 +1,5 @@
 // One way to make an element, for the window, the strip and the test app.
+import { keyLine } from './keys';
 export function make<K extends keyof HTMLElementTagNameMap>(tag: K, className = '', attrs: Record<string, string> = {}, text = ''): HTMLElementTagNameMap[K] {
   const element = document.createElement(tag);
   if (className) element.className = className;
@@ -15,5 +16,5 @@ export const ENTRY_ATTR = 'data-entry';
 export const DRAG_APP_ATTR = 'data-drag-app';
 export const DRAG_PLACE_ATTR = 'data-drag-place';
 
-/** The two keys that end an open layer (menu, list, Send-to picture, "Close all?" box): Esc, and Ctrl+Enter (⌘+Enter), which then starts or ends full screen. */
-export const endsLayer = (e: KeyboardEvent): boolean => e.key === 'Escape' || (e.key === 'Enter' && (e.ctrlKey || e.metaKey));
+/** The keys that end an open layer (menu, list, Send-to picture, "Close all?" box): Esc, and Ctrl+Enter (⌘+Enter) and the frame's keys (F25), which then act. */
+export const endsLayer = (e: KeyboardEvent): boolean => e.key === 'Escape' || (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) || keyLine(e) !== null;

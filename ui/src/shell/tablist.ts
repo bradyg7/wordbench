@@ -6,7 +6,7 @@
 //
 // Its state is behind `createTabList`; nothing listens to the document until `mount`, which the window calls after the
 // drag has mounted, so an Esc that takes a drag back has been seen (and marked) by the drag before the list sees it.
-import { make } from './dom';
+import { endsLayer, make } from './dom';
 import { listPlace } from './listplan';
 import type { PaneId, TabId } from './workspace';
 
@@ -102,7 +102,10 @@ export function createTabList(): TabList {
       }, true);
       // an Esc that took a drag back (it calls preventDefault) is not also a close
       document.addEventListener('keydown', (e) => {
-        if (e.key === 'Escape' && current && !e.defaultPrevented) close(true);
+        if (!current || !endsLayer(e) || (e.key === 'Escape' && e.defaultPrevented)) return;
+        // or Ctrl+Enter would go on to press the count, which has the focus again, and open the list anew
+        if (e.key !== 'Escape') e.preventDefault();
+        close(true);
       });
     },
     show(request) {

@@ -2,14 +2,18 @@
 // once; a tab that is not in front stays alive and hidden, so switching is instant and every tab keeps its own spot.
 // Every write to the page is guarded by the value last written: setting a class or a style to what it already is still
 // counts as a change to anything watching, and a pane the person did not touch must see none.
+import { onDo } from '../api';
 import type { App, OpenRequest } from './content';
 import { DRAG_APP_ATTR, DRAG_PLACE_ATTR, make } from './dom';
 import { mountDrag } from './drag';
 import type { HoldKind, HoldSetup, LayoutsView } from './drag';
 import { sameDrop } from './drop';
 import type { PaneBox } from './drop';
-import { asksFirst, askingAfter } from './closeplan';
+import { asksFirst, askingAfter, themeAttr } from './closeplan';
 import type { ShellSettings } from './closeplan';
+import { keyLine } from './keys';
+import { runLine } from './lines';
+import type { LineHost } from './lines';
 import { BACK, BACK_FROM_FULL, CAME_FROM, CLOSE, FORWARD, FULL_SCREEN, GRIP, SEND_TO } from './icons';
 import { mountMenu, showMenu } from './menu';
 import { menuItems } from './menuplan';
@@ -66,7 +70,8 @@ const STRIP_REACH = 4;
 const frontOf = (view: PaneView | undefined): TabView | undefined => view?.tabs.find((tab) => tab.front);
 const rectCss = (r: Rect) => `left:${r.x}px;top:${r.y}px;width:${r.width}px;height:${r.height}px`;
 
-export function mountWindow(root: HTMLElement, apps: App[], workspace: Workspace, settings: ShellSettings): void {
+/** `keepSettings` keeps a setting that changes without the arrangement. */
+export function mountWindow(root: HTMLElement, apps: App[], workspace: Workspace, settings: ShellSettings, keepSettings: () => void): void {
   // these two listened to the document from the moment their modules loaded, before the drag's: they still come first
   mountMenu();
   mountSend();
@@ -814,9 +819,51 @@ export function mountWindow(root: HTMLElement, apps: App[], workspace: Workspace
   tabList.mount();
   trail.mount();
   question.mount();
+  // ---- the keys and the command lines (F25, F27): one code path, lines.ts ----
+
+  const showTheme = () => {
+    const attr = themeAttr(settings.theme);
+    if (attr) document.documentElement.dataset.theme = attr;
+    else delete document.documentElement.dataset.theme;
+  };
+  showTheme();
+  const host: LineHost = {
+    workspace,
+    size: sizeOfGrid,
+    label: labelOf,
+    flush: flushSpot,
+    theme: () => settings.theme,
+    setTheme: (theme) => { settings.theme = theme; showTheme(); keepSettings(); },
+  };
+  /** Keyboard focus goes with the tint: to the front tab of the focused pane. */
+  const focusFront = () => {
+    const front = frontIn((view) => view.focused);
+    const content = front && contentEls.get(front.id)?.content;
+    if (!content) return;
+    // marked, because a browser draws no ring of its own for a key held with Ctrl or Alt after a click, and it must be seen (F25)
+    content.dataset.keyed = '';
+    content.focus({ preventScroll: true });
+  };
+  // a click is the pointer's again: a tab clicked back into later has no ring
+  document.addEventListener('pointerdown', () => {
+    for (const marked of grid.querySelectorAll('[data-keyed]')) marked.removeAttribute('data-keyed');
+  }, true);
+  // `wb do <line>`, from the desktop app (api.ts); the two lines that move no pane or tab leave the focus where it is
+  onDo(async (line) => {
+    const reply = runLine(host, line);
+    if (reply.ok && !/^\s*(window|theme)\b/i.test(line)) focusFront();
+    return reply;
+  });
+
   // last, so an Esc that a drag, a menu, the list, the picture or the question took (they say so with preventDefault) is not also an end to full screen
   document.addEventListener('keydown', (e) => {
-    if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') toggleFull(frontIn((view) => view.focused));
+    const line = keyLine(e);
+    if (line) {
+      // several of these are the browser's own keys too (close the tab, go back a page)
+      e.preventDefault();
+      runLine(host, line);
+      focusFront();
+    } else if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') toggleFull(frontIn((view) => view.focused));
     else if (e.key === 'Escape' && !e.defaultPrevented) leaveFull();
   });
 

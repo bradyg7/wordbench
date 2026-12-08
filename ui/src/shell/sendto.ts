@@ -1,10 +1,11 @@
 // Send to's picture, open under a pane's Send-to icon (F14, Q13, Q18): the person's own grid, every other pane's edges and
 // middle a button named by `title` and `aria-label`, one open at a time. The first place takes the focus; a pick, Esc or a
-// click anywhere else closes it, and Esc gives the focus back to the icon. sendplan.ts decides what is in it and where it
-// sits; the arrows are S9's (F25), Tab and Enter work because each place is a button.
+// click anywhere else closes it, and Esc gives the focus back to the icon. The arrows go to the nearest place that way, Home
+// and End to the first and last, and Enter or Space picks, since each place is a button (F25). sendplan.ts decides what is
+// in it, where it sits and where an arrow goes.
 import { endsLayer, make } from './dom';
-import { sendPlace } from './sendplan';
-import type { SendPicture } from './sendplan';
+import { nearestPlace, sendPlace } from './sendplan';
+import type { Direction, SendPicture } from './sendplan';
 import type { Drop, Rect, Size } from './workspace';
 
 export interface SendRequest {
@@ -34,6 +35,18 @@ export function closeSend(restoreFocus = false): void {
   if (restoreFocus && icon.isConnected) icon.focus({ preventScroll: true });
 }
 
+const ARROWS: Record<string, Direction> = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down' };
+
+/** The arrows, Home and End among the picture's places; `rects` are where the buttons sit, in the same order. */
+function moveAmongPlaces(e: KeyboardEvent, buttons: HTMLElement[], rects: Rect[]): void {
+  const direction = ARROWS[e.key];
+  const to = direction
+    ? nearestPlace(rects, buttons.indexOf(document.activeElement as HTMLElement), direction)
+    : e.key === 'Home' ? 0 : e.key === 'End' ? buttons.length - 1 : null;
+  if (to === null) return;
+  buttons[to].focus({ preventScroll: true });
+}
+
 const px = (r: Rect) => `left:${r.x}px;top:${r.y}px;width:${r.width}px;height:${r.height}px`;
 
 export function showSend(request: SendRequest): void {
@@ -43,6 +56,8 @@ export function showSend(request: SendRequest): void {
   const box = make('div', 'send-box');
   box.style.width = `${picture.size.width}px`;
   box.style.height = `${picture.size.height}px`;
+  const buttons: HTMLElement[] = [];
+  const rects: Rect[] = [];
   for (const pane of picture.panes) {
     const drawn = make('div', pane.own ? 'send-pane me' : 'send-pane');
     drawn.style.cssText = px(pane.rect);
@@ -52,9 +67,12 @@ export function showSend(request: SendRequest): void {
       button.style.cssText = px(zone.rect);
       button.addEventListener('click', () => { closeSend(); request.onPick(zone.drop); });
       box.append(button);
+      buttons.push(button);
+      rects.push(zone.rect);
     }
   }
   element.append(box);
+  element.addEventListener('keydown', (e) => moveAmongPlaces(e, buttons, rects));
   element.style.visibility = 'hidden';
   document.body.append(element);
   const own = { width: element.offsetWidth, height: element.offsetHeight };

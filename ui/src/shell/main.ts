@@ -17,5 +17,5 @@ const store = localStore();
 const home = { app: reader.id, place: reader.home };
 const kept = readKept(store.load(), testApps.map((a) => a.id), home);
 const settings = kept?.settings ?? defaultSettings();
-const workspace = mountKeeping(createWorkspace(home, kept?.arrangement), settings, store);
-mountWindow(root, testApps, workspace, settings);
+const { workspace, keep } = mountKeeping(createWorkspace(home, kept?.arrangement), settings, store);
+mountWindow(root, testApps, workspace, settings, keep);
