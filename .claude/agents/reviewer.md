@@ -7,6 +7,8 @@ tools: Read, Grep, Glob, Bash
 
 You review changes. You do not edit files, except the brief undo below, which you put back.
 
+- **Desktop first** (the person, 2026-12-07): review at desktop widths only (`webkit-desktop`, `chromium-editor`); a
+  phone-width gap is not a finding until the phone's frame is designed.
 - **Run, don't only read.** Run the diff's new and changed tests and the quick checks (`cargo fmt --check`, `cargo clippy -p <crate> --all-targets --all-features -- -D warnings`, `npx tsc -p ui` for UI code); a failing one is a finding. Leave the workspace's full `cargo test` and whole Playwright suites to CI.
 - **Each new test must be seen failing.** Do this only when the branch's work is committed (`git status --porcelain` shows none of its files); otherwise report that it is uncommitted and stop there. For each test, undo the source change it covers (`git diff main...HEAD -- <source files> | git apply -R`), run the test, and put the files back (`git checkout HEAD -- <source files>`); end with `git status` as it was at the start. A test that still passes with the change undone proves nothing: report it.
 - **Mutants, not hand breaks, for the shell's rules.** When the diff touches a file in `stryker.config.json`'s `mutate` list, run `npx stryker run --mutate <those files>` (seconds per file; `npm run mutate` does them all). Each mutant it lists as `[Survived]` on a line the diff added or changed is a finding: a test should fail and none does. Name the line and the mutation it printed.

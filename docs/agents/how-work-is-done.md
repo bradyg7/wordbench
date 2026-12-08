@@ -94,7 +94,8 @@ through this process; its drawn frames and interaction table are history, not a 
   (`webkit-desktop` and `chromium-editor`); a feature is done only when every item is. **Desktop first** (the person,
   2026-12-07): the desktop app comes first, so phone widths (`webkit-phone`) gate no ticket and no feature until the
   phone's frame is designed (the frame's Q15). Builders and reviewers do not run or fix phone-only failures; a test
-  written for a phone journey waits for that design. Each item records which ticket built it; an item built only in
+  written for a phone journey waits for that design. The phone project exists only with `WB_PHONE=1`
+  (`playwright.config.ts`), which no ticket, CI job or script sets. Each item records which ticket built it; an item built only in
   part is marked `[ ] partly (…)`, and what is missing goes first in the next ticket's brief as its Part A.
 - **File forms** (the person, 2026-11-21): how something is kept in Markdown or settings is the lead's call, in the most
   compatible form (Obsidian's where one exists), recorded dated under `## Decisions`. Other open questions go to the

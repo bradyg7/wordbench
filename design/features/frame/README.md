@@ -805,7 +805,7 @@ feature"). The shell stays hidden (Q54) through all of them.
 | S7 | F18, F19, F20 | The trail's list: reopen where it was, Send to beside the list, entries and any list's items dragged into the grid; the trail as a tab | S3, S4 | A spec on each way to reopen; one list item dragged in from the test app | |
 | S8 | F23 | Keeping the arrangement, per computer, in the app's settings: the real store and an in-memory one | S1 | Unit tests through the in-memory store; a spec that closes and reopens the window exactly as left | |
 | S9 | F25, F27 (`theme` lines) | Everything by keyboard; the frame's command lines through `wb do` and the `window` print (Q55, Q56) | S4, S5, S6 | Unit tests on each line at the workspace seam; one spec that `wb do` reaches the shell; specs driving the keys | |
-| S10 | F21, F24, F26, F27 | The thin scroll thumb, touch as the mouse, moving and hiding the strip, switching themes with nothing moving | S3, S5 | Specs with touch, at phone width, and on a theme switch causing no layout shift | |
+| S10 | F21, F24, F26, F27 | The thin scroll thumb, touch as the mouse, moving and hiding the strip, switching themes with nothing moving | S3, S5 | Specs with touch and on a theme switch causing no layout shift; not at phone width while the desktop comes first (the person, 2026-12-07): the lead settles where its touch specs run before S10 is built | |
 
 Not the shell's tickets: the Bible app moving in (its own design first; it also proves F1–F3 and the reader's
 underlining, Q51, against the real reader) and the "Try the new window" setting that comes with it (Q54).
