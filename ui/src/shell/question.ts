@@ -4,7 +4,7 @@
 // to the pane's ✕, and a click anywhere else, or any change to the arrangement (the window decides that, through `follow`),
 // cancels it. One at a time. Nothing listens to the document until `mount`, which the window calls.
 import type { Answer } from './closeplan';
-import { make } from './dom';
+import { endsLayer, make } from './dom';
 import { listPlace } from './listplan';
 import type { PaneId } from './workspace';
 
@@ -60,7 +60,7 @@ export function createQuestion(): Question {
         if (current && !(e.target instanceof Node && current.element.contains(e.target))) close();
       }, true);
       document.addEventListener('keydown', (e) => {
-        if (e.key === 'Escape' && current) { e.preventDefault(); close(true); }
+        if (endsLayer(e) && current) { e.preventDefault(); close(true); }
       });
     },
     show(request) {

@@ -2,7 +2,7 @@
 // decides which and where), one open at a time. The first choice takes focus, ↑ ↓ move, Enter picks, Esc closes and
 // gives the focus back to what was right-clicked, Tab closes it and lets the focus move on, and a pick or a click
 // anywhere else closes it (after a pick the caller moves the focus to the tab it opened).
-import { make } from './dom';
+import { endsLayer, make } from './dom';
 import { BESIDE, FORWARD, NEW_PANE, NEW_TAB } from './icons';
 import { menuForm, menuPlace } from './menuplan';
 import type { Choice, MenuItem } from './menuplan';
@@ -91,6 +91,6 @@ export function mountMenu(): void {
   document.addEventListener('pointerdown', (e) => {
     if (open && !(e.target instanceof Node && open.element.contains(e.target))) closeMenu();
   }, true);
-  // preventDefault says an Esc was taken, so it does not also end full screen
-  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && open) { e.preventDefault(); closeMenu(true); } });
+  // preventDefault says an Esc was taken, so it does not also end full screen; for Ctrl+Enter it stops Enter pressing the focused item
+  document.addEventListener('keydown', (e) => { if (endsLayer(e) && open) { e.preventDefault(); closeMenu(true); } });
 }

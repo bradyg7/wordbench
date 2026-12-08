@@ -209,34 +209,55 @@ test('Esc closes a right-click menu or the strip\'s menu first; only an Esc with
   await expect(grid(page)).not.toHaveClass(/full/);
 });
 
-test('Esc closes an open Send-to picture first, then the next one ends full screen', async ({ page }) => {
+test('Ctrl+Enter closes an open Send-to picture first, without picking a place, and then starts full screen; Esc ends it', async ({ page }) => {
   await openWords(page, 1);
   const entry = entryPane(page);
+  const before = await boxOf(entry);
   await sendIcon(entry).click();
   await expect(send(page)).toBeVisible();
   await page.keyboard.press(KEY);
-  await expect(grid(page)).toHaveClass(/full/);
-  await page.keyboard.press('Escape');
   await expect(send(page)).toHaveCount(0);
   await expect(grid(page)).toHaveClass(/full/);
   await page.keyboard.press('Escape');
   await expect(grid(page)).not.toHaveClass(/full/);
+  expect(await boxOf(entry), 'the focused place of the picture was not picked').toEqual(before);
 });
 
-test('Esc closes the "Close all?" box first, and only a second Esc ends full screen', async ({ page }) => {
+test('Ctrl+Enter closes the "Close all?" box first, and then starts full screen; Esc ends it with both panes still there', async ({ page }) => {
   await openWords(page, 2);
   const entry = entryPane(page);
   await closeIcon(entry).click();
   await expect(ask(page)).toBeVisible();
   await page.keyboard.press(KEY);
-  await expect(grid(page)).toHaveClass(/full/);
-  await expect(panes(page)).toHaveCount(2);
-  await expect(ask(page)).toBeVisible();
-  await page.keyboard.press('Escape');
   await expect(ask(page)).toHaveCount(0);
   await expect(grid(page)).toHaveClass(/full/);
   await page.keyboard.press('Escape');
   await expect(grid(page)).not.toHaveClass(/full/);
+  await expect(panes(page)).toHaveCount(2);
+});
+
+test('Ctrl+Enter closes an open right-click menu first, without picking, and then starts full screen', async ({ page }) => {
+  await openWords(page, 2);
+  const entry = entryPane(page);
+  await front(entry).locator('.links a').first().click({ button: 'right' });
+  await expect(entry.locator('.menu')).toBeVisible();
+  await page.keyboard.press(KEY);
+  await expect(entry.locator('.menu')).toHaveCount(0);
+  await expect(grid(page)).toHaveClass(/full/);
+  await expect(panes(page)).toHaveCount(2);
+});
+
+test('Ctrl+Enter closes an open tab list first, without picking, and then starts full screen', async ({ page }) => {
+  const names = await openWords(page, 14);
+  const entry = entryPane(page);
+  await entry.locator('.count').click();
+  await expect(entry.locator('.tab-list')).toBeVisible();
+  // the focus is on another item, which Enter would pick
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press(KEY);
+  await expect(entry.locator('.tab-list')).toHaveCount(0);
+  await expect(grid(page)).toHaveClass(/full/);
+  await expect(front(entry)).toHaveAttribute('data-place', names[13]);
 });
 
 test('the last reader pane loses its ✕ when the other reader pane closes', async ({ page }) => {

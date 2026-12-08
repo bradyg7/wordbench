@@ -2,7 +2,7 @@
 // middle a button named by `title` and `aria-label`, one open at a time. The first place takes the focus; a pick, Esc or a
 // click anywhere else closes it, and Esc gives the focus back to the icon. sendplan.ts decides what is in it and where it
 // sits; the arrows are S9's (F25), Tab and Enter work because each place is a button.
-import { make } from './dom';
+import { endsLayer, make } from './dom';
 import { sendPlace } from './sendplan';
 import type { SendPicture } from './sendplan';
 import type { Drop, Rect } from './workspace';
@@ -64,5 +64,5 @@ export function mountSend(): void {
   document.addEventListener('pointerdown', (e) => {
     if (open && !(e.target instanceof Node && (open.element.contains(e.target) || open.icon.contains(e.target)))) closeSend();
   }, true);
-  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && open) { e.preventDefault(); closeSend(true); } });
+  document.addEventListener('keydown', (e) => { if (endsLayer(e) && open) { e.preventDefault(); closeSend(true); } });
 }

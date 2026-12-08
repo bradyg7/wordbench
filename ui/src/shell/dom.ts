@@ -9,3 +9,6 @@ export function make<K extends keyof HTMLElementTagNameMap>(tag: K, className = 
 
 /** The inside of a 24 by 24 SVG icon, drawn in the text colour. */
 export const icon = (inner: string): string => `<svg viewBox="0 0 24 24" aria-hidden="true">${inner}</svg>`;
+
+/** The two keys that end an open layer (menu, list, Send-to picture, "Close all?" box): Esc, and Ctrl+Enter (⌘+Enter), which then starts or ends full screen. */
+export const endsLayer = (e: KeyboardEvent): boolean => e.key === 'Escape' || (e.key === 'Enter' && (e.ctrlKey || e.metaKey));
