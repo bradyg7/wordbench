@@ -358,7 +358,7 @@ test('Close all closes the pane, and Ctrl+Shift+T brings its tabs back one by on
   await expect(entryPane(page).locator('.chip-name')).toHaveText(names);
 });
 
-test('"Don\'t ask again" counts with Close all and not with Cancel, and only until the window is reloaded', async ({ page }) => {
+test('"Don\'t ask again" counts with Close all and not with Cancel, and stays off after the window is reloaded (S8)', async ({ page }) => {
   const names = await openWords(page, 2);
   const entry = entryPane(page);
   await closeIcon(entry).click();
@@ -378,10 +378,15 @@ test('"Don\'t ask again" counts with Close all and not with Cancel, and only unt
   await expect(ask(page)).toHaveCount(0);
   await expect(panes(page)).toHaveCount(1);
 
+  // S8 keeps the setting with the arrangement: a reload opens with asking still off, and the closed tabs still reopen
   await page.reload();
-  await openWords(page, 2);
+  await expect(panes(page)).toHaveCount(1);
+  await page.keyboard.press('ControlOrMeta+Shift+T');
+  await page.keyboard.press('ControlOrMeta+Shift+T');
+  await expect(entryPane(page).locator('.chip-name')).toHaveText(names);
   await closeIcon(entryPane(page)).click();
-  await expect(ask(page)).toBeVisible();
+  await expect(ask(page)).toHaveCount(0);
+  await expect(panes(page)).toHaveCount(1);
 });
 
 test('in the smallest pane the box is wholly inside it with every target at least 24 by 24 px, and in a smaller one it scrolls', async ({ page }) => {

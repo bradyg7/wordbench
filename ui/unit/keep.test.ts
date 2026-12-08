@@ -273,16 +273,18 @@ test('a ↖ that pointed at a dropped tab is dropped, and one that pointed at a 
   const page = ws.openBeside(1, notes('Moss'));
   ws.openAfter(page, entry('baro'));
   ws.openAfter(1, entry('lumi'));
-  const { again } = comeBack(ws, defaultSettings(), ['reader', 'entry']);
+  const { again, kept } = comeBack(ws, defaultSettings(), ['reader', 'entry']);
   const [left, right] = again.where(SIZE);
   assert.deepEqual(left.tabs.map((t) => [t.place, t.cameFrom]), [['r1', null], ['lumi', 1]]);
   assert.deepEqual(right.tabs.map((t) => [t.place, t.cameFrom]), [['baro', null]]);
+  assert.deepEqual(kept.arrangement.tabs.map((t) => [t.id, t.cameFrom]), [[1, null], [3, null], [4, 1]], 'what is kept names no tab that is gone');
 });
 
 test('the pane beside a reader that is gone is forgotten: the next word makes a new pane (F2, F23)', () => {
   const ws = createWorkspace(reader());
   ws.openBeside(1, notes('Moss'));
-  const { again } = comeBack(ws, defaultSettings(), ['reader', 'entry']);
+  const { again, kept } = comeBack(ws, defaultSettings(), ['reader', 'entry']);
+  assert.deepEqual(kept.arrangement.beside, [], 'nothing is kept of a pane beside a reader that is gone');
   again.openBeside(1, entry('baro'));
   const panes = again.where(SIZE);
   assert.equal(panes.length, 2);
@@ -348,7 +350,7 @@ test('a grid that does not hold together is set aside whole (F23)', () => {
   assert.equal(broken((a) => { a.root.weights = [1, -1]; }), null, 'a negative share');
   assert.equal(broken((a) => { a.root.weights = [1, null]; }), null, 'a share that is not a number');
   assert.equal(broken((a) => { a.root.dir = 'diagonal'; }), null, 'a direction that is not one');
-  assert.equal(broken((a) => { a.root.children = [a.root.children[0]]; a.root.weights = [1]; }), null, 'a split of one');
+  assert.equal(broken((a) => { a.root.children = []; a.root.weights = []; }), null, 'a split of none');
   assert.equal(broken((a) => { a.root.children = 'x'; }), null, 'children that are not a list');
   assert.equal(broken((a) => { a.root = { kind: 'pane', id: 1 }; }), null, 'a grid with one pane of two');
   assert.equal(broken((a) => { a.root = null; }), null, 'no grid');

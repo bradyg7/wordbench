@@ -59,13 +59,13 @@ function readTab(v: unknown): Tab | null {
   return before && after ? { id: r.id, app: r.app as Tab['app'], place: r.place, spot: r.spot, cameFrom: r.cameFrom, touched: r.touched, before, after } : null;
 }
 
-/** A grid that holds together: splits of two or more with a positive share each; null when it does not. */
+/** A grid that holds together: splits with a positive share each child (a split of one is tidied away when read); null when it does not. */
 function readGrid(v: unknown): Node | null {
   const r = rec(v);
   if (!r) return null;
   if (r.kind === 'pane') return int(r.id) ? { kind: 'pane', id: r.id } : null;
   if (r.kind !== 'split' || (r.dir !== 'row' && r.dir !== 'column') || !Array.isArray(r.children) || !Array.isArray(r.weights)) return null;
-  if (r.children.length < 2 || r.weights.length !== r.children.length) return null;
+  if (!r.children.length || r.weights.length !== r.children.length) return null;
   if (!r.weights.every((w) => num(w) && w > 0)) return null;
   const children = r.children.map(readGrid);
   return children.every((c): c is Node => c !== null) ? { kind: 'split', dir: r.dir, children, weights: [...r.weights] as number[] } : null;
@@ -84,7 +84,7 @@ function readWhole(v: unknown): Arrangement | null {
   const panes: Pane[] = [];
   for (const raw of r.panes) {
     const p = rec(raw);
-    if (!p || !int(p.id) || !int(p.front) || !Array.isArray(p.tabs) || !p.tabs.length || !p.tabs.every(int) || !p.tabs.includes(p.front)) return null;
+    if (!p || !int(p.id) || !int(p.front) || !Array.isArray(p.tabs) || !p.tabs.every(int) || !p.tabs.includes(p.front)) return null;
     panes.push({ id: p.id, tabs: [...(p.tabs as number[])], front: p.front });
   }
   const closed: Closed[] = [];

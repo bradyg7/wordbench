@@ -66,7 +66,7 @@ const STRIP_REACH = 4;
 const frontOf = (view: PaneView | undefined): TabView | undefined => view?.tabs.find((tab) => tab.front);
 const rectCss = (r: Rect) => `left:${r.x}px;top:${r.y}px;width:${r.width}px;height:${r.height}px`;
 
-export function mountWindow(root: HTMLElement, apps: App[], workspace: Workspace, settings: ShellSettings): void {
+export function mountWindow(root: HTMLElement, apps: App[], workspace: Workspace, settings: ShellSettings, settingsChanged: () => void = () => {}): void {
   // these two listened to the document from the moment their modules loaded, before the drag's: they still come first
   mountMenu();
   mountSend();
@@ -204,6 +204,7 @@ export function mountWindow(root: HTMLElement, apps: App[], workspace: Workspace
       paneId: id, pane: drawn.pane, row: drawn.row, close: button, arrangement: arrangementKey(views),
       onAnswer: (answer, dontAsk) => {
         settings.askBeforeClosingPane = askingAfter(settings.askBeforeClosingPane, dontAsk, answer);
+        settingsChanged();
         if (answer === 'close') closePaneNow(view);
       },
     });
@@ -352,7 +353,8 @@ export function mountWindow(root: HTMLElement, apps: App[], workspace: Workspace
         item.setAttribute(DRAG_PLACE_ATTR, opens.place);
       },
     });
-    content.addEventListener('scroll', () => workspace.setSpot(tab.id, content.scrollTop), { passive: true });
+    // while its pane fills the window the pane's size changes and its tabs' scroll resets: the spots kept on the way in stay what the workspace holds (and what is saved)
+    content.addEventListener('scroll', () => { if (!(fullDrawn !== null && keptSpots.some((kept) => kept.tab === tab.id))) workspace.setSpot(tab.id, content.scrollTop); }, { passive: true });
     inPane.stage.append(content);
     if (tab.spot) content.scrollTop = tab.spot;
     return { content, place: tab.place, front: false };
