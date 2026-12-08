@@ -182,7 +182,7 @@ Written as the grilling answers them, newest last.
   the command bar is designed (X-6).
 - **Themes by command too (Q56):** `theme <name>`, `theme dark`, `theme light`.
 
-### Lasting choices from the tickets (S1–S8)
+### Lasting choices from the tickets (S1–S9)
 
 Each ticket's full build calls are in its closed issue, and a code comment citing "S3 build calls" means these:
 S1 [#83](https://github.com/bradyg7/wordbench/issues/83), S2 [#84](https://github.com/bradyg7/wordbench/issues/84), S3 [#85](https://github.com/bradyg7/wordbench/issues/85), S4 [#86](https://github.com/bradyg7/wordbench/issues/86), S5 [#87](https://github.com/bradyg7/wordbench/issues/87), S6 [#88](https://github.com/bradyg7/wordbench/issues/88), S7 [#89](https://github.com/bradyg7/wordbench/issues/89), S8 [#90](https://github.com/bradyg7/wordbench/issues/90).
@@ -195,6 +195,10 @@ S1 [#83](https://github.com/bradyg7/wordbench/issues/83), S2 [#84](https://githu
 - **The arrangement** is kept in the window's `localStorage` (key `wb.shell.arrangement`, JSON `version: 1`), never in
   the study folder; a copy that cannot be read is set aside, a tab whose app is gone is dropped, and full screen is not
   kept (S8).
+- **The frame's keys** (S9): Ctrl+Tab and Ctrl+Shift+Tab, Ctrl+Shift+PgUp and PgDn, Ctrl+W, F6 and Shift+F6, and
+  Alt+Left and Alt+Right for back and forward, which also have the lines `tab back` and `tab forward`.
+- **The shell's themes by command** (S9) are `system`, `light`, `dark` and `e-ink` until the look's design adds its own;
+  the choice is kept with the arrangement. The `strip` lines are S10's.
 
 ### One pull request for the frame (the person, 2026-12-05)
 
