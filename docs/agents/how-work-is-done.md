@@ -19,7 +19,7 @@ true`) is read from its `SKILL.md` and followed when the person asks for that st
 | 1. Grill | `/grill-with-docs` (`grilling` + `domain-modeling`) | [Designing a feature](#designing-a-feature), step 1. Glossary changes need the person's go-ahead; decisions go where [domain.md](domain.md) says, never `docs/adr/` |
 | 2. Prototype | `/prototype` | Design clone; the person plays it; steps 1–2 repeat until the folder is accepted |
 | 3. Spec | `/to-spec`, with `/codebase-design` | The folder's *what must be true* items, plus the seams its tests cross, named in `codebase-design`'s words (module, interface, seam, depth) |
-| 4. Tickets | `/to-tickets` | Tracer bullets with blocking edges, in the folder's `## Tickets` ([Tickets](#tickets)) |
+| 4. Tickets | `/to-tickets` | Tracer bullets with blocking edges, as GitHub issues labelled `ticket` ([Tickets](#tickets)) |
 | 5. Build | `/implement`, driving `/tdd` | One builder per ticket, fresh context, Main clone |
 | 6. Review | `/code-review` | Every ticket: **Standards** (`CODING_STANDARDS.md`, `DESIGN_STANDARDS.md`, the rules in `AGENTS.md`) and **Spec** (the ticket's items); then the `reviewer` agent sees each new test fail |
 | 7. Pull request | `/pr` | States the merge danger (one-way or two-way door); merged with the person's go-ahead |
@@ -82,13 +82,13 @@ and full interaction tables, which are retired.
 first, with the person's go-ahead. Features are designed one at a time, in the order set by mapping the whole app (the
 person, in [the turnaround](../turnaround.md), step 4), so designs do not drift apart.
 
-**No folder is accepted today** (the person, 2026-11-24). Every folder under `design/features/` is up for redesign
-through this process; its drawn frames and interaction table are history, not a design to build from.
+**Only the frame is accepted** (the person, 2026-12-04). Every other folder under `design/features/` is up for redesign
+(2026-11-24) through this process; its drawn frames and interaction table are history, not a design to build from.
 
 ## Tickets
 
-- The lead cuts an accepted design into tickets of a few *what must be true* items (the folder's `## Tickets`
-  table), each buildable and testable on its own. Before delegating, the lead checks that the design is accepted and that the branch and its base commit are
+- The lead cuts an accepted design into tickets of a few *what must be true* items, each buildable and testable on its
+  own, and each a GitHub issue labelled `ticket` ([what goes where](issue-tracker.md)), for every feature. Before delegating, the lead checks that the design is accepted and that the branch and its base commit are
   what the record says.
 - A ticket is done only when every one of its items has a passing test on synthetic scratch data, at desktop width
   (`webkit-desktop` and `chromium-editor`); a feature is done only when every item is. **Desktop first** (the person,

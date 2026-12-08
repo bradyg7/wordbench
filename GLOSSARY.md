@@ -21,7 +21,8 @@ has its own entry, a few words say how they differ. *In code:* the name in files
 
 ### Accepted
 A design folder the person has marked ready to build, after playing its prototype. Building starts only from an
-accepted folder. On 2026-11-24 the person took every folder back to *up for redesign*.
+accepted folder. On 2026-11-24 the person took every folder back to *up for redesign*; the
+frame has been accepted since (2026-12-04).
 
 ### `any`
 A TypeScript type that means "anything". The compiler stops checking a value typed `any`, and the unchecking spreads to
@@ -435,8 +436,8 @@ name), with a count that lists them all when they do not fit (the person, 2026-1
 A few *what must be true* items cut from a design, each buildable and testable on its own, built by one builder in one
 session and checked by one reviewer. Outside this project (Jira, help desks) "ticket" means any tracked item and is
 often the same thing as an **issue**; here it is narrower: a unit of building, never a decision. Matt Pocock's skills
-call a map's decisions "tickets"; in this project they are **issues** (the person, 2026-11-25). Where tickets are kept
-is decided on the map.
+call a map's decisions "tickets"; in this project they are **issues** (the person, 2026-11-25). A ticket is kept
+as a GitHub issue labelled `ticket`.
 
 ### Trash
 Where deleted things wait until it is emptied, so a delete can be turned back (the person, 2026-11-25).

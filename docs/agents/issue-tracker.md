@@ -1,22 +1,24 @@
-# Issue tracker: GitHub issues for decisions, design folders for building
+# Issue tracker: GitHub issues for decisions and tickets, design folders for designs
 
 For Matt Pocock's skills (`wayfinder`, `to-spec`, `to-tickets`, `implement-spec`, `triage`). **Issues hold the process,
 the repo holds the results** (the person, 2026-11-25): a decision is worked in a GitHub issue on `bradyg7/wordbench`,
 and its result is written into the repo's files when the issue closes, so nothing decided lives only on GitHub.
 
-## Building: design folders
+## Building: a design folder and its tickets
 
-Build work is tracked in the design folders (until the map decides "Where build tickets live"):
+Every feature follows this, from its spec to its last ticket (the person, 2026-12-08):
 
 - **Spec** = `design/features/<folder>/README.md`: dated decisions, what the person said at play, and the "what must
-  be true" items. Building starts only from a folder the person marked *accepted* (none is, 2026-11-24).
-- **Tickets** = a few of that folder's "what must be true" items, each buildable and testable on its own. Each item
-  records which ticket built it.
+  be true" items. Building starts only from a folder the person marked *accepted*.
+- **Ticket** = one GitHub issue labelled `ticket`, naming the spec's items rather than copying them, with "What to
+  build", "Acceptance criteria" and "Blocked by". Blocking uses GitHub's "blocked by" link (below).
+- **Progress** (build calls, review, tests, CI) goes in the issue's comments. A lasting choice is also written under the
+  folder's `## Decisions`.
+- **Done** = the issue closed with its commit and CI run, and one line added to the folder's `## Tickets` list.
 - **Index** = `design/features/coverage.md` (every area of the app and the folder that designs it).
 - **Branches**: `feature/<folder>` for a design, `fix/<what>` for a bug, from an up-to-date `main`, in the Main clone.
 
-`to-spec` writes into the folder's README; `to-tickets` cuts its "what must be true" items. Neither creates GitHub issues
-or `.scratch/` files.
+`to-spec` writes into the folder's README; `to-tickets` creates the issues. Neither writes `.scratch/` files.
 
 ## Wayfinding operations
 

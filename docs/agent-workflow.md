@@ -5,7 +5,7 @@ Set 2026-11-17 (the person asked that builders work to completion); the clones a
 ## A build
 
 1. The main session starts a `builder` with a short brief: the branch and the design folder or ticket. The builder works in the Main clone (see AGENTS.md, "Two clones"). The common rules live in [`builder.md`](../.claude/agents/builder.md), not in the brief.
-2. The builder works until every line of the folder's "What the build must satisfy" is built and ticked with evidence, or stops on a named blocker (a decision missing from the README, a missing tool, a design contradiction).
+2. The builder works until every acceptance criterion of its ticket issue is built and ticked with evidence, or stops on a named blocker (a decision missing from the README, a missing tool, a design contradiction).
 3. Its report begins "N of M lines done".
 
 ## Desk lines
