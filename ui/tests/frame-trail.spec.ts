@@ -271,6 +271,9 @@ test('Send to from the list works with one pane: the picture shows and the five 
   await list(page).locator('.trail-send').click();
   await expect(send(page)).toBeVisible();
   await expect(send(page).locator('.send-zone')).toHaveCount(5);
+  // the window drawing again (a resize) does not close an entry's picture for want of a second pane
+  await page.setViewportSize({ width: 1300, height: 880 });
+  await expect(send(page)).toBeVisible();
   await send(page).getByRole('button', { name: 'Right of Orrin 1:1' }).click();
   await expect(panes(page)).toHaveCount(2);
   await expect(paneWith(page, name)).toHaveCount(1);
