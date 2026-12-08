@@ -2,8 +2,8 @@
 // opens. No window: the panes are plain boxes.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { sendPicture, sendPlace } from '../src/shell/sendplan.ts';
-import type { SendPane } from '../src/shell/sendplan.ts';
+import { nearestPlace, sendPicture, sendPlace } from '../src/shell/sendplan.ts';
+import type { Direction, SendPane } from '../src/shell/sendplan.ts';
 import type { Drop, Rect } from '../src/shell/workspace.ts';
 
 const GRID = { width: 1000, height: 600 };
@@ -105,4 +105,43 @@ test('the picture opens right-aligned under the icon and stays inside the window
   assert.equal(sendPlace({ x: 900, y: 800, width: 24, height: 24 }, picture, win).y, 900 - 192 - 4, 'not past the bottom');
   const phone = sendPlace({ x: 330, y: 0, width: 24, height: 24 }, { width: 82, height: 200 }, { width: 390, height: 844 });
   assert.deepEqual(phone, { x: 330 + 24 - 82, y: 28 });
+});
+
+/** A picture's places with names: one pane of five (the bands and the middle), and one more place off to the right. */
+const PLACES: Record<string, Rect> = {
+  left: { x: 0, y: 0, width: 24, height: 200 },
+  right: { x: 126, y: 0, width: 24, height: 200 },
+  top: { x: 24, y: 0, width: 102, height: 24 },
+  bottom: { x: 24, y: 176, width: 102, height: 24 },
+  middle: { x: 24, y: 24, width: 102, height: 152 },
+  far: { x: 200, y: 0, width: 24, height: 200 },
+};
+const NAMES = Object.keys(PLACES);
+const arrow = (from: string, direction: Direction) => NAMES[nearestPlace(Object.values(PLACES), NAMES.indexOf(from), direction)];
+
+test('an arrow goes to the nearest place that lies that way (F25)', () => {
+  assert.equal(arrow('left', 'right'), 'middle', 'not the band across the top or the far side');
+  assert.equal(arrow('middle', 'left'), 'left');
+  assert.equal(arrow('middle', 'right'), 'right', 'the nearer of the two to the right');
+  assert.equal(arrow('middle', 'up'), 'top');
+  assert.equal(arrow('middle', 'down'), 'bottom');
+  assert.equal(arrow('top', 'down'), 'middle');
+  assert.equal(arrow('bottom', 'up'), 'middle');
+  assert.equal(arrow('right', 'right'), 'far');
+});
+
+test('with no place that way the focus stays: the arrows do not wrap (F25)', () => {
+  assert.equal(arrow('left', 'left'), 'left');
+  assert.equal(arrow('far', 'right'), 'far');
+  assert.equal(arrow('top', 'up'), 'top');
+  assert.equal(arrow('bottom', 'down'), 'bottom');
+  assert.equal(arrow('left', 'up'), 'left', 'the top band is beside it, not above its edge');
+  assert.equal(arrow('left', 'down'), 'left');
+});
+
+test('from the first place of a real picture, the arrows reach every place (F25)', () => {
+  const places = sendPicture(GRID, PANES, 1, never).panes.flatMap((pane) => pane.zones.map((zone) => zone.rect));
+  const reached = new Set([0]);
+  for (const from of reached) for (const direction of ['left', 'right', 'up', 'down'] as const) reached.add(nearestPlace(places, from, direction));
+  assert.equal(reached.size, places.length);
 });

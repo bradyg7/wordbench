@@ -166,8 +166,22 @@ test('full screen is not kept: the window comes back without it, the tab back in
 
 test('the shell\'s setting comes back as it was left, on or off (F17, F23)', () => {
   const ws = arranged();
-  assert.equal(comeBack(ws, { askBeforeClosingPane: false }).kept.settings.askBeforeClosingPane, false);
-  assert.equal(comeBack(ws, { askBeforeClosingPane: true }).kept.settings.askBeforeClosingPane, true);
+  assert.equal(comeBack(ws, { askBeforeClosingPane: false, theme: 'system' }).kept.settings.askBeforeClosingPane, false);
+  assert.equal(comeBack(ws, { askBeforeClosingPane: true, theme: 'system' }).kept.settings.askBeforeClosingPane, true);
+});
+
+test('the theme comes back as it was chosen (F23, F27)', () => {
+  const ws = arranged();
+  for (const theme of ['system', 'light', 'dark', 'e-ink'] as const) {
+    assert.equal(comeBack(ws, { askBeforeClosingPane: true, theme }).kept.settings.theme, theme);
+  }
+});
+
+test('a copy with no theme, or one there is not, reads as system (S9 build calls)', () => {
+  const doc = saved();
+  assert.equal(read({ ...doc, settings: { askBeforeClosingPane: false } })?.settings.theme, 'system');
+  assert.equal(read({ ...doc, settings: { askBeforeClosingPane: false, theme: 'sepia' } })?.settings.theme, 'system');
+  assert.equal(read({ ...doc, settings: { askBeforeClosingPane: false, theme: 'sepia' } })?.settings.askBeforeClosingPane, false);
 });
 
 test('a setting missing, or not a yes or no, reads as the default: asking on (F23)', () => {

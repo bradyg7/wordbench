@@ -2,7 +2,7 @@
 // cannot be kept. No page: plain TypeScript with erasable syntax, so the unit tests run it with `node --experimental-strip-types`.
 import { READER, TRAIL, tidy } from './workspace.ts';
 import type { Arrangement, Closed, Node, Pane, Side, Spec, Step, Tab } from './workspace';
-import { defaultSettings } from './closeplan.ts';
+import { defaultSettings, THEMES } from './closeplan.ts';
 import type { ShellSettings } from './closeplan';
 
 /** The one key in the window's own storage (Q47). */
@@ -19,9 +19,9 @@ export interface Store {
 
 export interface Kept { arrangement: Arrangement; settings: ShellSettings }
 
-/** The text a store keeps: the arrangement and the shell's setting, with the version of the form. */
+/** The text a store keeps: the arrangement and the shell's settings, with the version of the form. */
 export const writeKept = (arrangement: Arrangement, settings: ShellSettings): string =>
-  JSON.stringify({ version: KEPT_VERSION, arrangement, settings: { askBeforeClosingPane: settings.askBeforeClosingPane } });
+  JSON.stringify({ version: KEPT_VERSION, arrangement, settings: { askBeforeClosingPane: settings.askBeforeClosingPane, theme: settings.theme } });
 
 /** Keeps the arrangement; a store that refuses leaves what it already held, and nothing else changes. True when it was kept. */
 export function saveKept(store: Store, arrangement: Arrangement, settings: ShellSettings): boolean {
@@ -196,9 +196,11 @@ export function readKept(text: string | null, apps: readonly string[], home: Spe
     if (!isRecord(doc) || doc.version !== KEPT_VERSION) return null;
     const whole = readWhole(doc.arrangement);
     if (!whole) return null;
-    const asking = isRecord(doc.settings) ? doc.settings.askBeforeClosingPane : undefined;
+    const was: UnknownRecord = isRecord(doc.settings) ? doc.settings : {};
     const settings = defaultSettings();
-    if (typeof asking === 'boolean') settings.askBeforeClosingPane = asking;
+    if (typeof was.askBeforeClosingPane === 'boolean') settings.askBeforeClosingPane = was.askBeforeClosingPane;
+    // a copy kept before there were themes, or naming one there is not, follows the system
+    settings.theme = THEMES.find((theme) => theme === was.theme) ?? settings.theme;
     return { arrangement: withReader(dropWhatIsGone(whole, new Set([...apps, TRAIL])), home), settings };
   } catch {
     // a copy so odd that reading it overflows the stack, say: it is set aside like any other that cannot be read, never a window that will not open

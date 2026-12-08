@@ -5,6 +5,8 @@
   "mutate": [
     "ui/src/shell/crowd.ts:23-26",
     "ui/src/shell/drop.ts",
+    "ui/src/shell/keys.ts",
+    "ui/src/shell/lines.ts",
     "ui/src/shell/closeplan.ts",
     "ui/src/shell/keep.ts",
     "ui/src/shell/rowplan.ts",

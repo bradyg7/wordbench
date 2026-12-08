@@ -55,6 +55,32 @@ export function sendPicture(grid: Size, panes: SendPane[], own: PaneId, joins: (
   };
 }
 
+export type Direction = 'left' | 'right' | 'up' | 'down';
+
+/**
+ * Where an arrow goes from one place of the picture (F25): of the places whose middle lies past this one's edge on that
+ * side, the one with the nearest middle. With none there the focus stays: the arrows do not wrap.
+ */
+export function nearestPlace(places: Rect[], from: number, direction: Direction): number {
+  const middle = (r: Rect) => ({ x: r.x + r.width / 2, y: r.y + r.height / 2 });
+  const here = places[from];
+  const at = middle(here);
+  const past: Record<Direction, (to: { x: number; y: number }) => boolean> = {
+    left: (to) => to.x < here.x,
+    right: (to) => to.x > here.x + here.width,
+    up: (to) => to.y < here.y,
+    down: (to) => to.y > here.y + here.height,
+  };
+  let best = from;
+  let nearest = Infinity;
+  places.forEach((place, index) => {
+    const to = middle(place);
+    const far = Math.hypot(to.x - at.x, to.y - at.y);
+    if (past[direction](to) && far < nearest) { best = index; nearest = far; }
+  });
+  return best;
+}
+
 /** Where the picture's top-left corner goes, in the window's coordinates: right-aligned under the icon, kept inside the window. */
 export function sendPlace(icon: Rect, picture: Size, window: Size): { x: number; y: number } {
   const within = (at: number, room: number) => Math.max(WINDOW_MARGIN, Math.min(at, room - WINDOW_MARGIN));

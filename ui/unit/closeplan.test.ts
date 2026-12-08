@@ -1,10 +1,17 @@
 // When a pane's ✕ asks "Close all?" and what an answer does to asking (design/features/frame, F17), tested where the rule lives.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { asksFirst, askingAfter, defaultSettings } from '../src/shell/closeplan.ts';
+import { asksFirst, askingAfter, defaultSettings, themeAttr } from '../src/shell/closeplan.ts';
 
-test('asking starts on', () => {
-  assert.deepEqual(defaultSettings(), { askBeforeClosingPane: true });
+test('asking starts on, and the theme follows the system', () => {
+  assert.deepEqual(defaultSettings(), { askBeforeClosingPane: true, theme: 'system' });
+});
+
+test('each theme names itself as the colour tokens do; system names none (F27)', () => {
+  assert.equal(themeAttr('system'), null);
+  assert.equal(themeAttr('light'), 'light');
+  assert.equal(themeAttr('dark'), 'dark');
+  assert.equal(themeAttr('e-ink'), 'eink');
 });
 
 test('a pane of one tab closes at once; a pane of several asks, until asking is off (F17)', () => {
