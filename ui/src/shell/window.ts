@@ -66,7 +66,7 @@ const STRIP_REACH = 4;
 const frontOf = (view: PaneView | undefined): TabView | undefined => view?.tabs.find((tab) => tab.front);
 const rectCss = (r: Rect) => `left:${r.x}px;top:${r.y}px;width:${r.width}px;height:${r.height}px`;
 
-export function mountWindow(root: HTMLElement, apps: App[], workspace: Workspace, settings: ShellSettings, settingsChanged: () => void = () => {}): void {
+export function mountWindow(root: HTMLElement, apps: App[], workspace: Workspace, settings: ShellSettings): void {
   // these two listened to the document from the moment their modules loaded, before the drag's: they still come first
   mountMenu();
   mountSend();
@@ -204,7 +204,6 @@ export function mountWindow(root: HTMLElement, apps: App[], workspace: Workspace
       paneId: id, pane: drawn.pane, row: drawn.row, close: button, arrangement: arrangementKey(views),
       onAnswer: (answer, dontAsk) => {
         settings.askBeforeClosingPane = askingAfter(settings.askBeforeClosingPane, dontAsk, answer);
-        settingsChanged();
         if (answer === 'close') closePaneNow(view);
       },
     });

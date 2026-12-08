@@ -9,14 +9,11 @@ import type { Workspace } from './workspace';
 /** How long after the last scroll a spot is kept. */
 export const SPOT_DELAY_MS = 1000;
 
-export interface Keeping {
-  /** The workspace to give the window: the same, and a scroll spot it is told of is kept after the delay. */
-  workspace: Workspace;
-  /** Tell it after the setting changed. */
-  settingsChanged(): void;
-}
-
-export function mountKeeping(workspace: Workspace, settings: ShellSettings, store: Store): Keeping {
+/**
+ * The workspace to give the window: the same, and a scroll spot it is told of is kept after the delay. The setting is kept
+ * with every save: it changes only with "Close all", which changes the arrangement in the same moment.
+ */
+export function mountKeeping(workspace: Workspace, settings: ShellSettings, store: Store): Workspace {
   let timer: ReturnType<typeof setTimeout> | undefined;
   const keep = () => {
     clearTimeout(timer);
@@ -27,14 +24,11 @@ export function mountKeeping(workspace: Workspace, settings: ShellSettings, stor
   window.addEventListener('pagehide', keep);
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') keep(); });
   return {
-    workspace: {
-      ...workspace,
-      setSpot(tab, spot) {
-        workspace.setSpot(tab, spot);
-        clearTimeout(timer);
-        timer = setTimeout(keep, SPOT_DELAY_MS);
-      },
+    ...workspace,
+    setSpot(tab, spot) {
+      workspace.setSpot(tab, spot);
+      clearTimeout(timer);
+      timer = setTimeout(keep, SPOT_DELAY_MS);
     },
-    settingsChanged: keep,
   };
 }

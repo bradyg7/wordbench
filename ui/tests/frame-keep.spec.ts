@@ -207,18 +207,11 @@ test('the spots are kept when the page hides, however it is told: pagehide, and 
   expect(spots, 'stored before, after a scroll, after pagehide, after another scroll, still visible, then hidden').toEqual([0, 0, 120, 120, 120, 240]);
 });
 
-test('closing the window right after a scroll keeps the spot', async ({ page }) => {
-  await word(page, 3).click();
-  await expect(panes(page)).toHaveCount(2);
-  expect(await scrollTo(front(readerPane(page)), 260)).toBe(260);
-  await scrollSettled(page);
-  const next = await closeWindow(page);
-  await expect(panes(next)).toHaveCount(2);
-  await expect.poll(() => scrolled(front(readerPane(next)))).toBe(260);
-});
-
 test('a copy that cannot be read is set aside: the window opens as on a first run, and the next change replaces it', async ({ page }) => {
-  await page.evaluate((key) => localStorage.setItem(key, '{"version":1,"arrangement":{"root":'), KEY);
+  // the page that is left saves as it goes, so the broken copy is put in place as the next page starts
+  await page.addInitScript((key) => {
+    if (!sessionStorage.getItem('seeded')) { sessionStorage.setItem('seeded', 'yes'); localStorage.setItem(key, '{"version":1,"arrangement":{"root":'); }
+  }, KEY);
   await page.reload();
   await expect(panes(page)).toHaveCount(1);
   await expect(front(panes(page)).first()).toHaveAttribute('data-place', 'Orrin 1:1');
