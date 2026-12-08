@@ -7,7 +7,7 @@
 // of that tab, as from a row.
 import { placeHeld } from './reorder';
 import type { Extent, Placing } from './reorder';
-import { make } from './dom';
+import { DRAG_APP_ATTR, DRAG_PLACE_ATTR, ENTRY_ATTR, make } from './dom';
 import { aimChanged, findDrop, layoutsShowing, pointerWindowSides } from './drop';
 import type { Aim } from './drop';
 import { layoutBoxAt, layoutsPicture } from './layoutpicture';
@@ -231,14 +231,15 @@ export function mountDrag(grid: HTMLElement, workspace: Workspace, view: DragVie
       return;
     }
     // an entry of the trail, or an item of a list that opens a thing: pressed and moved, it is dragged into the grid (S7)
-    const entry = e.target.closest<HTMLElement>('[data-entry]');
-    const item = e.target.closest<HTMLElement>('[data-drag-app]');
+    const entry = e.target.closest<HTMLElement>(`[${ENTRY_ATTR}]`);
+    const item = e.target.closest<HTMLElement>(`[${DRAG_APP_ATTR}]`);
     const from = { pointer: e.pointerId, x: e.clientX, y: e.clientY, pane: NO_PANE, row: null, kind: 'row' as const };
-    if (entry) { press = { ...from, moving: { kind: 'closed', tab: Number(entry.dataset.entry) } }; return; }
-    const app = APP_IDS.find((candidate) => candidate === item?.dataset.dragApp);
+    if (entry) { press = { ...from, moving: { kind: 'closed', tab: Number(entry.getAttribute(ENTRY_ATTR)) } }; return; }
+    // only an app of the strip is opened by a drag: a shell tab (the trail) is refused
+    const app = APP_IDS.find((candidate) => candidate === item?.getAttribute(DRAG_APP_ATTR));
     const origin = item?.closest<HTMLElement>('.tab-content');
     if (item && app && origin) {
-      press = { ...from, moving: { kind: 'new', spec: { app, place: item.dataset.dragPlace ?? '' }, from: Number(origin.dataset.tab) } };
+      press = { ...from, moving: { kind: 'new', spec: { app, place: item.getAttribute(DRAG_PLACE_ATTR) ?? '' }, from: Number(origin.dataset.tab) } };
       return;
     }
     const pane = e.target.closest<HTMLElement>('[data-pane]');

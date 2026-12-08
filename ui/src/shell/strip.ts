@@ -1,6 +1,6 @@
 // The strip: the apps on the window's edge, and the small menu a right-click on one opens.
 import type { App } from './content';
-import { icon, make } from './dom';
+import { endsLayer, icon, make } from './dom';
 import { PLUS, TRAIL_ICON } from './icons';
 import type { Workspace } from './workspace';
 
@@ -40,5 +40,6 @@ export function mountStrip(strip: HTMLElement, menuParent: HTMLElement, apps: Ap
   document.addEventListener('pointerdown', (e) => {
     if (menu && !(e.target instanceof Node && menu.contains(e.target))) closeMenu();
   }, true);
-  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && menu) { e.preventDefault(); closeMenu(); } });
+  // preventDefault for Ctrl+Enter too: it stops Enter pressing the focused "New one", and the window then toggles full screen
+  document.addEventListener('keydown', (e) => { if (endsLayer(e) && menu) { e.preventDefault(); closeMenu(); } });
 }

@@ -5,13 +5,14 @@ export type PaneId = number;
 export type TabId = number;
 export type Side = 'left' | 'right' | 'top' | 'bottom';
 
-export const APP_IDS = ['reader', 'notes', 'entry', 'trail'] as const;
-export type AppId = (typeof APP_IDS)[number];
+/** The apps: what the strip opens, what a link or a dragged list item may ask for. The trail is not one (see `TRAIL`). */
+export const APP_IDS = ['reader', 'notes', 'entry'] as const;
+/** The shell's own tab: the trail of closed tabs (F19). It has no places, is not in the strip, and no link or drag may open one. */
+export const TRAIL = 'trail';
+export type AppId = (typeof APP_IDS)[number] | typeof TRAIL;
 
 /** The app that must always have one tab open: the last reader cannot be closed (the frame's "The answer"). */
 export const READER: AppId = 'reader';
-/** The shell's own tab: the trail of closed tabs (F19). It is not an app of the strip and has no places. */
-export const TRAIL: AppId = 'trail';
 /** The pane of a move that comes from outside the grid (a closed entry, a list item): no pane is its own. */
 export const NO_PANE: PaneId = -1;
 
@@ -133,7 +134,7 @@ export interface Workspace {
   close(tab: TabId): boolean;
   /** The most recently closed tab, back where it was and in front; null when none was closed (F16). */
   reopen(): TabId | null;
-  /** Every closed tab, newest first: the trail's list (F18). */
+  /** Every closed tab, newest first (the trail reads from the top); each by its app and place, which the window turns into the label. */
   closedList(): ClosedEntry[];
   /** A given closed tab back where it was, by the rules of `reopen`; null when that tab is not in the closed list (F18). */
   reopenTab(tab: TabId): TabId | null;
@@ -484,8 +485,7 @@ export function createWorkspace(first: Spec): Workspace {
       for (const [source, target] of saved.beside) beside.set(source, target);
       focused = saved.focused;
       nextPane = saved.nextPane;
-      // a new tab made while trying a drop is forgotten, and a closed entry taken in is back in the list
-      for (const id of [...tabs.keys()]) if (id >= saved.nextTab) tabs.delete(id);
+      // a tried drop's new tab gives its number back: the tab, in no pane, is overwritten by the next one made; a closed entry taken in is back in the list
       nextTab = saved.nextTab;
       closed.splice(0, closed.length, ...saved.closed);
       clock = saved.clock;
@@ -574,7 +574,7 @@ export function createWorkspace(first: Spec): Workspace {
    * A tab that is not in the grid comes in at a drop: a closed entry (it leaves the list) or a new tab for an item of a list.
    * Checked before anything is taken, so a drop that cannot land leaves the list and the tabs as they were.
    */
-  const placeIn = (moving: Extract<Moving, { kind: 'closed' | 'new' }>, drop: Drop): Landing | null => {
+  const bringIntoGrid = (moving: Extract<Moving, { kind: 'closed' | 'new' }>, drop: Drop): Landing | null => {
     if (drop.kind === 'layout' ? !validBox(drop) : drop.kind !== 'window' && !panes.has(drop.pane)) return null;
     let tab: Tab | undefined;
     if (moving.kind === 'closed') {
@@ -606,7 +606,7 @@ export function createWorkspace(first: Spec): Workspace {
 
   /** Makes the move, as the drop says, and tells where the moved thing landed; null when it would change nothing. */
   const place = (moving: Moving, drop: Drop): Landing | null => {
-    if (moving.kind === 'closed' || moving.kind === 'new') return placeIn(moving, drop);
+    if (moving.kind === 'closed' || moving.kind === 'new') return bringIntoGrid(moving, drop);
     if (drop.kind === 'layout') return placeLayout(moving, drop);
     const tab = moving.kind === 'tab' ? tabs.get(moving.tab) : undefined;
     const from = moving.kind === 'pane' ? panes.get(moving.pane) : tab && paneOf(tab.id);
@@ -677,7 +677,7 @@ export function createWorkspace(first: Spec): Workspace {
   };
 
   /** A closed tab, already taken out of the list, back in its pane at its old place; else a new pane beside its old neighbour; else beside the focused pane (F16, F18). */
-  const bringBack = (c: Closed): TabId => {
+  const putBackWhereItWas = (c: Closed): TabId => {
     endFull();
     const live = panes.get(c.pane);
     if (live) add(live, c.tab, Math.min(c.index, live.tabs.length));
@@ -785,12 +785,12 @@ export function createWorkspace(first: Spec): Workspace {
     },
     reopen() {
       const c = closed.pop();
-      return c ? bringBack(c) : null;
+      return c ? putBackWhereItWas(c) : null;
     },
     closedList: () => closed.map((c) => ({ tab: c.tab.id, app: c.tab.app, place: c.tab.place })).reverse(),
     reopenTab(tab) {
       const at = closed.findIndex((c) => c.tab.id === tab);
-      return at < 0 ? null : bringBack(closed.splice(at, 1)[0]);
+      return at < 0 ? null : putBackWhereItWas(closed.splice(at, 1)[0]);
     },
     openTrail() {
       let open: Tab | undefined;

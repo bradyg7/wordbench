@@ -21,6 +21,11 @@ let open: { element: HTMLElement; icon: HTMLElement } | null = null;
 /** The icon the open picture belongs to, or null when none is open. */
 export const openSendIcon = (): HTMLElement | null => open?.icon ?? null;
 
+/** An open picture now belongs to this icon (the entry's row was drawn again): Esc gives the focus back to it. */
+export function moveSendIcon(icon: HTMLElement): void {
+  if (open) open.icon = icon;
+}
+
 export function closeSend(restoreFocus = false): void {
   if (!open) return;
   const { element, icon } = open;

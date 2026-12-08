@@ -3,7 +3,7 @@
 // Every write to the page is guarded by the value last written: setting a class or a style to what it already is still
 // counts as a change to anything watching, and a pane the person did not touch must see none.
 import type { App, OpenRequest } from './content';
-import { make } from './dom';
+import { DRAG_APP_ATTR, DRAG_PLACE_ATTR, make } from './dom';
 import { mountDrag } from './drag';
 import type { HoldKind, HoldSetup, LayoutsView } from './drag';
 import { sameDrop } from './drop';
@@ -16,17 +16,16 @@ import { menuItems } from './menuplan';
 import type { Choice } from './menuplan';
 import { closeSend, mountSend, openSendIcon, showSend } from './sendto';
 import { sendPicture } from './sendplan';
-import { sendBeside } from './sendbeside';
+import type { SendPane } from './sendplan';
 import { mountStrip } from './strip';
-import { createTrailList, entriesKey, fillEntries, moveAmongEntries } from './trail';
-import type { TrailEntry } from './trail';
+import { createTrail } from './trail';
 import { createCrowd } from './crowd';
 import { planRow } from './rowplan';
 import type { Extent, Placing } from './reorder';
 import { createQuestion } from './question';
 import { createTabList } from './tablist';
 import type { ListItem } from './tablist';
-import { NO_PANE, READER, TRAIL } from './workspace';
+import { READER } from './workspace';
 import type { AppId, Drop, LayoutDrop, Moving, PaneId, PaneView, Preview, Rect, Spec, TabId, TabView, Workspace } from './workspace';
 
 interface ChipEls { chip: HTMLElement; name: HTMLButtonElement; label: string; front: boolean; closable: boolean }
@@ -71,21 +70,6 @@ export function mountWindow(root: HTMLElement, apps: App[], workspace: Workspace
   // these two listened to the document from the moment their modules loaded, before the drag's: they still come first
   mountMenu();
   mountSend();
-  /** The trail as a tab (F19) is the shell's own: each one's list of entries, and what it last showed. */
-  const trailTabs = new Map<HTMLElement, string>();
-  const trailApp: App = {
-    id: TRAIL, name: 'Trail', icon: '', inStrip: false, home: '', label: () => 'Trail',
-    draw(_place, into) {
-      into.classList.add('trail-tab');
-      const list = make('div', 'trail-entries');
-      into.append(make('h2', '', {}, 'Trail'), list);
-      const entries = trailEntries();
-      fillEntries(list, entries);
-      trailTabs.set(list, entriesKey(entries));
-      into.addEventListener('keydown', (e) => moveAmongEntries(e, list));
-    },
-  };
-  const appById = new Map([...apps, trailApp].map((app) => [app.id, app]));
   const paneEls = new Map<PaneId, PaneEls>();
   const contentEls = new Map<TabId, ContentEls>();
   const lineEls = new Map<string, LineEls>();
@@ -96,10 +80,14 @@ export function mountWindow(root: HTMLElement, apps: App[], workspace: Workspace
   const strip = make('nav', 'strip', { 'aria-label': 'Apps' });
   const grid = make('div', 'grid');
   root.append(strip, grid);
-  const trail = createTrailList(grid);
-  /** The entries of the trail, newest first, each by its tab's label (F18). */
-  const trailEntries = (): TrailEntry[] => workspace.closedList().map((entry) => ({ tab: entry.tab, label: labelOf(entry) }));
-  mountStrip(strip, root, apps, workspace, (button) => trail.toggle(button, trailEntries()));
+  const trail = createTrail({
+    workspace, grid,
+    labelOf: (tab) => labelOf(tab),
+    panes: () => sendPanes(workspace.where(sizeOfGrid())),
+    focusTab: (id) => focusTab(id),
+  });
+  const appById = new Map([...apps, trail.app].map((app) => [app.id, app]));
+  mountStrip(strip, root, apps, workspace, (button) => trail.toggle(button));
 
   const labelOf = (tab: { app: TabView['app']; place: string }) => appById.get(tab.app)?.label(tab.place) ?? tab.place;
 
@@ -221,6 +209,9 @@ export function mountWindow(root: HTMLElement, apps: App[], workspace: Workspace
     });
   };
 
+  /** Every pane with the label of its front tab: what Send to's picture names its places by. */
+  const sendPanes = (views: PaneView[]): SendPane[] => views.map((view) => ({ id: view.id, rect: view.rect, label: labelOf(frontOf(view)!) }));
+
   /** The Send-to icon: opens the picture of the grid under it, or closes it when it is already open (F14). */
   const toggleSend = (icon: HTMLButtonElement, id: PaneId) => {
     if (openSendIcon() === icon) { closeSend(true); return; }
@@ -231,54 +222,13 @@ export function mountWindow(root: HTMLElement, apps: App[], workspace: Workspace
     if (views.length < 2 || !front) return;
     // an edge too small to split joins that pane's tabs, and is then named "With ...": the same code as a drop decides
     const joins = (drop: Drop) => workspace.preview(moving, drop, size)?.landing.kind === 'row';
-    const panes = views.map((view) => ({ id: view.id, rect: view.rect, label: labelOf(frontOf(view)!) }));
     showSend({
-      icon, picture: sendPicture(size, panes, id, joins),
+      icon, picture: sendPicture(size, sendPanes(views), id, joins),
       onPick: (drop) => {
         // the spots are read before the window redraws what moves, as a drag does
         for (const tab of views.find((view) => view.id === id)?.tabs ?? []) flushSpot(tab.id);
         workspace.drop(moving, drop, sizeOfGrid());
         focusTab(front.id);
-      },
-    });
-  };
-
-  // ---- the trail (F18, F19): an entry reopens where it was, is sent to a place, or is dragged (the drag is drag.ts) ----
-
-  /** A click on an entry: the list closes (it is used once, Q40) and the tab is back, in front, with the focus. */
-  const reopenEntry = (tab: TabId) => {
-    trail.close();
-    const id = workspace.reopenTab(tab);
-    if (id !== null) focusTab(id);
-  };
-
-  /** The list's tab icon: the trail as a tab of the focused pane, or the one already open brought forward. */
-  const openTrailTab = () => {
-    trail.close();
-    focusTab(workspace.openTrail());
-  };
-
-  /** An entry's Send-to icon: the picture of the grid beside the list (or the trail's tab), every pane a target; a pick reopens it there. */
-  const sendEntry = (icon: HTMLElement, tab: TabId) => {
-    if (openSendIcon() === icon) { closeSend(true); return; }
-    const entry = icon.closest<HTMLElement>('.trail-entry');
-    const host = icon.closest<HTMLElement>('.trail, .pane');
-    if (!entry || !host) return;
-    const size = sizeOfGrid();
-    const moving: Moving = { kind: 'closed', tab };
-    // an edge too small to split joins that pane's tabs, and is then named "With ...": the same code as a drop decides
-    const joins = (drop: Drop) => workspace.preview(moving, drop, size)?.landing.kind === 'row';
-    const panes = workspace.where(size).flatMap((view) => {
-      const shown = frontOf(view);
-      return shown ? [{ id: view.id, rect: view.rect, label: labelOf(shown) }] : [];
-    });
-    showSend({
-      icon, picture: sendPicture(size, panes, NO_PANE, joins),
-      place: (picture, window) => sendBeside(host.getBoundingClientRect(), entry.getBoundingClientRect(), picture, window),
-      onPick: (drop) => {
-        trail.close();
-        workspace.drop(moving, drop, sizeOfGrid());
-        focusTab(tab);
       },
     });
   };
@@ -295,9 +245,9 @@ export function mountWindow(root: HTMLElement, apps: App[], workspace: Workspace
     else if (hit.dataset.closePane) closeWhole(hit as HTMLButtonElement, Number(hit.dataset.closePane));
     else if (hit.dataset.count) toggleList(hit as HTMLButtonElement, Number(hit.dataset.count));
     else if (hit.dataset.item) pickFromList(Number(hit.dataset.item));
-    else if (hit.dataset.reopen) reopenEntry(Number(hit.dataset.reopen));
-    else if (hit.dataset.trailSend) sendEntry(hit, Number(hit.dataset.trailSend));
-    else if (hit.dataset.trailAstab) openTrailTab();
+    else if (hit.dataset.reopen) trail.reopen(Number(hit.dataset.reopen));
+    else if (hit.dataset.trailSend) trail.sendEntry(hit, Number(hit.dataset.trailSend));
+    else if (hit.dataset.trailAstab) trail.openAsTab();
     else if (hit.dataset.front) workspace.front(Number(hit.dataset.front));
     else if (hit.dataset.back) workspace.front(Number(hit.dataset.back));
     else if (hit.dataset.close) {
@@ -398,8 +348,8 @@ export function mountWindow(root: HTMLElement, apps: App[], workspace: Workspace
       draggable: (item, opens) => {
         // a link would start the browser's own drag, which the pointer drag (drag.ts) replaces
         item.draggable = false;
-        item.dataset.dragApp = opens.app;
-        item.dataset.dragPlace = opens.place;
+        item.setAttribute(DRAG_APP_ATTR, opens.app);
+        item.setAttribute(DRAG_PLACE_ATTR, opens.place);
       },
     });
     content.addEventListener('scroll', () => workspace.setSpot(tab.id, content.scrollTop), { passive: true });
@@ -574,15 +524,7 @@ export function mountWindow(root: HTMLElement, apps: App[], workspace: Workspace
     // a pane's Send-to icon needs another pane to send to; an entry's picture needs only its entry still being there
     const sending = openSendIcon();
     if (sending && (!sending.isConnected || (sending.dataset.send !== undefined && views.length < 2))) closeSend();
-    const entries = trailEntries();
-    trail.refresh(entries);
-    const key = entriesKey(entries);
-    for (const [list, shown] of trailTabs) {
-      if (!list.isConnected) { trailTabs.delete(list); continue; }
-      if (shown === key) continue;
-      fillEntries(list, entries);
-      trailTabs.set(list, key);
-    }
+    trail.refresh();
   };
 
   /** The grab strips over the hairlines: a strip is made once and follows its line. */
@@ -845,7 +787,7 @@ export function mountWindow(root: HTMLElement, apps: App[], workspace: Workspace
     size: sizeOfGrid,
     boxes,
     nameOf: (moving) => {
-      if (moving.kind === 'closed') return trailEntries().find((entry) => entry.tab === moving.tab)?.label ?? '';
+      if (moving.kind === 'closed') return trail.entries().find((entry) => entry.tab === moving.tab)?.label ?? '';
       if (moving.kind === 'new') return labelOf(moving.spec);
       const views = workspace.where(sizeOfGrid());
       const tab = moving.kind === 'tab'

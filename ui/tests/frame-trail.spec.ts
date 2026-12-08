@@ -415,3 +415,194 @@ test('a Go to drag from a full-screen tab ends full screen when it starts (F20)'
   await page.mouse.up();
   await expect(panes(page)).toHaveCount(2);
 });
+
+// ---- the lead's review fixes for S7 (2026-12-08) ----
+
+/**
+ * A click made in the page, with no pointer press before it. A real press anywhere outside the list closes it (by design), so a
+ * tab that closes while the list is open is closed this way: it is the only way the list can change under an open list.
+ */
+const clickInPage = (target: Locator) => target.evaluate((el) => (el as HTMLElement).click());
+const closeChipInPage = (page: Page, label: string) => clickInPage(page.getByRole('button', { name: `Close ${label}`, exact: true }));
+const sendZone = (page: Page, name: string) => send(page).getByRole('button', { name });
+const full = (page: Page) => page.locator('.grid');
+
+test('Ctrl+Enter with the list open closes it first, then starts full screen, and does not press the entry that has the focus (F18, S6)', async ({ page }) => {
+  const words = await withTrail(page);
+  await trailButton(page).click();
+  await expect(entries(list(page)).first().locator('.trail-open')).toBeFocused();
+  await page.keyboard.press('ControlOrMeta+Enter');
+  await expect(list(page)).toBeHidden();
+  await expect(full(page)).toHaveClass(/full/);
+  await trailButton(page).click();
+  expect(await names(list(page)), 'Enter did not reopen the entry').toEqual([words[1], words[0]]);
+
+  // with Send to's picture open beside the list: the picture and the list both close, and full screen ends (one press, one toggle)
+  await entries(list(page)).first().locator('.trail-send').click();
+  await expect(send(page)).toBeVisible();
+  await page.keyboard.press('ControlOrMeta+Enter');
+  await expect(send(page)).toBeHidden();
+  await expect(list(page)).toBeHidden();
+  await expect(full(page)).not.toHaveClass(/full/);
+});
+
+test('Ctrl+Enter with a strip menu open closes the menu, does not press its New one, and then toggles full screen (S6)', async ({ page }) => {
+  await openWords(page, 1);
+  await page.locator('.strip [data-app="reader"]').click({ button: 'right' });
+  await expect(page.locator('.menu')).toBeVisible();
+  await page.keyboard.press('ControlOrMeta+Enter');
+  await expect(page.locator('.menu')).toHaveCount(0);
+  await expect(page.locator('.tab-content')).toHaveCount(2);
+  await expect(full(page)).toHaveClass(/full/);
+});
+
+test('the list changes while it is open: a tab that closes appears at the top, in place of the empty note (F18)', async ({ page }) => {
+  const words = await openWords(page, 2);
+  await trailButton(page).click();
+  await expect(list(page)).toContainText('Nothing closed yet');
+  await closeChipInPage(page, words[0]);
+  await expect.poll(() => names(list(page))).toEqual([words[0]]);
+  await expect(list(page)).not.toContainText('Nothing closed yet');
+  await entryPane(page).locator('[data-close-pane]').evaluate((el) => (el as HTMLElement).click());
+  await expect.poll(() => names(list(page))).toEqual([words[1], words[0]]);
+});
+
+test('the list is at most the grid\'s height and scrolls inside, its head staying put (F18)', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 400 });
+  const words = await openWords(page, 16);
+  for (const word of words.slice(0, 15)) await closeChip(page, word);
+  await trailButton(page).click();
+  await expect(entries(list(page))).toHaveCount(15);
+  const grid = await boxOf(page.locator('.grid'));
+  expect(grid.height).toBe(400);
+  const box = await boxOf(list(page));
+  expect(box.height, 'as tall as the grid and no more').toBe(400);
+  expect(box.width).toBe(280);
+  const body = list(page).locator('.trail-entries');
+  const sizes = await body.evaluate((el) => ({ scroll: el.scrollHeight, shown: el.clientHeight }));
+  expect(sizes.scroll).toBeGreaterThan(sizes.shown);
+  expect(sizes.shown).toBe(400 - 34 - 1);
+  const head = await boxOf(list(page).locator('.trail-head'));
+  await body.hover();
+  await page.mouse.wheel(0, 200);
+  await expect.poll(() => body.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
+  expect((await boxOf(list(page).locator('.trail-head'))).y).toBe(head.y);
+  expect((await boxOf(list(page))).height).toBe(400);
+});
+
+test('Tab reaches each entry\'s Send-to icon, between one entry and the next (F18)', async ({ page }) => {
+  await withTrail(page);
+  await trailButton(page).click();
+  const rows = entries(list(page));
+  await expect(rows.first().locator('.trail-open')).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(rows.first().locator('.trail-send')).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(rows.nth(1).locator('.trail-open')).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(rows.nth(1).locator('.trail-send')).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(send(page)).toBeVisible();
+});
+
+test('a redraw while the list is open keeps the focus on the same entry, on its row or its Send icon; if it is gone, on the newest (F18)', async ({ page }) => {
+  const words = await openWords(page, 5);
+  await closeChip(page, words[0]);
+  await closeChip(page, words[1]);
+  await trailButton(page).click();
+  const rows = entries(list(page));
+  await page.keyboard.press('ArrowDown');
+  await expect(rows.nth(1).locator('.trail-open')).toBeFocused();
+  await closeChipInPage(page, words[4]);
+  await expect.poll(() => names(list(page))).toEqual([words[4], words[1], words[0]]);
+  await expect(rows.nth(2).locator('.trail-open'), 'the same entry, now third').toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(rows.nth(2).locator('.trail-send')).toBeFocused();
+  await closeChipInPage(page, words[3]);
+  await expect.poll(() => names(list(page))).toEqual([words[3], words[4], words[1], words[0]]);
+  await expect(rows.nth(3).locator('.trail-send'), 'the same icon, now fourth').toBeFocused();
+  // the entry that has the focus is reopened (and so gone from the list): the focus goes to the newest
+  await page.keyboard.press('Home');
+  await expect(rows.first().locator('.trail-open')).toBeFocused();
+  await page.keyboard.press('ControlOrMeta+Shift+T');
+  await expect.poll(() => names(list(page))).toEqual([words[4], words[1], words[0]]);
+  await expect(rows.first().locator('.trail-open')).toBeFocused();
+});
+
+test('Send to across a redraw: the picture stays with its entry and Esc returns the focus to that entry\'s new icon; if the entry is gone, the picture closes (F18)', async ({ page }) => {
+  const words = await openWords(page, 4);
+  await closeChip(page, words[0]);
+  await closeChip(page, words[1]);
+  await trailButton(page).click();
+  await entries(list(page)).first().locator('.trail-send').click();
+  await expect(send(page)).toBeVisible();
+  await closeChipInPage(page, words[3]);
+  await expect.poll(() => names(list(page))).toEqual([words[3], words[1], words[0]]);
+  await expect(send(page)).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(send(page)).toBeHidden();
+  await expect(list(page)).toBeVisible();
+  await expect(entries(list(page)).nth(1).locator('.trail-send'), 'the icon of the rebuilt row').toBeFocused();
+
+  // the entry the picture belongs to is reopened by Ctrl+Shift+T: it is gone, and so is the picture; the list stays
+  await entries(list(page)).first().locator('.trail-send').click();
+  await expect(send(page)).toBeVisible();
+  await page.keyboard.press('ControlOrMeta+Shift+T');
+  await expect.poll(() => names(list(page))).toEqual([words[1], words[0]]);
+  await expect(send(page)).toBeHidden();
+  await expect(list(page)).toBeVisible();
+});
+
+test('a Send to pick that cannot land changes nothing: the picture closes, the entry stays listed and its icon has the focus (F18)', async ({ page }) => {
+  const words = await openWords(page, 2);
+  await closeChip(page, words[0]);
+  await trailButton(page).click();
+  await entries(list(page)).first().locator('.trail-send').click();
+  await expect(send(page)).toBeVisible();
+  // the entry pane closes under the open picture, so the place the picture names is gone
+  await entryPane(page).locator('[data-close-pane]').evaluate((el) => (el as HTMLElement).click());
+  await expect.poll(() => names(list(page))).toEqual([words[1], words[0]]);
+  await expect(panes(page)).toHaveCount(1);
+  await sendZone(page, `Below ${words[1]}`).click();
+  await expect(send(page)).toBeHidden();
+  await expect(list(page)).toBeVisible();
+  expect(await names(list(page))).toEqual([words[1], words[0]]);
+  await expect(panes(page)).toHaveCount(1);
+  await expect(entries(list(page)).nth(1).locator('.trail-send')).toBeFocused();
+});
+
+test('the trail is not an app: a link or a dragged list item that names it opens nothing (F19, F20)', async ({ page }) => {
+  const reading = page.locator('.tab-content.front');
+  await reading.evaluate((el) => {
+    const link = document.createElement('a');
+    link.href = '#';
+    link.id = 'trail-link';
+    link.dataset.app = 'trail';
+    link.dataset.place = '';
+    link.textContent = 'a made-up link to the trail';
+    const item = document.createElement('span');
+    item.id = 'trail-item';
+    item.setAttribute('data-drag-app', 'trail');
+    item.setAttribute('data-drag-place', '');
+    item.textContent = 'a made-up item that opens the trail';
+    el.prepend(link, item);
+  });
+  await page.locator('#trail-link').click();
+  await expect(page.locator('.tab-content')).toHaveCount(1);
+  await carry(page, await centre(page.locator('#trail-item')), { x: 700, y: 500 });
+  await expect(dragName(page)).toHaveCount(0);
+  await page.mouse.up();
+  await expect(page.locator('.tab-content')).toHaveCount(1);
+  await expect(panes(page)).toHaveCount(1);
+});
+
+test('the trail tab\'s heading is for a screen reader only: it is a heading, and not drawn (F19)', async ({ page }) => {
+  await withTrail(page);
+  await trailButton(page).click();
+  await list(page).locator('.trail-astab').click();
+  const tab = page.locator('.tab-content[data-app="trail"]');
+  const heading = tab.getByRole('heading', { name: 'Trail' });
+  await expect(heading).toHaveCount(1);
+  const box = await boxOf(heading);
+  expect([box.width, box.height]).toEqual([1, 1]);
+});

@@ -162,4 +162,6 @@ button { font: inherit; color: inherit; }
 .trail-open:focus-visible, .trail .ib:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .trail-empty { margin: 0; padding: var(--space-3); color: var(--muted); font: var(--type-small); }
 .trail-send { margin-left: 0; }
+/* seen by a screen reader only: the trail's tab already says Trail on its chip */
+.sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 .trail-tab .trail-entries { margin: 0 calc(var(--space-5) * -1); }
