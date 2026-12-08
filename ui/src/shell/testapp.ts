@@ -45,7 +45,11 @@ function links(seed: string, into: HTMLElement): void {
 function goTo(app: AppId, places: string[], into: HTMLElement, host: TabHost): void {
   const nav = make('nav', 'goto', { 'aria-label': 'Go to' });
   nav.append(make('span', 'kind', {}, 'Go to'));
-  for (const place of places) nav.append(make('a', '', { href: '#', 'data-go': place }, place));
+  for (const place of places) {
+    const link = make('a', '', { href: '#', 'data-go': place }, place);
+    host.draggable(link, { app, place });
+    nav.append(link);
+  }
   nav.addEventListener('click', (e) => {
     const a = e.target instanceof Element ? e.target.closest<HTMLAnchorElement>('a[data-go]') : null;
     if (!a) return;

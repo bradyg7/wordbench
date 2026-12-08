@@ -5,12 +5,14 @@
 import { endsLayer, make } from './dom';
 import { sendPlace } from './sendplan';
 import type { SendPicture } from './sendplan';
-import type { Drop, Rect } from './workspace';
+import type { Drop, Rect, Size } from './workspace';
 
 export interface SendRequest {
   /** The icon the picture opens under, and gets the focus back on Esc. */
   icon: HTMLElement;
   picture: SendPicture;
+  /** Where the picture opens, when it is not under the icon (a trail entry's opens beside its list): its size and the window's. */
+  place?(picture: Size, window: Size): { x: number; y: number };
   onPick(drop: Drop): void;
 }
 
@@ -50,7 +52,9 @@ export function showSend(request: SendRequest): void {
   element.append(box);
   element.style.visibility = 'hidden';
   document.body.append(element);
-  const at = sendPlace(request.icon.getBoundingClientRect(), { width: element.offsetWidth, height: element.offsetHeight }, { width: innerWidth, height: innerHeight });
+  const own = { width: element.offsetWidth, height: element.offsetHeight };
+  const win = { width: innerWidth, height: innerHeight };
+  const at = request.place ? request.place(own, win) : sendPlace(request.icon.getBoundingClientRect(), own, win);
   element.style.left = `${at.x}px`;
   element.style.top = `${at.y}px`;
   element.style.visibility = '';

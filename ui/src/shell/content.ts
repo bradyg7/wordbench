@@ -18,6 +18,11 @@ export interface Openable { app: AppId; place: string }
 /** What the shell hands an app for one tab. */
 export interface TabHost {
   open(request: OpenRequest): void;
+  /**
+   * Marks an item of a list that opens a thing (the app and place it opens, F20): the shell makes it draggable into the grid,
+   * where it opens as a new tab. A click on it is still the app's own (a list's "Go to" goes in place).
+   */
+  draggable(item: HTMLElement, opens: Openable): void;
 }
 
 export interface App {

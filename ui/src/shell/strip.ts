@@ -1,10 +1,10 @@
 // The strip: the apps on the window's edge, and the small menu a right-click on one opens.
 import type { App } from './content';
 import { icon, make } from './dom';
-import { PLUS } from './icons';
+import { PLUS, TRAIL_ICON } from './icons';
 import type { Workspace } from './workspace';
 
-export function mountStrip(strip: HTMLElement, menuParent: HTMLElement, apps: App[], workspace: Workspace): void {
+export function mountStrip(strip: HTMLElement, menuParent: HTMLElement, apps: App[], workspace: Workspace, onTrail: (button: HTMLElement) => void): void {
   let menu: HTMLElement | null = null;
   const closeMenu = () => { menu?.remove(); menu = null; };
 
@@ -30,6 +30,12 @@ export function mountStrip(strip: HTMLElement, menuParent: HTMLElement, apps: Ap
     button.addEventListener('contextmenu', (e) => { e.preventDefault(); showMenu(app, e.clientX, e.clientY); });
     strip.append(button);
   }
+
+  // the trail is not an app with places, so it has no menu of its own: a right-click does nothing (the browser's menu shows)
+  const trail = make('button', 'app', { type: 'button', 'aria-label': 'Trail', title: 'Trail', 'aria-expanded': 'false', 'aria-haspopup': 'dialog', 'data-trail-button': '' });
+  trail.innerHTML = TRAIL_ICON;
+  trail.addEventListener('click', () => onTrail(trail));
+  strip.append(trail);
 
   document.addEventListener('pointerdown', (e) => {
     if (menu && !(e.target instanceof Node && menu.contains(e.target))) closeMenu();

@@ -1407,3 +1407,206 @@ test('after Close all, a later tab joins the pane the first made; it does not us
   assert.equal(ws.reopen(), b);
   assert.deepEqual(panes(ws).map(places), [['r1'], ['Index', 'baro'], ['lumi']], 'beside the focused pane, to its right');
 });
+
+// ---- S7: the trail (F18, F19, F20) ----
+
+test('the closed list is every closed tab, newest first, and a pane closed whole lists each of its tabs (F18)', () => {
+  const { ws, a, b, c, middle } = threePanes();
+  assert.deepEqual(ws.closedList(), [], 'nothing closed yet');
+  ws.close(c);
+  assert.deepEqual(ws.closedList(), [{ tab: c, app: 'entry', place: 'tesi' }]);
+  ws.closePane(middle);
+  assert.deepEqual(ws.closedList().map((e) => e.place), ['baro', 'lumi', 'tesi'], 'the pane\'s tabs first tab first, then the one closed before');
+  assert.equal(ws.reopen(), a);
+  assert.deepEqual(ws.closedList().map((e) => e.tab), [b, c]);
+});
+
+test('reopening a given entry puts it back where it was, in front, at its spot, with its steps and origin, and it leaves the list (F18)', () => {
+  const { ws, first } = start();
+  const a = ws.openBeside(first, entry('baro'));
+  const b = ws.openAfter(a, entry('lumi'));
+  const c = ws.openAfter(b, entry('tesi'));
+  ws.go(b, 'lumi2');
+  ws.setSpot(b, 215);
+  ws.close(b);
+  ws.close(c);
+  assert.equal(ws.reopenTab(b), b, 'the older entry, not the newest');
+  const pane = paneOf(ws, a);
+  assert.deepEqual(pane.tabs.map((t) => t.id), [a, b]);
+  const back = pane.tabs[1];
+  assert.deepEqual([back.front, back.spot, back.cameFrom, back.back], [true, 215, a, { place: 'lumi', spot: 0 }]);
+  assert.equal(pane.focused, true);
+  assert.deepEqual(ws.closedList().map((e) => e.tab), [c], 'the newest is still there');
+  assert.equal(ws.reopen(), c, 'Ctrl+Shift+T still takes the newest');
+});
+
+test('reopening a given entry tells the window once and ends full screen; one that is not in the list changes nothing and tells nobody (F18)', () => {
+  const { ws, first } = start();
+  const a = ws.openBeside(first, entry('baro'));
+  const b = ws.openAfter(a, entry('lumi'));
+  ws.close(b);
+  ws.full(first);
+  let told = 0;
+  ws.subscribe(() => told++);
+  assert.equal(ws.reopenTab(99), null, 'never closed');
+  assert.equal(ws.reopenTab(a), null, 'open, not closed');
+  assert.equal(told, 0);
+  assert.equal(ws.fullScreen(), first, 'full screen stays when nothing was reopened');
+  assert.equal(ws.reopenTab(b), b);
+  assert.equal(told, 1);
+  assert.equal(ws.fullScreen(), null);
+});
+
+test('an entry whose pane is gone comes back as a new pane on its old side; if its neighbour is gone too, beside the focused pane (F18)', () => {
+  const { ws, first } = start();
+  const e = ws.openBeside(first, entry('baro'));
+  const n = ws.openFromStrip(notes());
+  ws.close(e);
+  ws.close(n);
+  assert.deepEqual(panes(ws).map(places), [['r1']]);
+  assert.equal(ws.reopenTab(e), e, 'the older entry first: its pane is made again, beside the reader');
+  assert.deepEqual(panes(ws).map(places), [['r1'], ['baro']]);
+  assert.equal(ws.reopenTab(n), n);
+  assert.deepEqual(panes(ws).map(places), [['r1'], ['Index'], ['baro']], 'the same side of the same neighbour, so right next to it');
+});
+
+test('a closed entry dropped on a place comes back there as that drop would make it: a pane edge, a row, a window side, a layout box (F18)', () => {
+  const { ws, first } = start();
+  const e = ws.openBeside(first, entry('baro'));
+  ws.go(e, 'baro2');
+  ws.setSpot(e, 90);
+  ws.close(e);
+  const left = idOf(ws, first);
+  assert.equal(ws.drop({ kind: 'closed', tab: e }, { kind: 'edge', pane: left, side: 'bottom' }, SIZE), true);
+  assert.deepEqual(panes(ws).map(places), [['r1'], ['baro2']], 'below the reader: a column of two');
+  const placed = paneOf(ws, e);
+  assert.equal(placed.rect.y > 0, true, 'below, not beside');
+  assert.deepEqual([placed.tabs[0].front, placed.tabs[0].spot, placed.tabs[0].cameFrom, placed.focused], [true, 90, first, true]);
+  assert.deepEqual(ws.closedList(), [], 'the entry left the list');
+  ws.close(e);
+  assert.equal(ws.drop({ kind: 'closed', tab: e }, { kind: 'row', pane: left, index: 0 }, SIZE), true);
+  assert.deepEqual(panes(ws).map(places), [['baro2', 'r1']], 'in the reader\'s row, before its chip');
+  ws.close(e);
+  assert.equal(ws.drop({ kind: 'closed', tab: e }, { kind: 'window', side: 'left' }, SIZE), true);
+  assert.deepEqual(panes(ws).map(places), [['baro2'], ['r1']], 'a new column across the whole window');
+  ws.close(e);
+  assert.equal(ws.drop({ kind: 'closed', tab: e }, { kind: 'layout', layout: 'halves', box: 1 }, SIZE), true);
+  assert.deepEqual(panes(ws).map(places), [['r1'], ['baro2']], 'the second box of halves');
+  assert.equal(paneOf(ws, e).focused, true);
+});
+
+test('a closed entry dropped on a body joins that pane\'s tabs in front, and on an edge too small to split it joins them too (F18, F8)', () => {
+  const { ws, first } = start();
+  const e = ws.openBeside(first, entry('baro'));
+  ws.close(e);
+  assert.equal(ws.drop({ kind: 'closed', tab: e }, { kind: 'body', pane: idOf(ws, first) }, SIZE), true);
+  assert.deepEqual(panes(ws).map(places), [['r1', 'baro']]);
+  assert.equal(frontOf(panes(ws)[0]), 'baro');
+  ws.close(e);
+  const tiny = { width: 300, height: 600 };
+  assert.equal(ws.drop({ kind: 'closed', tab: e }, { kind: 'edge', pane: idOf(ws, first), side: 'right' }, tiny), true);
+  assert.deepEqual(panes(ws).map(places), [['r1', 'baro']], 'a split would leave a pane under 170 px wide');
+});
+
+test('a closed entry dropped on nothing it can land on keeps its place in the list, and a drop ends full screen (F18)', () => {
+  const { ws, first } = start();
+  const e = ws.openBeside(first, entry('baro'));
+  const n = ws.openFromStrip(notes());
+  ws.close(e);
+  assert.equal(ws.drop({ kind: 'closed', tab: e }, { kind: 'body', pane: 99 }, SIZE), false, 'no such pane');
+  assert.equal(ws.drop({ kind: 'closed', tab: 99 }, { kind: 'body', pane: idOf(ws, first) }, SIZE), false, 'no such entry');
+  assert.equal(ws.drop({ kind: 'closed', tab: e }, { kind: 'layout', layout: 'halves', box: 7 }, SIZE), false, 'no such box');
+  assert.deepEqual(ws.closedList().map((x) => x.tab), [e]);
+  ws.full(n);
+  assert.equal(ws.drop({ kind: 'closed', tab: e }, { kind: 'body', pane: idOf(ws, n) }, SIZE), true);
+  assert.equal(ws.fullScreen(), null);
+});
+
+test('previewing a closed entry\'s move shows where it lands and changes nothing: the list, the tabs and the arrangement stay (F18)', () => {
+  const { ws, first } = start();
+  const e = ws.openBeside(first, entry('baro'));
+  ws.close(e);
+  let told = 0;
+  ws.subscribe(() => told++);
+  const before = JSON.stringify(panes(ws));
+  const shown = ws.preview({ kind: 'closed', tab: e }, { kind: 'edge', pane: idOf(ws, first), side: 'right' }, SIZE);
+  assert.ok(shown);
+  assert.equal(shown.landing.kind, 'pane');
+  assert.deepEqual(shown.panes.map(places), [['r1'], ['baro']], 'what is shown is what lands');
+  assert.equal(JSON.stringify(panes(ws)), before);
+  assert.deepEqual(ws.closedList().map((x) => x.tab), [e]);
+  assert.equal(told, 0);
+  assert.equal(ws.preview({ kind: 'closed', tab: e }, { kind: 'body', pane: 99 }, SIZE), null);
+  assert.deepEqual(ws.layouts({ kind: 'closed', tab: e }, SIZE), ['halves', 'thirds', 'wide', 'stack', 'quarters']);
+  assert.deepEqual(ws.windowSides({ kind: 'closed', tab: e }, SIZE), ['left', 'right', 'top', 'bottom']);
+  assert.equal(ws.drop({ kind: 'closed', tab: e }, { kind: 'edge', pane: idOf(ws, first), side: 'right' }, SIZE), true);
+  assert.deepEqual(panes(ws).map(places), [['r1'], ['baro']]);
+});
+
+test('a new tab dragged from a list opens where it lands, at the top, with its origin; a preview makes no tab (F20)', () => {
+  const { ws, first } = start();
+  const left = idOf(ws, first);
+  ws.setSpot(first, 300);
+  const moving = { kind: 'new' as const, spec: reader('Tavish 2:1'), from: first };
+  const shown = ws.preview(moving, { kind: 'edge', pane: left, side: 'right' }, SIZE);
+  assert.deepEqual(shown?.panes.map(places), [['r1'], ['Tavish 2:1']]);
+  assert.deepEqual(panes(ws).map(places), [['r1']], 'nothing was made');
+  assert.equal(ws.drop(moving, { kind: 'edge', pane: left, side: 'right' }, SIZE), true);
+  const [one, two] = panes(ws);
+  assert.deepEqual([places(one), places(two)], [['r1'], ['Tavish 2:1']]);
+  const made = two.tabs[0];
+  assert.deepEqual([made.spot, made.cameFrom, made.front, two.focused], [0, first, true, true]);
+  assert.equal(one.tabs[0].spot, 300, 'the tab it came from is as it was');
+  assert.equal(ws.drop({ kind: 'new', spec: reader('x'), from: 99 }, { kind: 'body', pane: left }, SIZE), false, 'its origin is not open');
+  assert.equal(ws.drop(moving, { kind: 'body', pane: 99 }, SIZE), false, 'no such pane');
+  assert.equal(ws.drop(moving, { kind: 'layout', layout: 'halves', box: 9 }, SIZE), false, 'no such box');
+  assert.equal(panes(ws).length, 2);
+  assert.equal(ws.drop(moving, { kind: 'body', pane: left }, SIZE), true);
+  assert.deepEqual(places(panes(ws)[0]), ['r1', 'Tavish 2:1']);
+  assert.equal(ws.drop(moving, { kind: 'window', side: 'bottom' }, SIZE), true);
+  assert.equal(panes(ws).length, 3);
+});
+
+test('a new tab dropped on a layout box takes the box, and one dropped on a row lands at that spot (F20)', () => {
+  const { ws, first } = start();
+  const e = ws.openAfter(first, entry('baro'));
+  assert.equal(ws.drop({ kind: 'new', spec: reader('Quill 5:6'), from: first }, { kind: 'layout', layout: 'halves', box: 0 }, SIZE), true);
+  assert.deepEqual(panes(ws).map(places), [['Quill 5:6'], ['r1', 'baro']]);
+  assert.equal(ws.drop({ kind: 'new', spec: entry('dorlu'), from: e }, { kind: 'row', pane: idOf(ws, first), index: 1 }, SIZE), true);
+  assert.deepEqual(places(paneOf(ws, first)), ['r1', 'dorlu', 'baro']);
+});
+
+test('the trail opens as a tab just after the focused pane\'s front tab, in front; a second time brings that tab forward where it is (F19)', () => {
+  const { ws, first } = start();
+  const e = ws.openBeside(first, entry('baro'));
+  ws.openAfter(e, entry('lumi'));
+  ws.front(e);
+  ws.focus(idOf(ws, first));
+  const t = ws.openTrail();
+  assert.deepEqual(panes(ws).map(places), [['r1', ''], ['baro', 'lumi']], 'the reader\'s pane is focused: after its front tab');
+  assert.equal(paneOf(ws, t).tabs.find((x) => x.id === t)?.app, 'trail');
+  assert.equal(frontOf(paneOf(ws, t)), '');
+  ws.front(e);
+  assert.equal(ws.openTrail(), t, 'the same tab, not another');
+  assert.deepEqual(panes(ws).map(places), [['r1', ''], ['baro', 'lumi']], 'where it is');
+  assert.equal(paneOf(ws, t).focused, true);
+  assert.equal(frontOf(paneOf(ws, t)), '');
+  assert.equal(ws.close(t), true);
+  assert.equal(ws.closedList()[0].app, 'trail', 'it closes and reopens as any tab');
+  assert.equal(ws.reopen(), t);
+});
+
+test('opening the trail tells the window once and ends full screen; bringing an open one forward does too (F19)', () => {
+  const { ws, first } = start();
+  const e = ws.openBeside(first, entry('baro'));
+  ws.full(e);
+  let told = 0;
+  ws.subscribe(() => told++);
+  ws.openTrail();
+  assert.equal(told, 1);
+  assert.equal(ws.fullScreen(), null);
+  ws.front(first);
+  told = 0;
+  ws.openTrail();
+  assert.equal(told, 1);
+});

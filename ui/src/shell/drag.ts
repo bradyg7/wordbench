@@ -13,7 +13,7 @@ import type { Aim } from './drop';
 import { layoutBoxAt, layoutsPicture } from './layoutpicture';
 import type { Picture } from './layoutpicture';
 import type { PaneBox } from './drop';
-import { LAYOUT_NAMES, LAYOUTS } from './workspace';
+import { APP_IDS, LAYOUT_NAMES, LAYOUTS, NO_PANE } from './workspace';
 import type { Drop, LayoutDrop, LayoutName, Moving, PaneId, Preview, Side, Size, TabId, Workspace } from './workspace';
 
 /** A press on a grip or a chip becomes a drag only after the pointer moves this far (px), so a click still clicks. */
@@ -44,6 +44,10 @@ export interface DragView {
   reorder(kind: HoldKind, tab: TabId, index: number): void;
   /** Closes the tab list. */
   closeList(): void;
+  /** A drag has started (the layouts and the panes are measured after this): the trail's list fades for a closed entry. */
+  began(moving: Moving): void;
+  /** The drag is over: `landed` when the drop made the move. */
+  ended(moving: Moving, landed: boolean): void;
   size(): Size;
   /** Where each pane, its row and its chips are now, in the grid's own coordinates. */
   boxes(): PaneBox[];
@@ -93,6 +97,9 @@ export function mountDrag(grid: HTMLElement, workspace: Workspace, view: DragVie
 
   const begin = (from: Press, e: PointerEvent) => {
     press = null;
+    // something dragged in from outside the grid needs the whole grid in reach, so full screen ends first (S7)
+    if (from.moving.kind === 'closed' || from.moving.kind === 'new') workspace.leaveFull();
+    view.began(from.moving);
     const size = view.size();
     drag = {
       pointer: from.pointer, moving: from.moving, pane: from.pane, boxes: view.boxes(), size,
@@ -186,7 +193,8 @@ export function mountDrag(grid: HTMLElement, workspace: Workspace, view: DragVie
     if (drop) view.settle(done.moving);
     view.show(null, null);
     view.freeze(false);
-    if (drop) workspace.drop(done.moving, drop, done.size);
+    const landed = drop ? workspace.drop(done.moving, drop, done.size) : false;
+    view.ended(done.moving, landed);
     view.redraw();
     justDragged = armClick;
   };
@@ -222,11 +230,22 @@ export function mountDrag(grid: HTMLElement, workspace: Workspace, view: DragVie
       view.freeze(true);
       return;
     }
+    // an entry of the trail, or an item of a list that opens a thing: pressed and moved, it is dragged into the grid (S7)
+    const entry = e.target.closest<HTMLElement>('[data-entry]');
+    const item = e.target.closest<HTMLElement>('[data-drag-app]');
+    const from = { pointer: e.pointerId, x: e.clientX, y: e.clientY, pane: NO_PANE, row: null, kind: 'row' as const };
+    if (entry) { press = { ...from, moving: { kind: 'closed', tab: Number(entry.dataset.entry) } }; return; }
+    const app = APP_IDS.find((candidate) => candidate === item?.dataset.dragApp);
+    const origin = item?.closest<HTMLElement>('.tab-content');
+    if (item && app && origin) {
+      press = { ...from, moving: { kind: 'new', spec: { app, place: item.dataset.dragPlace ?? '' }, from: Number(origin.dataset.tab) } };
+      return;
+    }
     const pane = e.target.closest<HTMLElement>('[data-pane]');
     if (!pane) return;
     const id = Number(pane.dataset.pane);
     const chip = e.target.closest<HTMLElement>('.chip-name');
-    const item = e.target.closest<HTMLElement>('.tab-item');
+    const listed = e.target.closest<HTMLElement>('.tab-item');
     const at = { pointer: e.pointerId, x: e.clientX, y: e.clientY, pane: id };
     if (e.target.closest('.grip')) {
       e.preventDefault();
@@ -234,9 +253,9 @@ export function mountDrag(grid: HTMLElement, workspace: Workspace, view: DragVie
     } else if (chip) {
       const moving: Moving = { kind: 'tab', tab: Number(chip.dataset.front) };
       press = { ...at, moving, row: pane.querySelector<HTMLElement>('.row'), kind: 'row' };
-    } else if (item) {
-      const moving: Moving = { kind: 'tab', tab: Number(item.dataset.item) };
-      press = { ...at, moving, row: item.closest<HTMLElement>('.tab-list'), kind: 'list' };
+    } else if (listed) {
+      const moving: Moving = { kind: 'tab', tab: Number(listed.dataset.item) };
+      press = { ...at, moving, row: listed.closest<HTMLElement>('.tab-list'), kind: 'list' };
     }
   });
 
@@ -268,6 +287,8 @@ export function mountDrag(grid: HTMLElement, workspace: Workspace, view: DragVie
     else if (e.key === 'Escape' && drag) { e.preventDefault(); finish(false, true); }
     else justDragged = false;
   });
+  // a drag that removed the element it began on (a trail entry) is followed by no click at all, so the next press, anywhere, is a new one
+  document.addEventListener('pointerdown', () => { justDragged = false; }, true);
   // the click that follows a drag is not a click on whatever the pointer is over
   document.addEventListener('click', (e) => {
     if (!justDragged) return;
