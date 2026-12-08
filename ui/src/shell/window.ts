@@ -39,7 +39,6 @@ interface PaneEls {
   forwardButton: HTMLButtonElement;
   sendButton: HTMLButtonElement;
   sendShown: boolean;
-  /** Full screen's icon: shown with Send to, and named for what a click does (start, or back). */
   fullButton: HTMLButtonElement;
   fullKey: string;
   /** Whether the full-screen icon, and the row's tight spacing, are drawn now (the row's plan, from rowplan.ts). */
@@ -48,7 +47,6 @@ interface PaneEls {
   /** The pane's ✕, not shown on the pane that holds the last reader. */
   closeButton: HTMLButtonElement;
   closeShown: boolean;
-  /** Whether this pane is the one filling the window. */
   full: boolean;
   stage: HTMLElement;
   chipEls: Map<TabId, ChipEls>;
@@ -181,7 +179,7 @@ export function mountWindow(root: HTMLElement, apps: App[], workspace: Workspace
 
   // ---- closing a pane (F17): a pane of one tab closes at once, a pane of several asks first ----
 
-  /** Every tab goes to the closed list, spots read first; then the pane that has the focus now has it in the window too. */
+  /** Spots are read before the tabs go, since a closed tab is reopened at its spot; the neighbour that took the focus gets the window's focus too. */
   const closePaneNow = (view: PaneView) => {
     for (const tab of view.tabs) flushSpot(tab.id);
     workspace.closePane(view.id);
@@ -464,7 +462,7 @@ export function mountWindow(root: HTMLElement, apps: App[], workspace: Workspace
         drawn.fullButton.setAttribute('aria-label', name);
       }
       if (drawn.closeShown !== view.closable) { drawn.closeButton.hidden = !view.closable; drawn.closeShown = view.closable; }
-      // the full-screen pane's row is its own slim one (CSS), as wide as the grid
+      // in full screen the row is as wide as the grid, so rowplan's narrow-pane answer would be wrong for it
       const plan = isFull
         ? { sendTo: canSend, fullScreen: canSend, tight: false }
         : planRow({

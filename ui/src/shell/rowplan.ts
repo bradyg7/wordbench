@@ -3,17 +3,12 @@
 // (both stay reachable: Send to by dragging the grip, full screen by Ctrl+Enter), and below that the row goes tight (no gaps, no
 // padding). No page: plain TypeScript with erasable syntax, so the unit tests run it with `node --experimental-strip-types`.
 
-/** What the row needs to decide, in px and counts. */
 export interface RowNeeds {
-  /** The pane's width. */
   width: number;
   /** Whether the pane holds several tabs, so its count may show (it and the chips keep their room whether or not the count shows right now, so the answer never flips with it). */
   count: boolean;
-  /** How many of ←, → and ↖ the row shows. */
   steps: number;
-  /** Whether the pane's ✕ shows. */
   closable: boolean;
-  /** The icons that are wanted (there is another pane to send to, or to cover). */
   sendTo: boolean;
   fullScreen: boolean;
 }
@@ -21,14 +16,16 @@ export interface RowNeeds {
 export interface RowPlan {
   sendTo: boolean;
   fullScreen: boolean;
-  /** Whether the row drops its gaps and padding to make room. */
   tight: boolean;
 }
 
+// These numbers mirror shell.css, which draws the row: ICON is the 24 px of `.grip`, `.ib`, `.chip-x` and `.count`'s min-width; NORMAL is
+// `.row`'s gap and padding (var(--space-1)) and the count's usual width; TIGHT is `.pane.tight` (no gap or padding, the count's 2 px
+// padding). Change one side and the other must follow, or an icon is cut off or room is wasted.
 const ICON = 24;
 const NORMAL = { gap: 4, padding: 4, count: 40 };
 const TIGHT = { gap: 0, padding: 0, count: 28 };
-/** What the chips' box keeps while the pane holds several tabs: a chip's name and its ✕, so a chip can still be pressed and dragged. */
+/** Mirrors `.chip-name`'s min-width (24 px) and `.chip-x` (24 px) in shell.css: the least a chip needs to be pressed and dragged. */
 const CHIPS = 48;
 
 /** The width the row needs: its padding, its items (the grip, the chips' box, which has room of its own only in a pane of several tabs, and the rest) and the gaps between them. */
@@ -38,7 +35,7 @@ const needed = (spacing: typeof NORMAL, needs: RowNeeds, icons: number): number 
   return 2 * spacing.padding + widths + (items - 1) * spacing.gap;
 };
 
-/** The richest row that fits: all the wanted icons, then without Send to, then without either; each first with normal spacing, then tight. */
+/** Send to goes before full screen because dragging the grip still reaches Send to's places, while full screen has only the icon and Ctrl+Enter; spacing tightens only after the icons would be dropped at normal spacing. */
 export function planRow(needs: RowNeeds): RowPlan {
   const tries: Pick<RowPlan, 'sendTo' | 'fullScreen'>[] = [
     { sendTo: needs.sendTo, fullScreen: needs.fullScreen },

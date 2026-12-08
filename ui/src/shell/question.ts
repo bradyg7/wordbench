@@ -12,7 +12,6 @@ export interface AskRequest {
   paneId: PaneId;
   /** The pane the box opens in; it is drawn inside this element and never past its edges. */
   pane: HTMLElement;
-  /** The pane's row, whose bottom edge the box sits against. */
   row: HTMLElement;
   /** The pane's ✕: it gets the focus back on Esc and Cancel. */
   close: HTMLElement;
@@ -23,7 +22,6 @@ export interface AskRequest {
 }
 
 export interface Question {
-  /** Starts listening to the document. */
   mount(): void;
   show(request: AskRequest): void;
   close(restoreFocus?: boolean): void;
@@ -42,7 +40,7 @@ export function createQuestion(): Question {
     if (restoreFocus) request.close.focus({ preventScroll: true });
   };
 
-  /** Puts the box where listplan.ts says: measured at its own height first, then cut to the pane's body. */
+  // measured at its own height first, since only the browser knows how tall the words and the tick box are
   const place = (element: HTMLElement, request: AskRequest) => {
     element.style.height = 'auto';
     const content = element.scrollHeight;

@@ -9,7 +9,6 @@ export interface ShellSettings {
 
 export const defaultSettings = (): ShellSettings => ({ askBeforeClosingPane: true });
 
-/** A pane of one tab closes at once; a pane of several asks, until the person turned asking off. */
 export const asksFirst = (tabs: number, asking: boolean): boolean => asking && tabs > 1;
 
 export type Answer = 'close' | 'cancel';

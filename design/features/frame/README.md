@@ -374,7 +374,8 @@ Written as the grilling answers them, newest last.
   come back. The tab's text is the same element in full screen and after, at its own spot, and reflows once each way.
   The full-screen tab has the focus while full; afterwards its pane is focused, as before.
 - **Esc's order:** an open menu, list, picture or question (and a drag) takes Esc first, as now; only an Esc with none
-  open ends full screen.
+  open ends full screen. Ctrl+Enter (⌘+Enter) with one of them open closes it first, picking nothing, then starts or ends
+  full screen as usual (the lead, 2026-12-07).
 - **What ends it first (Q12's rule, made general):** anything that opens a tab or changes the arrangement ends full
   screen first, then happens as usual: an app clicked in the strip (F6) or its "New one", Ctrl+Shift+T, a word or
   link followed from the tab (beside, a new tab, a new pane, from a click or the right-click menu). Going in place

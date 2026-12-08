@@ -17,6 +17,7 @@ button { font: inherit; color: inherit; }
 .pane { position: absolute; display: flex; flex-direction: column; overflow: hidden; background: var(--surface); }
 .pane.focus .row { background: var(--accent-soft); }
 
+/* rowplan.ts mirrors this row's gap and padding and the 24 px of every icon below. */
 .row { flex: 0 0 34px; display: flex; align-items: center; gap: var(--space-1); padding: 0 var(--space-1); border-bottom: 1px solid var(--line); background: var(--sunken); min-width: 0; }
 .grip { flex: 0 0 24px; height: 24px; display: grid; place-items: center; color: var(--muted); cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
 .grip:hover { color: var(--fg); }
@@ -142,6 +143,6 @@ button { font: inherit; color: inherit; }
 .ask-buttons button:hover { background: var(--accent-soft); }
 .ask-yes { border-color: var(--accent); }
 .ask button:focus-visible, .ask input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-/* In a pane too narrow for its icons (rowplan.ts) the icons touch, each still 24 px, so the grip, count, steps and ✕ stay inside it. */
+/* rowplan.ts mirrors these sizes: 24 px icons, `.row`'s 4 px gap and padding (var(--space-1)), a chip's 24 + 24 px, the count's width; change one side and the other must follow. A pane too narrow for its icons goes tight: no gap or padding, each icon still 24 px. */
 .pane.tight .row { gap: 0; padding: 0; }
 .pane.tight .count { padding: 0 2px; }
