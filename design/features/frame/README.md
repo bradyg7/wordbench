@@ -461,6 +461,51 @@ Written as the grilling answers them, newest last.
   Send to's arrows (S9, F25). **`wb` and on disk:** none in S7; S9's `tab reopen` takes the newest entry (Q55 has no
   line for a given one); S8 keeps the closed list with the arrangement.
 
+### S8 build calls (the lead, 2026-12-08)
+
+- **Where it is kept (F23, Q47):** in the window's own storage (`localStorage`, one key, `wb.shell.arrangement`), as
+  the old window keeps its panes (`ui/src/dock.ts`). In the installed app that is the app's own data folder on this
+  computer (WebView2's), never the study folder, so nothing is synced, backed up with the study or seen by `wb study
+  check`. It is JSON with a version number (`version: 1`); a later change of form reads the old one.
+- **The seam (Seams, "Keeping the arrangement"):** a store is two calls, load (what was kept, or nothing) and save. Two
+  adapters: the real one over `localStorage`, and one in memory for the unit tests. The workspace gives what to keep
+  (a snapshot) and is made again from one; reading a snapshot back, and what it drops (below), is a small function in
+  plain TypeScript, unit-tested through the in-memory store and added to Stryker's list.
+- **What is kept:** the grid (its columns and rows and each one's share, so a window of another size keeps the
+  proportions; S3's smallest-pane rule bounds drops, not reopening); each pane's tabs in their order and which is in
+  front; which pane has the focus; each tab's app, place, spot, its ← and → steps (each with its spot) and its ↖ (the
+  tab it came from); which tab of each app was fronted last (F6's strip click); the pane beside each reader (F2); the
+  trail tab, as any tab; the closed list, whole and in its order, each entry with where it was (so Ctrl+Shift+T and the
+  trail list reopen it where it was after a restart too); and the shell's setting "Don't ask again"
+  (`askBeforeClosingPane`). No limit is put on any of them, as none is put in memory (Q19, Q27).
+- **What is not kept:** full screen (a moment, S6: the window reopens without it, the tab back in its pane); anything
+  open for a moment (a menu, a tab list, Send to's picture, "Close all?", the trail list) and a drag under way. The
+  layouts are not a state of their own: a layout picked is kept as the grid it made.
+- **When it is saved:** at once after every change the workspace tells of (`subscribe`) and after the setting changes;
+  a scroll spot, which tells nobody (`setSpot`), is saved about a second after scrolling stops; and everything is saved
+  when the page hides (`pagehide`, and `visibilitychange` to hidden), so closing the window keeps the last spots. A
+  save that the storage refuses (full, or switched off) leaves the window working as it is, keeps the last good copy,
+  and shows nothing (as `dock.ts`).
+- **Opening:** the shell loads the kept arrangement before it draws, and draws it once; nothing kept (the first run, or
+  a test's fresh context) opens one reader at its home, as now. What was kept but cannot be read (not JSON, an unknown
+  version, a grid that does not hold together, a pane with no tabs) is set aside whole: the window opens as on a first
+  run, and the next save replaces it.
+- **A kept tab whose app no longer exists** (not among the apps the shell is given, the trail apart) is dropped with
+  its steps, from the grid and from the closed list; a pane left with no tabs is removed and its neighbour takes the
+  space; a front tab or focus that pointed at it moves to the pane's first tab or the first pane; a ↖ that pointed at
+  it is dropped; the pane beside a reader that is gone is forgotten. If no reader is left, one opens at its home as a
+  new pane at the grid's left, in front and focused, so the window always keeps its reader (F17).
+- **A kept place that no longer exists** (a page deleted, say) is the app's to show: the shell keeps the place as it
+  was and the app draws it. The test app draws any place.
+- **`wb` and on disk:** on disk, the one key in the window's own storage above; the study folder is never written.
+  **`wb`:** none in S8 (the shell is hidden, Q54); S9's `window` prints the arrangement. The S6 spec that reloads to
+  turn "Don't ask again" back off changes: after S8 the setting survives a reload.
+- **Proven by:** unit tests through the in-memory store (save, then a new workspace from what was saved, `where()` the
+  same; each drop above); one spec, `frame-keep.spec.ts`, that arranges the window (several panes, a crowded pane with
+  its tabs reordered, ← → steps, a scrolled tab, a closed tab, "Don't ask again", full screen on), closes the page and
+  opens a new one in the same browser context, and sees it exactly as left (rects, tabs, front, focus, spots, steps,
+  the trail's list, the setting) with full screen ended.
+
 ### One pull request for the frame (the person, 2026-12-05)
 
 - No pull request per ticket. Each ticket is built, reviewed (`/code-review`, then the `reviewer` agent) and pushed on
