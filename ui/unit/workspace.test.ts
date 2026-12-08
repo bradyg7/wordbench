@@ -1556,6 +1556,7 @@ test('a new tab dragged from a list opens where it lands, at the top, with its o
   assert.deepEqual([places(one), places(two)], [['r1'], ['Tavish 2:1']]);
   const made = two.tabs[0];
   assert.deepEqual([made.spot, made.cameFrom, made.front, two.focused], [0, first, true, true]);
+  assert.equal(made.id, 2, 'the preview before it burnt no id');
   assert.equal(one.tabs[0].spot, 300, 'the tab it came from is as it was');
   assert.equal(ws.drop({ kind: 'new', spec: reader('x'), from: 99 }, { kind: 'body', pane: left }, SIZE), false, 'its origin is not open');
   assert.equal(ws.drop(moving, { kind: 'body', pane: 99 }, SIZE), false, 'no such pane');
@@ -1580,15 +1581,17 @@ test('the trail opens as a tab just after the focused pane\'s front tab, in fron
   const { ws, first } = start();
   const e = ws.openBeside(first, entry('baro'));
   ws.openAfter(e, entry('lumi'));
+  ws.openAfter(first, entry('mira'));
+  ws.front(first);
   ws.front(e);
   ws.focus(idOf(ws, first));
   const t = ws.openTrail();
-  assert.deepEqual(panes(ws).map(places), [['r1', ''], ['baro', 'lumi']], 'the reader\'s pane is focused: after its front tab');
+  assert.deepEqual(panes(ws).map(places), [['r1', '', 'mira'], ['baro', 'lumi']], 'the reader\'s pane is focused: after its front tab, not at the end');
   assert.equal(paneOf(ws, t).tabs.find((x) => x.id === t)?.app, 'trail');
   assert.equal(frontOf(paneOf(ws, t)), '');
   ws.front(e);
   assert.equal(ws.openTrail(), t, 'the same tab, not another');
-  assert.deepEqual(panes(ws).map(places), [['r1', ''], ['baro', 'lumi']], 'where it is');
+  assert.deepEqual(panes(ws).map(places), [['r1', '', 'mira'], ['baro', 'lumi']], 'where it is');
   assert.equal(paneOf(ws, t).focused, true);
   assert.equal(frontOf(paneOf(ws, t)), '');
   assert.equal(ws.close(t), true);
@@ -1606,7 +1609,9 @@ test('opening the trail tells the window once and ends full screen; bringing an 
   assert.equal(told, 1);
   assert.equal(ws.fullScreen(), null);
   ws.front(first);
+  ws.full(first);
   told = 0;
   ws.openTrail();
   assert.equal(told, 1);
+  assert.equal(ws.fullScreen(), null, 'bringing the open one forward ends it too');
 });

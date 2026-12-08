@@ -114,6 +114,9 @@ test('the Trail button opens the list beside the strip, newest first, and says N
   expect(box.width).toBe(280);
   await button.click();
   await expect(list(page)).toBeHidden();
+  // the trail is not an app with places: a right-click on it opens no menu
+  await button.click({ button: 'right' });
+  await expect(page.locator('.menu')).toHaveCount(0);
 
   const words = await withTrail(page);
   await button.click();
@@ -132,6 +135,11 @@ test('the Trail button opens the list beside the strip, newest first, and says N
   await expect(list(page).locator('.trail-open').first()).toBeFocused();
   await page.keyboard.press('End');
   await expect(list(page).locator('.trail-open').nth(1)).toBeFocused();
+  // the list changes while it is open: Ctrl+Shift+T takes the newest entry, and the focus stays in the list
+  await page.keyboard.press('ControlOrMeta+Shift+T');
+  await expect.poll(() => names(list(page))).toEqual([words[0]]);
+  await expect(list(page).locator('.trail-open').first()).toBeFocused();
+  await expect(paneWith(page, words[1])).toHaveCount(1);
   await page.keyboard.press('Escape');
   await expect(list(page)).toBeHidden();
   await expect(button).toBeFocused();
@@ -254,6 +262,21 @@ test('dragging an entry fades the list, shows its name under the pointer, and a 
   expect(await names(list(page))).toEqual([words[0]]);
 });
 
+test('Send to from the list works with one pane: the picture shows and the five places of that pane are the targets (F18)', async ({ page }) => {
+  const [name] = await openWords(page, 1);
+  await entryPane(page).locator('[data-close-pane]').click();
+  await expect(panes(page)).toHaveCount(1);
+  await trailButton(page).click();
+  expect(await names(list(page))).toEqual([name]);
+  await list(page).locator('.trail-send').click();
+  await expect(send(page)).toBeVisible();
+  await expect(send(page).locator('.send-zone')).toHaveCount(5);
+  await send(page).getByRole('button', { name: 'Right of Orrin 1:1' }).click();
+  await expect(panes(page)).toHaveCount(2);
+  await expect(paneWith(page, name)).toHaveCount(1);
+  await expect(list(page)).toBeHidden();
+});
+
 test('a drag from the list ends full screen when it starts, so every pane is in reach (F18)', async ({ page }) => {
   const words = await withTrail(page);
   await openWords(page, 1);
@@ -285,6 +308,8 @@ test('the list\'s tab icon opens the trail as a tab after the focused pane\'s fr
   await expect(front(where)).toHaveAttribute('data-app', 'trail');
   await expect(tab).toBeFocused();
   expect(await names(tab)).toEqual([words[1], words[0]]);
+  await page.keyboard.press('ArrowDown');
+  await expect(tab.locator('.trail-open').first()).toBeFocused();
   // no places: no ← →
   await expect(where.locator('[data-step]:visible')).toHaveCount(0);
 
