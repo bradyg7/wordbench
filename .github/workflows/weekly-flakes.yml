@@ -1,6 +1,6 @@
 # The weekly flake job (design/features/codebase/ci-failures.md, Q2). Once a week, and on request, it runs the whole
-# browser suite N times over (Playwright --repeat-each=N, no retries) in each browser project, the @flaky tests and the
-# phone tests included, and lists each test that failed with "failed K of N". A test that fails once is noted; one that
+# browser suite N times over (Playwright --repeat-each=N, no retries) in each desktop browser project, the @flaky tests
+# included (not the phone, while the desktop comes first), and lists each test that failed with "failed K of N". A test that fails once is noted; one that
 # fails again and again is fixed or quarantined (@flaky).
 #
 # It blocks nothing: no pull request or push starts it, it is not a required check, and the test step has
@@ -43,7 +43,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        project: [webkit-desktop, chromium-editor, webkit-phone]
+        # no webkit-phone while the desktop comes first (the person, 2026-12-07, how-work-is-done.md "Desktop first")
+        project: [webkit-desktop, chromium-editor]
     runs-on: windows-latest
     # 360 is GitHub's longest. The browser step stops itself at 270 minutes (--global-timeout below), which leaves the
     # rest for set-up, the summary and the uploads

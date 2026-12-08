@@ -39,7 +39,7 @@ their failures block nothing ([desktop first](how-work-is-done.md#tickets), the 
 last step of its own that is reported and never blocks a merge, and every blocking step skips it
 (`--grep-invert @flaky`). Tag a test with `test('name', { tag: '@flaky' }, ...)` and give it a parking-lot row; take
 the tag off only when the test is fixed and passes 20 times in a row under load. Nothing is ever retried until it
-passes. `scripts/ci-local.ps1` is the manual full run: it runs every suite, the phone tests included, with the
+passes. `scripts/ci-local.ps1` is the manual full run: it runs every suite (not the phone tests, while the desktop comes first), with the
 `@flaky` tests last and not blocking.
 
 **Waiting on a CI run:** start `gh run watch <run-id> --exit-status` with `run_in_background: true`; the harness wakes you
@@ -50,7 +50,7 @@ when it ends, and `gh run view <run-id>` gives each job's result. A sleep or pol
 push and blocks nothing. It runs Sundays at 05:17 UTC (a schedule starts only from the default branch), and by hand with
 `gh workflow run weekly-flakes.yml` (`-f n=10` to repeat each test 10 times; 5 if left out; `--ref <branch>` runs a
 branch's copy). It runs the whole browser suite N times over with Playwright's `--repeat-each` and no retries, in
-`webkit-desktop`, `chromium-editor` and `webkit-phone`, the `@flaky` tests included, on Windows like `full`, one job per
+`webkit-desktop` and `chromium-editor` (not `webkit-phone`, while the desktop comes first), the `@flaky` tests included, on Windows like `full`, one job per
 project. The jobs stay green when tests fail. Read the result on the run's page on GitHub: each project's section of
 the summary lists every test that failed as "failed K of N", most failures first, or says "no failures". The same list
 (`summary.md`) and the JSON report are in the run's `weekly-flakes-<project>-summary` artifacts, and a trace and
