@@ -352,8 +352,11 @@ export function mountWindow(root: HTMLElement, apps: App[], workspace: Workspace
         item.setAttribute(DRAG_PLACE_ATTR, opens.place);
       },
     });
-    // while its pane fills the window the pane's size changes and its tabs' scroll resets: the spots kept on the way in stay what the workspace holds (and what is saved)
-    content.addEventListener('scroll', () => { if (!(fullDrawn !== null && keptSpots.some((kept) => kept.tab === tab.id))) workspace.setSpot(tab.id, content.scrollTop); }, { passive: true });
+    content.addEventListener('scroll', () => {
+      // the pane's size changes while it fills the window, which scrolls its tabs by itself: those scrolls are not the person's, and the spots kept on the way in stay what the workspace holds (and what is saved)
+      const scrolledByFullScreen = fullDrawn !== null && keptSpots.some((kept) => kept.tab === tab.id);
+      if (!scrolledByFullScreen) workspace.setSpot(tab.id, content.scrollTop);
+    }, { passive: true });
     inPane.stage.append(content);
     if (tab.spot) content.scrollTop = tab.spot;
     return { content, place: tab.place, front: false };

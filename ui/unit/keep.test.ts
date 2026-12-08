@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createWorkspace, READER, TRAIL } from '../src/shell/workspace.ts';
-import type { Arrangement, Workspace } from '../src/shell/workspace.ts';
+import type { Arrangement, Closed, Leaf, Split, Workspace } from '../src/shell/workspace.ts';
 import { KEPT_KEY, KEPT_VERSION, readKept, saveKept, writeKept } from '../src/shell/keep.ts';
 import { memoryStore } from '../src/shell/store.ts';
 import { defaultSettings } from '../src/shell/closeplan.ts';
@@ -335,44 +335,277 @@ test('what is not JSON, has another version, or does not hold together is set as
   assert.ok(read(saved()), 'the form unbroken reads');
 });
 
+/** What a test puts where the form does not allow it: the type is set aside for that one value. */
+const wrong = (value: unknown): never => value as never;
+/** The root of the arranged window, which is a split of two panes. */
+const rootSplit = (a: Arrangement): Split => a.root as Split;
+/** The saved arrangement with one change made to it, read back. */
+function brokenBy(change: (a: Arrangement) => void, apps: string[] = APPS) {
+  const doc = saved();
+  change(doc.arrangement);
+  return read(doc, apps);
+}
+/** A closed entry of the arranged window's tab 4, as it is saved, with `change` made to it; the entry is the only one closed. */
+function closedBy(change: (entry: Closed) => void, apps: string[] = APPS) {
+  return brokenBy((a) => {
+    const [tab] = a.tabs.splice(3, 1);
+    a.panes[1].tabs = a.panes[1].tabs.filter((id) => id !== 4);
+    a.panes[1].front = 2;
+    const entry: Closed = { tab, pane: 2, index: 2, gone: null };
+    change(entry);
+    a.closed = [entry];
+  }, apps);
+}
+
 test('a grid that does not hold together is set aside whole (F23)', () => {
-  const broken = (change: (a: any) => void) => {
-    const doc = saved();
-    change(doc.arrangement);
-    return read(doc);
-  };
-  assert.equal(broken((a) => { a.root.children[1].id = 9; }), null, 'a pane the grid names that is not there');
-  assert.equal(broken((a) => { a.root.children[1].id = 1; }), null, 'a pane twice in the grid');
+  const broken = (change: (a: Arrangement) => void) => brokenBy(change);
+  assert.equal(broken((a) => { (rootSplit(a).children[1] as Leaf).id = 9; }), null, 'a pane the grid names that is not there');
+  assert.equal(broken((a) => { (rootSplit(a).children[1] as Leaf).id = 1; }), null, 'a pane twice in the grid');
   assert.equal(broken((a) => { a.panes.push({ id: 7, tabs: [], front: 0 }); }), null, 'a pane with no tabs, and not in the grid');
   assert.equal(broken((a) => { a.panes.push({ id: 7, tabs: [4], front: 4 }); }), null, 'a pane the grid does not hold');
-  assert.equal(broken((a) => { a.root.weights = [1]; }), null, 'a share missing');
-  assert.equal(broken((a) => { a.root.weights = [1, 0]; }), null, 'a share of nothing');
-  assert.equal(broken((a) => { a.root.weights = [1, -1]; }), null, 'a negative share');
-  assert.equal(broken((a) => { a.root.weights = [1, null]; }), null, 'a share that is not a number');
-  assert.equal(broken((a) => { a.root.dir = 'diagonal'; }), null, 'a direction that is not one');
-  assert.equal(broken((a) => { a.root.children = []; a.root.weights = []; }), null, 'a split of none');
-  assert.equal(broken((a) => { a.root.children = 'x'; }), null, 'children that are not a list');
+  assert.equal(broken((a) => { rootSplit(a).weights = [1]; }), null, 'a share missing');
+  assert.equal(broken((a) => { rootSplit(a).weights = [1, 0]; }), null, 'a share of nothing');
+  assert.equal(broken((a) => { rootSplit(a).weights = [1, -1]; }), null, 'a negative share');
+  assert.equal(broken((a) => { rootSplit(a).weights = wrong([1, null]); }), null, 'a share that is not a number');
+  assert.equal(broken((a) => { rootSplit(a).dir = wrong('diagonal'); }), null, 'a direction that is not one');
+  assert.equal(broken((a) => { rootSplit(a).children = []; rootSplit(a).weights = []; }), null, 'a split of none');
+  assert.equal(broken((a) => { rootSplit(a).children = wrong('x'); }), null, 'children that are not a list');
   assert.equal(broken((a) => { a.root = { kind: 'pane', id: 1 }; }), null, 'a grid with one pane of two');
-  assert.equal(broken((a) => { a.root = null; }), null, 'no grid');
-  assert.equal(broken((a) => { a.root.kind = 'grid'; }), null, 'a node of no kind');
+  assert.equal(broken((a) => { a.root = wrong(null); }), null, 'no grid');
+  assert.equal(broken((a) => { (a.root as { kind: string }).kind = 'grid'; }), null, 'a node of no kind');
   assert.equal(broken((a) => { a.focused = 9; }), null, 'a focus on no pane');
   assert.equal(broken((a) => { a.panes[1].front = 1; }), null, 'a front tab that is not in its pane');
   assert.equal(broken((a) => { a.panes[1].tabs.push(1); }), null, 'a tab in two panes');
   assert.equal(broken((a) => { a.panes[1].tabs.push(99); }), null, 'a tab that is not there');
   assert.equal(broken((a) => { a.tabs.pop(); }), null, 'a tab in no pane');
   assert.equal(broken((a) => { a.tabs[1].id = 1; }), null, 'two tabs with one number');
-  assert.equal(broken((a) => { a.tabs[0].spot = 'top'; }), null, 'a spot that is not a number');
-  assert.equal(broken((a) => { a.tabs[0].place = 5; }), null, 'a place that is not text');
-  assert.equal(broken((a) => { a.tabs[0].before = [{ place: 'x' }]; }), null, 'a step with no spot');
-  assert.equal(broken((a) => { a.tabs[0].after = 'x'; }), null, 'steps that are not a list');
-  assert.equal(broken((a) => { a.tabs[0].cameFrom = 'x'; }), null, 'a ↖ that is not a tab number');
-  assert.equal(broken((a) => { a.beside = [[1]]; }), null, 'a beside pair of one');
-  assert.equal(broken((a) => { a.beside = 'x'; }), null, 'beside that is not a list');
+  assert.equal(broken((a) => { a.tabs[0].spot = wrong('top'); }), null, 'a spot that is not a number');
+  assert.equal(broken((a) => { a.tabs[0].place = wrong(5); }), null, 'a place that is not text');
+  assert.equal(broken((a) => { a.tabs[0].before = wrong([{ place: 'x' }]); }), null, 'a step with no spot');
+  assert.equal(broken((a) => { a.tabs[0].after = wrong('x'); }), null, 'steps that are not a list');
+  assert.equal(broken((a) => { a.tabs[0].cameFrom = wrong('x'); }), null, 'a ↖ that is not a tab number');
+  assert.equal(broken((a) => { a.beside = wrong([[1]]); }), null, 'a beside pair of one');
+  assert.equal(broken((a) => { a.beside = wrong('x'); }), null, 'beside that is not a list');
   assert.equal(broken((a) => { a.nextTab = -1; }), null, 'a counter that is not a count');
-  assert.equal(broken((a) => { a.closed = [{ tab: null, pane: 1, index: 0, gone: null }]; }), null, 'a closed entry with no tab');
+  assert.equal(broken((a) => { a.closed = wrong([{ tab: null, pane: 1, index: 0, gone: null }]); }), null, 'a closed entry with no tab');
   assert.equal(broken((a) => { a.closed = [{ tab: a.tabs[0], pane: 1, index: 0, gone: null }]; }), null, 'a closed tab that is also open');
-  assert.equal(broken((a) => { a.closed = [{ tab: { ...a.tabs[0], id: 9 }, pane: 1, index: 0, gone: { neighbour: 1, side: 'up' } }]; }), null, 'a closed entry\'s place on a side that is not one');
-  assert.equal(broken((a) => { a.closed = [{ tab: { ...a.tabs[0], id: 9 }, pane: 'x', index: 0, gone: null }]; }), null, 'a closed entry from no pane');
+  assert.equal(broken((a) => { a.closed = [{ tab: { ...a.tabs[0], id: 9 }, pane: 1, index: 0, gone: { neighbour: 1, side: wrong('up') } }]; }), null, 'a closed entry\'s place on a side that is not one');
+  assert.equal(broken((a) => { a.closed = [{ tab: { ...a.tabs[0], id: 9 }, pane: wrong('x'), index: 0, gone: null }]; }), null, 'a closed entry from no pane');
+});
+
+test('a number that is a string, negative or a fraction, or a record that is null or a list, is not read, wherever one belongs (F23)', () => {
+  for (const bad of ['1', -1, 1.5, null, [], {}]) {
+    assert.equal(brokenBy((a) => { a.focused = wrong(bad); }), null, `a focus of ${JSON.stringify(bad)}`);
+    assert.equal(brokenBy((a) => { a.nextTab = wrong(bad); }), null, `a nextTab of ${JSON.stringify(bad)}`);
+    assert.equal(brokenBy((a) => { a.nextPane = wrong(bad); }), null, `a nextPane of ${JSON.stringify(bad)}`);
+    assert.equal(brokenBy((a) => { a.clock = wrong(bad); }), null, `a clock of ${JSON.stringify(bad)}`);
+    assert.equal(brokenBy((a) => { a.tabs[0].id = wrong(bad); }), null, `a tab number of ${JSON.stringify(bad)}`);
+    assert.equal(brokenBy((a) => { a.panes[0].id = wrong(bad); }), null, `a pane number of ${JSON.stringify(bad)}`);
+    assert.equal(brokenBy((a) => { (a.root as Split).children[0] = wrong({ kind: 'pane', id: bad }); }), null, `a pane in the grid numbered ${JSON.stringify(bad)}`);
+    assert.equal(closedBy((entry) => { entry.index = wrong(bad); }), null, `a closed entry's index of ${JSON.stringify(bad)}`);
+    assert.equal(closedBy((entry) => { entry.pane = wrong(bad); }), null, `a closed entry's pane of ${JSON.stringify(bad)}`);
+  }
+  for (const bad of ['1', null, [], {}]) {
+    assert.equal(brokenBy((a) => { a.tabs[0].touched = wrong(bad); }), null, `a touch of ${JSON.stringify(bad)}`);
+    assert.equal(brokenBy((a) => { a.tabs[1].spot = wrong(bad); }), null, `a spot of ${JSON.stringify(bad)}`);
+    assert.equal(brokenBy((a) => { a.tabs[2].before = wrong([{ place: 'x', spot: bad }]); }), null, `a step's spot of ${JSON.stringify(bad)}`);
+  }
+  for (const bad of [null, 5, 'x', []]) {
+    assert.equal(brokenBy((a) => { a.tabs = wrong([bad, ...a.tabs.slice(1)]); }), null, `a tab that is ${JSON.stringify(bad)}`);
+    assert.equal(brokenBy((a) => { a.panes[0] = wrong(bad); }), null, `a pane that is ${JSON.stringify(bad)}`);
+    assert.equal(brokenBy((a) => { a.closed = wrong([bad]); }), null, `a closed entry that is ${JSON.stringify(bad)}`);
+  }
+  assert.equal(read(wrong([])), null, 'a whole copy that is a list');
+  assert.equal(brokenBy((a) => { a.panes = wrong({}); }), null, 'panes that are not a list');
+  assert.equal(brokenBy((a) => { a.tabs = wrong({}); }), null, 'tabs that are not a list');
+  assert.equal(brokenBy((a) => { a.closed = wrong({}); }), null, 'a closed list that is not a list');
+});
+
+test('a spot may be negative or a fraction (a scroll that overshoots), and a place is any text; a place or an app that is not text is not read (F23)', () => {
+  const doc = saved();
+  doc.arrangement.tabs[1].spot = -12.5;
+  doc.arrangement.tabs[2].before = [{ place: 'x', spot: 0.5 }];
+  const kept = read(doc);
+  assert.equal(kept?.arrangement.tabs.find((t) => t.id === 2)?.spot, -12.5);
+  assert.deepEqual(kept?.arrangement.tabs.find((t) => t.id === 3)?.before, [{ place: 'x', spot: 0.5 }]);
+  assert.equal(brokenBy((a) => { a.tabs[0].app = wrong(5); }), null, 'an app that is not text');
+  assert.equal(brokenBy((a) => { a.tabs[2].before = wrong([{ place: 5, spot: 0 }]); }), null, 'a step\'s place that is not text');
+  assert.equal(brokenBy((a) => { a.tabs[2].after = wrong([null]); }), null, 'a step that is nothing');
+});
+
+test('a pane whose tabs are not all whole numbers, or whose front is not one, is not read (F23)', () => {
+  assert.equal(brokenBy((a) => { a.panes[1].tabs = wrong([2, 'x', 4]); }), null);
+  assert.equal(brokenBy((a) => { a.panes[1].tabs = wrong([2, 1.5, 4]); }), null);
+  assert.equal(brokenBy((a) => { a.panes[1].tabs = wrong([2, 3, -1]); }), null);
+  assert.equal(brokenBy((a) => { a.panes[1].tabs = wrong('2,3,4'); }), null);
+  assert.equal(brokenBy((a) => { a.panes[1].front = wrong('2'); }), null);
+  assert.equal(brokenBy((a) => { a.panes[1].front = wrong(null); }), null);
+});
+
+test('a tab in no pane, or a pane that is not in the grid, is not read, though nothing else is wrong (F23)', () => {
+  assert.equal(brokenBy((a) => { a.panes[1].tabs = [2, 3]; a.panes[1].front = 2; }), null, 'tab 4 is open and in no pane');
+  assert.equal(brokenBy((a) => {
+    a.panes[1].tabs = [2, 3];
+    a.panes[1].front = 2;
+    a.panes.push({ id: 5, tabs: [4], front: 4 });
+    a.nextPane = 6;
+  }), null, 'a pane that holds tab 4 and is not in the grid');
+});
+
+test('a number that is too large to be one (1e999 reads as infinity) is not read as a spot, a touch, a share or a clock (F23)', () => {
+  const text = JSON.stringify(saved());
+  const infinite = (from: string, to: string) => {
+    assert.ok(text.includes(from), `${from} is in the copy`);
+    return readKept(text.replace(from, to), APPS, HOME);
+  };
+  assert.ok(infinite('"spot":0', '"spot":5'), 'a spot that is finite reads');
+  assert.equal(infinite('"spot":0', '"spot":1e999'), null, 'a spot of infinity');
+  assert.equal(infinite('"touched":1', '"touched":1e999'), null, 'a touch of infinity');
+  assert.equal(infinite('"weights":[1,1]', '"weights":[1,1e999]'), null, 'a share of infinity');
+  assert.equal(infinite('"clock":6', '"clock":1e999'), null, 'a clock of infinity');
+});
+
+test('a pane\'s tab that is not a tab of the arrangement is not read, though the counts agree (F23)', () => {
+  assert.equal(brokenBy((a) => { a.panes[1].tabs = [2, 3, 99]; }), null, 'tab 4 is in no pane and 99 is no tab');
+  assert.equal(brokenBy((a) => { a.panes[1].tabs = [2, 3, 5]; a.panes[1].front = 2; }), null, 'a number that only a closed tab has is no open tab');
+});
+
+test('two panes with one number, or two tabs with one number, open or closed, are not read (F23)', () => {
+  assert.equal(brokenBy((a) => { a.panes[1].id = 1; }), null, 'two panes numbered 1, the grid naming 1 and 2');
+  assert.equal(brokenBy((a) => {
+    a.panes = [{ id: 1, tabs: [1], front: 1 }, { id: 1, tabs: [2, 3, 4], front: 2 }];
+    a.root = { kind: 'split', dir: 'row', children: [{ kind: 'pane', id: 1 }, { kind: 'pane', id: 1 }], weights: [1, 1] };
+  }), null, 'two panes numbered 1 that the grid names twice');
+  assert.equal(brokenBy((a) => { a.tabs[3].id = 3; a.panes[1].tabs = [2, 3, 3]; a.panes[1].front = 2; }), null, 'two open tabs numbered 3');
+  assert.equal(brokenBy((a) => { a.panes[1].tabs = [2, 3, 3]; a.panes[1].front = 2; }), null, 'a pane naming one tab twice, tab 4 in no pane');
+  assert.equal(brokenBy((a) => { (rootSplit(a).children[1] as Leaf).id = 1; a.beside = []; }), null, 'a pane twice in the grid, pane 2 held by no grid');
+  assert.equal(brokenBy((a) => {
+    const [tab] = a.tabs.splice(3, 1);
+    a.panes[1].tabs = [2, 3];
+    a.closed = [{ tab, pane: 2, index: 2, gone: null }, { tab: { ...tab }, pane: 2, index: 2, gone: null }];
+  }), null, 'two closed tabs numbered 4');
+});
+
+test('a closed entry that is whole reads, whatever side it names of the four; one that is not whole does not (F23)', () => {
+  for (const side of ['left', 'right', 'top', 'bottom'] as const) {
+    const kept = closedBy((entry) => { entry.gone = { neighbour: 1, side }; });
+    assert.deepEqual(kept?.arrangement.closed.map((c) => c.gone), [{ neighbour: 1, side }], side);
+  }
+  assert.equal(closedBy((entry) => { entry.gone = null; })?.arrangement.closed[0].gone, null, 'a closed tab that left no pane behind');
+  for (const side of ['up', 'Left', '', 'middle', 5, null]) {
+    assert.equal(closedBy((entry) => { entry.gone = wrong({ neighbour: 1, side }); }), null, `a side of ${JSON.stringify(side)}`);
+  }
+  assert.equal(closedBy((entry) => { entry.gone = wrong({ neighbour: 1 }); }), null, 'a gone with no side');
+  assert.equal(closedBy((entry) => { entry.gone = wrong({ side: 'left' }); }), null, 'a gone with no neighbour');
+  assert.equal(closedBy((entry) => { entry.gone = wrong({ neighbour: -1, side: 'left' }); }), null, 'a neighbour that is negative');
+  assert.equal(closedBy((entry) => { entry.gone = wrong({ neighbour: '1', side: 'left' }); }), null, 'a neighbour that is text');
+  assert.equal(closedBy((entry) => { entry.gone = wrong({ neighbour: 1.5, side: 'left' }); }), null, 'a neighbour that is a fraction');
+  for (const gone of [5, 'left', [], [1, 'left'], true]) {
+    assert.equal(closedBy((entry) => { entry.gone = wrong(gone); }), null, `a gone that is ${JSON.stringify(gone)}`);
+  }
+  const noGone = JSON.parse(JSON.stringify(saved()));
+  noGone.arrangement.closed = [{ tab: { ...noGone.arrangement.tabs[3], id: 9 }, pane: 2, index: 0 }];
+  noGone.arrangement.nextTab = 10;
+  assert.equal(read(noGone), null, 'a closed entry with no gone at all');
+});
+
+test('a beside pair that is not two panes of the grid is not read (F2, F23)', () => {
+  assert.ok(brokenBy((a) => { a.beside = [[1, 2]]; }), 'two panes of the grid reads');
+  assert.equal(brokenBy((a) => { a.beside = wrong([[1, 2, 2]]); }), null, 'a pair of three');
+  assert.equal(brokenBy((a) => { a.beside = wrong([[1, 2, 1]]); }), null, 'a pair of three, the first two good');
+  assert.equal(brokenBy((a) => { a.beside = wrong([[]]); }), null, 'a pair of none');
+  assert.equal(brokenBy((a) => { a.beside = wrong(['12']); }), null, 'a pair that is text');
+  assert.equal(brokenBy((a) => { a.beside = wrong([{ 0: 1, 1: 2, length: 2 }]); }), null, 'a pair that is not a list');
+  assert.equal(brokenBy((a) => { a.beside = wrong([[1, '2']]); }), null, 'a target that is text');
+  assert.equal(brokenBy((a) => { a.beside = wrong([['1', 2]]); }), null, 'a source that is text');
+  assert.equal(brokenBy((a) => { a.beside = [[1, -2]]; }), null, 'a target below nothing');
+  assert.equal(brokenBy((a) => { a.beside = [[-1, 2]]; }), null, 'a source below nothing');
+  assert.equal(brokenBy((a) => { a.beside = [[1, 9]]; }), null, 'a pane beside that is not in the grid');
+  assert.equal(brokenBy((a) => { a.beside = [[9, 2]]; }), null, 'a reader\'s pane that is not in the grid');
+});
+
+test('a split with a child that cannot be read is not read, however deep (F23)', () => {
+  assert.equal(brokenBy((a) => { rootSplit(a).children[1] = wrong({ kind: 'pane', id: 'x' }); }), null, 'a second child that is a pane with a bad number');
+  assert.equal(brokenBy((a) => { rootSplit(a).children[0] = wrong(null); }), null, 'a first child that is nothing');
+  assert.equal(brokenBy((a) => { rootSplit(a).children[1] = wrong('pane'); }), null, 'a child that is text');
+  assert.equal(brokenBy((a) => {
+    rootSplit(a).children[1] = { kind: 'split', dir: 'column', children: [{ kind: 'pane', id: 2 }, wrong({ kind: 'split', dir: 'row', children: [], weights: [] })], weights: [1, 1] };
+  }), null, 'a child of a child that is an empty split');
+  assert.ok(brokenBy((a) => {
+    rootSplit(a).children[1] = { kind: 'split', dir: 'column', children: [{ kind: 'pane', id: 2 }], weights: [1] };
+  }), 'a split of one child reads, and is tidied away');
+});
+
+test('a copy whose counters are not above every tab and pane number in it is not read, closed entries included (F23)', () => {
+  assert.ok(brokenBy((a) => { a.nextTab = 5; a.nextPane = 3; }), 'one above every number reads');
+  assert.equal(brokenBy((a) => { a.nextTab = 4; }), null, 'a nextTab that an open tab has');
+  assert.equal(brokenBy((a) => { a.nextTab = 2; }), null, 'a nextTab below open tabs');
+  assert.equal(brokenBy((a) => { a.nextPane = 2; }), null, 'a nextPane that an open pane has');
+  assert.equal(brokenBy((a) => { a.nextPane = 1; }), null, 'a nextPane below open panes');
+  assert.ok(closedBy((entry) => { entry.pane = 2; }), 'a closed tab from pane 2 reads');
+  assert.equal(closedBy((entry) => { entry.tab.id = 7; }), null, 'a closed tab numbered 7, the counter 5');
+  assert.equal(closedBy((entry) => { entry.pane = 3; }), null, 'a closed tab from pane 3, the counter 3');
+  assert.equal(closedBy((entry) => { entry.pane = 5; }), null, 'a closed tab from pane 5, the counter 3');
+  assert.equal(brokenBy((a) => { a.clock = 0; }), null, 'a clock below what a tab was touched at');
+});
+
+test('a copy that cannot be read because reading it throws is set aside whole, as a first run, not an error in the window (F23)', () => {
+  const depth = 200_000;
+  const deep = '{"kind":"split","dir":"row","weights":[1],"children":['.repeat(depth) + '{"kind":"pane","id":1}' + ']}'.repeat(depth);
+  const doc = saved();
+  doc.arrangement.root = wrong('DEEP');
+  const text = JSON.stringify(doc).replace('"DEEP"', deep);
+  assert.ok(text.includes('"children":[{"kind":"split"'), 'the deep grid is in the copy');
+  const store = memoryStore(text);
+  assert.equal(readKept(store.load(), APPS, HOME), null);
+  assert.equal(store.text, text, 'the copy is left as it was until the next save replaces it');
+});
+
+test('createWorkspace(first, kept) never changes the arrangement it is given, nor does the workspace change it later (F23)', () => {
+  const given = arranged().snapshot();
+  const before = structuredClone(given);
+  const ws = createWorkspace(HOME, given);
+  assert.deepEqual(given, before, 'making the workspace changes nothing');
+  ws.go(2, 'tavi');
+  ws.setSpot(1, 90);
+  ws.close(4);
+  ws.drop({ kind: 'tab', tab: 3 }, { kind: 'edge', pane: 1, side: 'bottom' }, SIZE);
+  ws.resize('/0', 300, SIZE);
+  ws.openInNewPane(1, entry('zinn'));
+  assert.deepEqual(given, before, 'working in it changes nothing');
+  given.tabs[0].place = 'changed';
+  given.panes[0].tabs.push(9);
+  assert.equal(ws.snapshot().tabs[0].place, 'r1', 'changing what was given does not change the workspace');
+});
+
+test('a reader added when none is left has no steps, takes the next two numbers, and the touch after the last (F17, F23)', () => {
+  const ws = arranged();
+  const kept = readKept(JSON.stringify({ version: 1, arrangement: ws.snapshot(), settings: defaultSettings() }), ['entry', 'notes'], HOME);
+  assert.ok(kept);
+  const [reader] = kept.arrangement.tabs;
+  assert.deepEqual(reader, { id: 5, app: 'reader', place: 'Orrin 1:1', spot: 0, cameFrom: null, touched: 7, before: [], after: [] });
+  assert.deepEqual(kept.arrangement.panes[0], { id: 3, tabs: [5], front: 5 });
+  assert.equal(kept.arrangement.nextTab, 6);
+  assert.equal(kept.arrangement.nextPane, 4);
+  assert.equal(kept.arrangement.clock, 7);
+  assert.equal(kept.arrangement.focused, 3);
+  const again = createWorkspace(HOME, kept.arrangement);
+  assert.equal(again.openInNewPane(5, entry('zinn')), 6, 'the next tab is 6');
+  assert.equal(again.where(SIZE).map((p) => p.id).includes(4), true, 'and the next pane is 4');
+});
+
+test('a reader added to a window of one pane, or to a column, goes in a new column at the left; to a row, as one more column (F17, F23)', () => {
+  const one = comeBack(createWorkspace(entry('baro')), defaultSettings(), ['entry']).again.where(SIZE);
+  assert.deepEqual(one.map((p) => [p.tabs[0].app, p.rect.x, p.rect.width]), [['reader', 0, 500], ['entry', 501, 500]], 'one pane: the reader takes half, at the left');
+
+  const column = createWorkspace(entry('baro'));
+  const second = column.openInNewPane(1, entry('lumi'));
+  assert.equal(column.drop({ kind: 'tab', tab: second }, { kind: 'edge', pane: 1, side: 'bottom' }, SIZE), true);
+  assert.equal(column.where(SIZE)[0].rect.width, 1001, 'a column of two panes fills the window');
+  const stacked = comeBack(column, defaultSettings(), ['entry']).again.where(SIZE);
+  assert.equal(stacked.length, 3);
+  assert.deepEqual(stacked.map((p) => [p.tabs[0].app, p.rect.x, p.rect.width]), [['reader', 0, 500], ['entry', 501, 500], ['entry', 501, 500]], 'a column: the reader at the left, the column to its right');
+  assert.equal(stacked[0].rect.height, 600, 'the reader fills the left side');
 });
 
 test('a pane with no tabs in what was kept sets it aside whole, not mended (F23)', () => {

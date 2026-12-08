@@ -2,9 +2,9 @@
 // Bible app moves in (map issue #63, Q54).
 import './shell.css';
 import { defaultSettings } from './closeplan';
-import { readKept } from './keep.ts';
-import { mountKeeping } from './keeping.ts';
-import { localStore } from './store.ts';
+import { readKept } from './keep';
+import { mountKeeping } from './keeping';
+import { localStore } from './store';
 import { mountWindow } from './window';
 import { createWorkspace, READER } from './workspace';
 import { testApps } from './testapp';

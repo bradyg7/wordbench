@@ -221,14 +221,17 @@ export interface Closed {
   gone: { neighbour: PaneId; side: Side } | null;
 }
 
-/** What the workspace keeps and is made again from (S8, F23): the grid and each one's share, the panes, the tabs (open ones, with their steps), the pane beside each reader, the closed list in order, and the counters. */
+/**
+ * The whole of the workspace's state as plain data. A store keeps it and `createWorkspace` is made again from it, so the two
+ * must name the same things: anything the workspace holds that is missing here is lost on a restart (S8, F23).
+ */
 export interface Arrangement {
   root: Node;
   panes: Pane[];
   tabs: Tab[];
   focused: PaneId;
   beside: [PaneId, PaneId][];
-  /** Oldest first, as the workspace holds it. */
+  /** Oldest first, because reopening takes the last one. */
   closed: Closed[];
   nextTab: number;
   nextPane: number;
@@ -680,6 +683,7 @@ export function createWorkspace(first: Spec, kept?: Arrangement): Workspace {
   };
 
   if (kept) {
+    // a copy, so what the caller handed in is never changed by the workspace, nor changes it
     const own = structuredClone(kept);
     root = own.root;
     for (const t of own.tabs) tabs.set(t.id, t);

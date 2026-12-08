@@ -1,7 +1,7 @@
 // The two adapters of the keeping seam (design/features/frame, "Keeping the arrangement"): the window's own storage, and
 // memory for the unit tests. Erasable syntax only, so the unit tests can import this file.
 import { KEPT_KEY } from './keep.ts';
-import type { Store } from './keep.ts';
+import type { Store } from './keep';
 
 /** The real store: the window's `localStorage`, one key (Q47). A storage that is switched off reads as nothing kept. */
 export const localStore = (): Store => ({

@@ -1,8 +1,8 @@
 // When the arrangement is kept (S8 build calls, "When it is saved"): at once after every change the workspace tells of and
 // after the setting changes; a scroll spot, which tells nobody, about a second after scrolling stops; and all of it when the
 // page hides, so closing the window keeps the last spots. The listeners are attached here, when the window mounts.
-import { saveKept } from './keep.ts';
-import type { Store } from './keep.ts';
+import { saveKept } from './keep';
+import type { Store } from './keep';
 import type { ShellSettings } from './closeplan';
 import type { Workspace } from './workspace';
 
