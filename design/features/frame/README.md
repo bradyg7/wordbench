@@ -412,6 +412,55 @@ Written as the grilling answers them, newest last.
   `pane close` (the focused pane, never asking: a typed command is deliberate and every tab is reopenable) (the person agreed,
   2026-12-07).
 
+### S7 build calls (the lead, 2026-12-07)
+
+- **The trail's button (F18, The answer's strip):** the strip gains one button after the apps, "Trail" on hover and to
+  a screen reader, with a path icon. A click opens the trail list, and a click again closes it; a right-click does
+  nothing of its own (no "New one": the trail is not an app with places). It is shown always, as the apps are.
+- **The trail list ([trail list open], Q40):** a window-wide thing, opened beside the strip at the top of the grid,
+  about 280 px wide, at most as tall as the grid and scrolling inside past that, covering the panes under it. It lists
+  every closed tab, newest first, each by its tab's label (the chip's, ending in "…" with the full name on hover), at
+  least 24 px tall; a pane closed whole lists each of its tabs. With nothing closed it says "Nothing closed yet". Its
+  head holds the tab icon (F19). It changes as tabs close or reopen while it is open.
+- **A click reopens where it was (F18):** any entry, not only the newest, by the same rules as Ctrl+Shift+T: its pane at
+  its old place if that pane is open, else a new pane on the same side of the same neighbour, else beside the focused
+  pane; in front, at its spot, with its ← → steps and its origin. The entry leaves the list, and the list closes (used
+  once, Q40). Ctrl+Shift+T still takes the newest entry. Reopening ends full screen first, as Ctrl+Shift+T does.
+- **Keys in the list:** the newest entry takes the focus when it opens; ↑ ↓ move (wrapping round), Home and End go to
+  the ends, Enter reopens, Esc closes and gives the focus back to the trail's button. Each entry's Send-to icon is a
+  button of its own, reached by Tab. A click anywhere else closes the list.
+- **Send to from the list (F18, Q37):** each entry has a Send-to icon at its right end, always shown (not on hover only:
+  the grip's lesson, Q26). A click opens S4's picture of the grid beside the list, to its right, its top level with the
+  entry (moved up to stay inside the window; on the list's left if the right has no room). Every pane is a target (none
+  is the entry's own), edges and middle, named as in S4. The list stays open while the picture is; a pick reopens the
+  entry at that place by the same code as a drop (F10), and closes both. Esc closes the picture first and gives the
+  focus back to the entry's icon; a second Esc closes the list. Where the picture sits is a small function,
+  unit-tested (rules where they live) and added to Stryker's list.
+- **Dragging an entry (F18, Q38):** the whole row, no grip. Pressed and moved more than 4 px, it becomes S3's drag: its
+  name under the pointer, and the list fades (and lets the pointer through) so every pane is reachable, the layouts at
+  the window's top edge included. A drop lands as F10, the tab coming back with its spot, steps and origin; the list
+  then closes. Esc, or letting go where there is no drop, puts everything back: the entry stays in the list, which is
+  shown again. A drag ends full screen when it starts (the grid must be reachable).
+- **In the workspace:** reopening a given entry, the closed list newest first (for the list and the trail tab), and a
+  move of a closed entry (for `drop` and `preview`, so what is shown is what lands) are workspace commands, unit-tested
+  there; the closed list stays in memory until S8.
+- **The trail as a tab (F19):** the list's head has a tab icon, "Open as a tab" on hover and to a screen reader. A click
+  opens the trail as a tab of the shell's own ("Trail" its label), just after the focused pane's front tab, in front,
+  and closes the list; if a trail tab is already open, it is brought to the front where it is instead (as a strip click
+  does, F6). The tab lists the same entries and acts as the list does: a click reopens (the tab stays), each entry's
+  Send to opens the picture beside it (on the tab's right if there is room, else its left, level with the entry), and
+  entries drag into the grid. It has no places, so no ← → and no "Go to"; it closes, moves, reorders and reopens as any
+  tab. It is a tab of the shell's, not an app in the strip.
+- **Any list's items (F20, Q39):** the shell provides the drag once: an app marks an item of a list that opens a thing
+  (the app and place it opens) through the tab-content seam, and the shell makes it draggable, by the same code as the
+  trail's entries. In the test app every "Go to" item is such an item: a click still goes there in place (F4);
+  dragged more than 4 px into the grid, it opens there as a new tab (F10), at the top, with ↖ to the tab whose list it
+  came from; Esc or a drop on nothing changes nothing. A list in a full-screen tab ends full screen when the drag
+  starts. The pane's tab list keeps S5's own drag, which already does this.
+- **Not in S7:** a right-click menu on trail entries; removing an entry without reopening it; the whole trail (Q11);
+  Send to's arrows (S9, F25). **`wb` and on disk:** none in S7; S9's `tab reopen` takes the newest entry (Q55 has no
+  line for a given one); S8 keeps the closed list with the arrangement.
+
 ### One pull request for the frame (the person, 2026-12-05)
 
 - No pull request per ticket. Each ticket is built, reviewed (`/code-review`, then the `reviewer` agent) and pushed on
