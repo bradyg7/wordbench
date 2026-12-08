@@ -8,7 +8,7 @@ import { mountDrag } from './drag';
 import type { HoldKind, HoldSetup, LayoutsView } from './drag';
 import { sameDrop } from './drop';
 import type { PaneBox } from './drop';
-import { asksFirst, askingAfter, defaultSettings } from './closeplan';
+import { asksFirst, askingAfter } from './closeplan';
 import type { ShellSettings } from './closeplan';
 import { BACK, BACK_FROM_FULL, CAME_FROM, CLOSE, FORWARD, FULL_SCREEN, GRIP, SEND_TO } from './icons';
 import { mountMenu, showMenu } from './menu';
@@ -66,7 +66,7 @@ const STRIP_REACH = 4;
 const frontOf = (view: PaneView | undefined): TabView | undefined => view?.tabs.find((tab) => tab.front);
 const rectCss = (r: Rect) => `left:${r.x}px;top:${r.y}px;width:${r.width}px;height:${r.height}px`;
 
-export function mountWindow(root: HTMLElement, apps: App[], workspace: Workspace, settings: ShellSettings = defaultSettings()): void {
+export function mountWindow(root: HTMLElement, apps: App[], workspace: Workspace, settings: ShellSettings): void {
   // these two listened to the document from the moment their modules loaded, before the drag's: they still come first
   mountMenu();
   mountSend();
@@ -105,8 +105,9 @@ export function mountWindow(root: HTMLElement, apps: App[], workspace: Workspace
 
   const sizeOfGrid = () => ({ width: grid.clientWidth, height: grid.clientHeight });
   const tabView = (id: TabId): TabView | undefined => workspace.where(sizeOfGrid()).flatMap((view) => view.tabs).find((tab) => tab.id === id);
-  const frontTabOf = (pane: HTMLElement): TabView | undefined =>
-    frontOf(workspace.where(sizeOfGrid()).find((view) => view.id === Number(pane.dataset.pane)));
+  /** The front tab of the pane `pick` chooses (by its id, or the focused one), read fresh from the workspace. */
+  const frontIn = (pick: (view: PaneView) => boolean): TabView | undefined => frontOf(workspace.where(sizeOfGrid()).find(pick));
+  const frontOfPane = (id: PaneId) => frontIn((view) => view.id === id);
 
   /** The tab the person is now looking at takes the focus (not scrolling it, so its spot stays exact). */
   const focusTab = (id: TabId) => contentEls.get(id)?.content.focus({ preventScroll: true });
@@ -123,7 +124,7 @@ export function mountWindow(root: HTMLElement, apps: App[], workspace: Workspace
 
   /** A right-click on ← or →: that step opened as a new tab, beside or in a new pane, never Here (a click already goes there). */
   const stepMenu = (e: MouseEvent, pane: HTMLElement, step: HTMLElement) => {
-    const origin = frontTabOf(pane);
+    const origin = frontOfPane(Number(pane.dataset.pane));
     const to = origin && (step.dataset.step === 'back' ? origin.back : origin.forward);
     if (!origin || !to) return;
     e.preventDefault();
@@ -167,21 +168,15 @@ export function mountWindow(root: HTMLElement, apps: App[], workspace: Workspace
 
   // ---- full screen (F15) ----
 
-  /** The front tab of the focused pane: what Ctrl+Enter makes full. */
-  const focusedFront = (): TabView | undefined => frontOf(workspace.where(sizeOfGrid()).find((view) => view.focused));
-
-  /** The tab ends full screen (back exactly, as render puts it) and has the focus again. */
   const leaveFull = () => {
     const was = workspace.fullScreen();
     if (was === null || !workspace.leaveFull()) return;
     focusTab(was);
   };
-  const startFull = (tab: TabView | undefined) => {
-    if (tab && workspace.full(tab.id)) focusTab(tab.id);
-  };
-  const toggleFull = () => {
+  /** The icon and Ctrl+Enter both come here: `tab` is the front tab of the pane they mean (full screen starts only for a front tab). */
+  const toggleFull = (tab: TabView | undefined) => {
     if (workspace.fullScreen() !== null) leaveFull();
-    else startFull(focusedFront());
+    else if (tab && workspace.full(tab.id)) focusTab(tab.id);
   };
 
   // ---- closing a pane (F17): a pane of one tab closes at once, a pane of several asks first ----
@@ -189,15 +184,15 @@ export function mountWindow(root: HTMLElement, apps: App[], workspace: Workspace
   /** Every tab goes to the closed list, spots read first; then the pane that has the focus now has it in the window too. */
   const closePaneNow = (view: PaneView) => {
     for (const tab of view.tabs) flushSpot(tab.id);
-    if (!workspace.closePane(view.id)) return;
-    const next = frontOf(workspace.where(sizeOfGrid()).find((candidate) => candidate.focused));
+    workspace.closePane(view.id);
+    const next = frontIn((candidate) => candidate.focused);
     if (next) focusTab(next.id);
   };
   const closeWhole = (button: HTMLButtonElement, id: PaneId) => {
     const views = workspace.where(sizeOfGrid());
-    const view = views.find((candidate) => candidate.id === id);
-    const drawn = paneEls.get(id);
-    if (!view || !drawn) return;
+    // the ✕ is drawn only on a pane that exists and is closable, and any change to the arrangement cancels an open question
+    const view = views.find((candidate) => candidate.id === id)!;
+    const drawn = paneEls.get(id)!;
     if (!asksFirst(view.tabs.length, settings.askBeforeClosingPane)) { closePaneNow(view); return; }
     question.show({
       paneId: id, pane: drawn.pane, row: drawn.row, close: button, arrangement: arrangementKey(views),
@@ -238,10 +233,8 @@ export function mountWindow(root: HTMLElement, apps: App[], workspace: Workspace
     const hit = e.target instanceof Element ? e.target.closest<HTMLElement>('[data-front],[data-close],[data-back],[data-step],[data-send],[data-full],[data-close-pane],[data-count],[data-item]') : null;
     if (!hit) return;
     if (hit.dataset.send) toggleSend(hit as HTMLButtonElement, Number(hit.dataset.send));
-    else if (hit.dataset.full) {
-      if (workspace.fullScreen() !== null) leaveFull();
-      else startFull(frontOf(workspace.where(sizeOfGrid()).find((view) => view.id === Number(hit.dataset.full))));
-    } else if (hit.dataset.closePane) closeWhole(hit as HTMLButtonElement, Number(hit.dataset.closePane));
+    else if (hit.dataset.full) toggleFull(frontOfPane(Number(hit.dataset.full)));
+    else if (hit.dataset.closePane) closeWhole(hit as HTMLButtonElement, Number(hit.dataset.closePane));
     else if (hit.dataset.count) toggleList(hit as HTMLButtonElement, Number(hit.dataset.count));
     else if (hit.dataset.item) pickFromList(Number(hit.dataset.item));
     else if (hit.dataset.front) workspace.front(Number(hit.dataset.front));
@@ -785,7 +778,7 @@ export function mountWindow(root: HTMLElement, apps: App[], workspace: Workspace
   question.mount();
   // last, so an Esc that a drag, a menu, the list, the picture or the question took (they say so with preventDefault) is not also an end to full screen
   document.addEventListener('keydown', (e) => {
-    if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') toggleFull();
+    if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') toggleFull(frontIn((view) => view.focused));
     else if (e.key === 'Escape' && !e.defaultPrevented) leaveFull();
   });
 

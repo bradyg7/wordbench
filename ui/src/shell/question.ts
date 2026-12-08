@@ -29,7 +29,6 @@ export interface Question {
   close(restoreFocus?: boolean): void;
   /** Cancels the box unless the arrangement is the one it opened with; `livePanes` are the panes that still exist. */
   follow(livePanes: PaneId[], arrangement: string): void;
-  open(): { paneId: PaneId; element: HTMLElement } | null;
 }
 
 export function createQuestion(): Question {
@@ -40,7 +39,7 @@ export function createQuestion(): Question {
     const { element, request } = current;
     current = null;
     element.remove();
-    if (restoreFocus && request.close.isConnected) request.close.focus({ preventScroll: true });
+    if (restoreFocus) request.close.focus({ preventScroll: true });
   };
 
   /** Puts the box where listplan.ts says: measured at its own height first, then cut to the pane's body. */
@@ -86,6 +85,5 @@ export function createQuestion(): Question {
       if (!current) return;
       if (!current.request.pane.isConnected || !livePanes.includes(current.request.paneId) || current.request.arrangement !== arrangement) close();
     },
-    open: () => current && { paneId: current.request.paneId, element: current.element },
   };
 }
