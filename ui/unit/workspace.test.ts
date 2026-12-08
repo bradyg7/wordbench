@@ -1615,3 +1615,117 @@ test('opening the trail tells the window once and ends full screen; bringing an 
   assert.equal(told, 1);
   assert.equal(ws.fullScreen(), null, 'bringing the open one forward ends it too');
 });
+
+// ---- S7: what the Stryker run found the tests above did not pin (F18, F19, F20) ----
+
+import { NO_PANE } from '../src/shell/workspace.ts';
+
+test('no pane is the pane of a move from outside the grid: moving "pane -1" changes nothing, though pane 1 exists (F18)', () => {
+  const { ws, left, right } = two();
+  assert.equal(left, 1);
+  const before = JSON.stringify(panes(ws));
+  assert.equal(ws.drop({ kind: 'pane', pane: NO_PANE }, { kind: 'edge', pane: right, side: 'bottom' }, SIZE), false);
+  assert.equal(JSON.stringify(panes(ws)), before);
+});
+
+test('a closed or new tab dropped on a body lands in that pane\'s row, at its end (F18, F20)', () => {
+  const { ws, first, a, right } = two();
+  const lumi = ws.openAfter(a, entry('lumi'));
+  ws.close(lumi);
+  const shown = ws.preview({ kind: 'closed', tab: lumi }, { kind: 'body', pane: right }, SIZE);
+  assert.deepEqual(shown?.landing, { kind: 'row', pane: right, index: 1 });
+  const made = ws.preview({ kind: 'new', spec: entry('tesi'), from: first }, { kind: 'body', pane: right }, SIZE);
+  assert.deepEqual(made?.landing, { kind: 'row', pane: right, index: 1 });
+});
+
+test('a closed or new tab dropped on a pane\'s edge splits that pane only; a window side spans every pane (F18, F20)', () => {
+  const { ws, a, right } = two();
+  const closing = ws.openAfter(a, entry('lumi'));
+  ws.close(closing);
+  assert.equal(ws.drop({ kind: 'closed', tab: closing }, { kind: 'edge', pane: right, side: 'bottom' }, SIZE), true);
+  const [reader, entryPane, below] = panes(ws);
+  assert.deepEqual([reader.rect.x, reader.rect.width, reader.rect.height], [0, 500, 600], 'the reader\'s pane is not squeezed');
+  assert.deepEqual([entryPane.rect.x, entryPane.rect.width], [501, 500]);
+  assert.deepEqual([below.rect.x, below.rect.width], [501, 500], 'under the entry pane only');
+  assert.equal(below.rect.y > entryPane.rect.y, true);
+
+  const { ws: ws2, a: a2, right: right2 } = two();
+  assert.equal(ws2.drop({ kind: 'new', spec: entry('tesi'), from: a2 }, { kind: 'edge', pane: right2, side: 'bottom' }, SIZE), true);
+  const [r2, e2, b2] = panes(ws2);
+  assert.deepEqual([r2.rect.x, r2.rect.width, r2.rect.height], [0, 500, 600]);
+  assert.deepEqual([e2.rect.x, e2.rect.width, b2.rect.x, b2.rect.width], [501, 500, 501, 500]);
+});
+
+test('panes made by a closed or new tab get the next pane numbers, one each, and a later pane goes on from there (F18, F20)', () => {
+  const { ws, first, a } = two();
+  const gone = ws.openAfter(a, entry('lumi'));
+  ws.close(gone);
+  assert.equal(ws.drop({ kind: 'closed', tab: gone }, { kind: 'layout', layout: 'thirds', box: 2 }, SIZE), true);
+  assert.equal(ws.drop({ kind: 'new', spec: entry('tesi'), from: first }, { kind: 'window', side: 'bottom' }, SIZE), true);
+  assert.deepEqual(panes(ws).map((p) => p.id).sort(), [1, 2, 3, 4], 'the first two were 1 and 2');
+  const later = ws.openInNewPane(first, entry('mira'));
+  assert.equal(idOf(ws, later), 5);
+});
+
+test('a tab dropped from outside the grid is the one most recently in front: the strip brings it back (F18, F20, F6)', () => {
+  const { ws, first } = start();
+  const x = ws.openBeside(first, notes('Moss'));
+  const y = ws.openAfter(x, notes('Kettle'));
+  ws.close(y);
+  assert.equal(ws.openFromStrip(notes()), x);
+  assert.equal(ws.drop({ kind: 'closed', tab: y }, { kind: 'edge', pane: idOf(ws, first), side: 'bottom' }, SIZE), true);
+  assert.equal(ws.openFromStrip(notes()), y, 'a closed entry dropped on an edge');
+  ws.front(x);
+  assert.equal(ws.drop({ kind: 'new', spec: notes('Harbor'), from: first }, { kind: 'window', side: 'left' }, SIZE), true);
+  assert.equal(ws.openFromStrip(notes()), panes(ws)[0].tabs[0].id, 'a new tab dropped on a window side, which is the leftmost pane');
+});
+
+test('a closed entry brought back as a new pane is the one most recently in front, and the pane gets the next number (F18, F6)', () => {
+  const { ws, first } = start();
+  const x = ws.openBeside(first, notes('Moss'));
+  const e = ws.openFromStrip(entry('baro'));
+  const y = ws.openAfter(e, notes('Kettle'));
+  ws.close(y);
+  ws.close(e);
+  ws.front(x);
+  assert.equal(ws.reopenTab(y), y, 'its pane is gone: a new pane, the old number');
+  assert.equal(ws.openFromStrip(notes()), y);
+});
+
+test('a previewed new tab gives its number back: the next real tab takes it, and the tabs made before are kept (F20)', () => {
+  const { ws, first } = start();
+  const moving = { kind: 'new' as const, spec: entry('baro'), from: first };
+  ws.preview(moving, { kind: 'edge', pane: idOf(ws, first), side: 'right' }, SIZE);
+  ws.preview(moving, { kind: 'edge', pane: idOf(ws, first), side: 'right' }, SIZE);
+  assert.equal(ws.openBeside(first, entry('lumi')), 2);
+  assert.equal(ws.openAfter(first, entry('tesi')), 3);
+  assert.equal(ws.close(2), true);
+  assert.equal(ws.reopenTab(2), 2, 'a tab made before a preview is not forgotten by it');
+});
+
+test('two trail tabs open: the one most recently in front is the one brought forward (F19)', () => {
+  const { ws, first } = start();
+  const e = ws.openBeside(first, entry('baro'));
+  const one = ws.openTrail();
+  ws.close(one);
+  const two2 = ws.openTrail();
+  assert.notEqual(one, two2);
+  assert.equal(ws.reopenTab(one), one);
+  ws.front(two2);
+  assert.equal(ws.openTrail(), two2);
+  ws.front(one);
+  assert.equal(ws.openTrail(), one);
+  ws.front(two2);
+  ws.front(e);
+  assert.equal(ws.openTrail(), two2, 'the later of the two, not the first made');
+});
+
+test('the trail tab opens right after the front tab, wherever that is among several (F19)', () => {
+  const { ws, first } = start();
+  const a = ws.openAfter(first, entry('baro'));
+  ws.openAfter(a, entry('lumi'));
+  ws.openAfter(a, entry('tesi'));
+  ws.front(a);
+  ws.openTrail();
+  assert.deepEqual(places(panes(ws)[0]), ['r1', 'baro', '', 'tesi', 'lumi']);
+});
