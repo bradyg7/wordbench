@@ -2077,3 +2077,46 @@ fn a_new_legend_color_waits_for_every_book_to_be_readable() {
         assert_eq!(legend(), before);
     }
 }
+
+/// A day page is plain words, so "cannot be read" is a file that is not text (a half-synced or cloud-only copy).
+#[test]
+fn a_damaged_day_page_is_not_written_over() {
+    let t = Scratch::new();
+    let day = "2026-11-04";
+    let p = t.path().join(format!("notes/_days/{day}.md"));
+    fs::create_dir_all(p.parent().unwrap()).unwrap();
+    let bytes = [b'o', b'l', b'd', 0xff, 0xfe];
+    fs::write(&p, bytes).unwrap();
+    let mut st = store(&t);
+    for append in [true, false] {
+        let e = st
+            .write_day(day, "new line", append)
+            .unwrap_err()
+            .to_string();
+        assert!(e.contains("nothing was saved"), "{e}");
+        assert_eq!(fs::read(&p).unwrap(), bytes);
+    }
+}
+
+#[test]
+fn a_damaged_pages_file_leaves_the_pinned_pages_as_they_were() {
+    use wb_core::{pages, threadpage};
+    let Some(bible) = bible() else { return };
+    let t = Scratch::new();
+    let mut st = store(&t);
+    let note = pages::new_page(&bible, &mut st, None, "Page", false, None).unwrap();
+    let note = note["id"].as_str().unwrap();
+    st.set_fields(note, &[("pinned", Some(json!(5)))]).unwrap();
+    let thread = s(&st.create_thread("Zeal", "", None).unwrap(), "id");
+    let p = damaged(&t, "settings/pages.json", HALF);
+    let at = pages::Place {
+        after: Some(note),
+        first: false,
+    };
+    refused(
+        pages::pin(&bible, &mut st, &threadpage::page_id(&thread), at),
+        &p,
+        HALF,
+    );
+    assert_eq!(st.find_note(note).unwrap()["pinned"], json!(5));
+}

@@ -730,6 +730,10 @@ impl Store {
 
     /// Write a tracked file and take it into memory (nothing else is read again).
     fn put(&mut self, path: &Path, text: &str) -> Result<()> {
+        // a page that could not be read is not in memory and looks new, so the file itself is looked at
+        if fs::read_to_string(path).is_err_and(|e| e.kind() != std::io::ErrorKind::NotFound) {
+            return Err(unreadable(path));
+        }
         write_atomic(path, text)?;
         if let (Some(kind), Some(sig)) = (self.kind_of(path), sig_of(path)) {
             self.load_file(path, sig, kind);
@@ -858,27 +862,32 @@ impl Store {
         self.hl.iter().flat_map(|(_, v)| v.clone()).collect()
     }
 
-    /// Stop if a book's highlights file is there but cannot be read.
-    pub(crate) fn check_highlights(&self, code: &str) -> Result<()> {
+    /// A book's highlights as the file has them now, for a save. Stops if the file is there but cannot be read.
+    pub(crate) fn highlights_for_write(&self, code: &str) -> Result<Vec<Rec>> {
         let path = self.root.join("highlights").join(format!("{code}.json"));
-        match read_for_write(&path)? {
-            Some(v) if !v["highlights"].is_array() => Err(unreadable(&path)),
-            _ => Ok(()),
-        }
+        let Some(v) = read_for_write(&path)? else {
+            return Ok(Vec::new());
+        };
+        let items = v["highlights"]
+            .as_array()
+            .ok_or_else(|| unreadable(&path))?;
+        Ok(items
+            .iter()
+            .filter_map(|h| h.as_object().cloned())
+            .collect())
     }
 
     /// Take highlights out of a book's file by id and put new ones in, in one write.
     pub fn edit_highlights(&mut self, code: &str, drop: &[String], add: Vec<Rec>) -> Result<()> {
-        // what is in memory holds nothing for a file it could not read, so the file itself is looked at first
-        self.check_highlights(code)?;
-        let path = self.root.join("highlights").join(format!("{code}.json"));
+        // not from memory, which holds nothing for a file that could not be read when it was last looked at
         let mut items: Vec<Rec> = self
-            .highlights(code)
+            .highlights_for_write(code)?
             .into_iter()
             .filter(|h| !drop.contains(&s(h, "id")))
             .collect();
         items.extend(add);
         items.sort_by_key(|h| s(h, "created"));
+        let path = self.root.join("highlights").join(format!("{code}.json"));
         if !items.is_empty() {
             self.put(
                 &path,

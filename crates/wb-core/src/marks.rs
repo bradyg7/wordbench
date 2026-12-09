@@ -213,7 +213,7 @@ fn check_every_book(store: &Store) -> Result<()> {
             if folder == "marks" {
                 read_book_for_write(store, code)?;
             } else {
-                store.check_highlights(code)?;
+                store.highlights_for_write(code)?;
             }
         }
     }
