@@ -20,8 +20,10 @@ forward. When a change alters expected behavior, document the contract and verif
 - **Words:** [GLOSSARY.md](GLOSSARY.md), app and development words together; see `docs/agents/domain.md`. Decisions are
   GitHub issues on the map. Build tickets are GitHub issues labelled `ticket`; the accepted design stays in its folder
   (`docs/agents/issue-tracker.md`). Every feature's spec and tickets follow this (the person, 2026-12-08).
-- **The turnaround** (2026-11-23): [docs/turnaround.md](docs/turnaround.md) is followed in order; new ideas go to
-  [its parking lot](docs/turnaround-parked.md).
+- **Ideas** (the person, 2026-12-09): each goes to its feature's standing issue
+  ([the list](https://github.com/bradyg7/wordbench/issues/127), [how](docs/agents/issue-tracker.md#features-one-standing-issue-each)).
+- **The turnaround** (2026-11-23): [docs/turnaround.md](docs/turnaround.md) is followed in order; bugs and findings off
+  the plan go to [its parking lot](docs/turnaround-parked.md).
 
 ## Rules that never change
 

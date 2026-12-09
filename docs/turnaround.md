@@ -16,8 +16,9 @@ done. The point is to finish one process.
   settled and its scope is fixed. Only then does work start. Answers are written into the step here, dated.
 - **One step per session where possible.** Keep each agent in the smart zone, with small context. A long step ends with
   this document brought up to date, then a compact.
-- **Anything off the plan goes to [the parking lot](turnaround-parked.md):** a new idea, a bug that is not in a step, a
-  design thought or a "while we're here". It gets a dated line, and nothing more is done with it. **The one exception:**
+- **Anything off the plan goes to [the parking lot](turnaround-parked.md):** a bug that is not in a step, a finding or
+  a "while we're here" (ideas and design thoughts go to [their feature's issue](agents/issue-tracker.md#features-one-standing-issue-each),
+  2026-12-09). It gets a dated line, and nothing more is done with it. **The one exception:**
   a finding that could lose the person's written work is told to the person at once. The person decides what happens.
 - **Bug fixes are paused** (the person, 2026-11-30): [the pause and its exceptions](#the-bug-fix-pause).
 - **The step that is under way** is marked **▶** below. When a step is finished, tick it, date it and move the marker.

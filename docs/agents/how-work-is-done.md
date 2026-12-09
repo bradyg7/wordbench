@@ -29,6 +29,15 @@ true`) is read from its `SKILL.md` and followed when the person asks for that st
 **Context hygiene:** steps 1, 3 and 4 of one feature build on one unbroken context window where they fit; each ticket
 starts fresh.
 
+## Features and levels
+
+Decided by the person, 2026-12-09. Each feature grows in levels, kept on its standing issue
+([the issues](issue-tracker.md#features-one-standing-issue-each)).
+
+1. Plan a few levels lightly: a sub-issue each, with a short note of what it adds.
+2. Take only the next level through the main flow: grill deeply, prototype, spec, tickets, build.
+3. After it is built, revise, remove or add the later levels. The feature's issue stays open.
+
 ## Who does what
 
 - **The person** approves product decisions, held questions, merges, tags, releases and installs, and any push

@@ -1,8 +1,25 @@
-# Issue tracker: GitHub issues for decisions and tickets, design folders for designs
+# Issue tracker: GitHub issues for features, decisions and tickets, design folders for designs
 
 For Matt Pocock's skills (`wayfinder`, `to-spec`, `to-tickets`, `implement-spec`, `triage`). **Issues hold the process,
 the repo holds the results** (the person, 2026-11-25): a decision is worked in a GitHub issue on `bradyg7/wordbench`,
 and its result is written into the repo's files when the issue closes, so nothing decided lives only on GitHub.
+
+## Features: one standing issue each
+
+Decided by the person, 2026-12-09. [#127](https://github.com/bradyg7/wordbench/issues/127) lists every feature: start
+there to file an idea or pick what is next.
+
+- **Feature** = one issue labelled `feature` that stays open, with "Levels", "Uses", "Ideas" and "Design folders".
+- **Level** = a sub-issue of its feature, labelled `feature-level`, with its own grilling, spec and tickets
+  ([how](how-work-is-done.md#features-and-levels)).
+- **One owner per thing.** Another feature only links to it under **Uses**. **Blocked by** is only for real ordering.
+- **A new idea** goes under its feature's "Ideas", dated. When its feature is unclear, it is one dated comment on
+  [Inbox #125](https://github.com/bradyg7/wordbench/issues/125); grill it, move it to its feature (or open a new one,
+  and add it to #127), and note where it went.
+- **Something to research first** goes to [Research #126](https://github.com/bradyg7/wordbench/issues/126); each larger
+  question gets its own sub-issue.
+
+Sub-issue and "blocked by" calls are under [wayfinding operations](#wayfinding-operations).
 
 ## Building: a design folder and its tickets
 
