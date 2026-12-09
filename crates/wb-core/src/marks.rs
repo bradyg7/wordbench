@@ -166,7 +166,9 @@ pub fn verse_level(m: ChapterMarks) -> ChapterMarks {
 // `highlights/<BOOK>.json` files are read as highlight marks and never rewritten here (row 54); the move is at the end of this file (row 55).
 
 use crate::bible::Bible;
-use crate::store::{bad, check_color, guard, missing, new_id, now, write_atomic};
+use crate::store::{
+    bad, check_color, guard, missing, new_id, now, read_for_write, unreadable, write_atomic,
+};
 use serde_json::{json, Value};
 use std::path::PathBuf;
 
@@ -195,15 +197,42 @@ fn marks_file(store: &Store, code: &str) -> PathBuf {
     store.root.join("marks").join(format!("{code}.json"))
 }
 
+/// Stop if any book's marks or highlights file cannot be read. What it holds is unknown, so a mark cannot be said to
+/// be missing from it, or a style to be unused.
+fn check_every_book(store: &Store) -> Result<()> {
+    for folder in ["marks", "highlights"] {
+        for e in std::fs::read_dir(store.root.join(folder))
+            .into_iter()
+            .flatten()
+            .flatten()
+        {
+            let name = e.file_name().to_string_lossy().into_owned();
+            let Some(code) = name.strip_suffix(".json") else {
+                continue;
+            };
+            if folder == "marks" {
+                read_book_for_write(store, code)?;
+            } else {
+                store.highlights_for_write(code)?;
+            }
+        }
+    }
+    Ok(())
+}
+
+/// For showing: a book whose file cannot be read shows no marks. A save reads with `read_book_for_write`.
 fn read_book(store: &Store, code: &str) -> Vec<DrawnMark> {
-    let Ok(text) = std::fs::read_to_string(marks_file(store, code)) else {
-        return vec![];
+    read_book_for_write(store, code).unwrap_or_default()
+}
+
+fn read_book_for_write(store: &Store, code: &str) -> Result<Vec<DrawnMark>> {
+    let path = marks_file(store, code);
+    let Some(v) = read_for_write(&path)? else {
+        return Ok(vec![]);
     };
-    serde_json::from_str::<Value>(&text)
-        .ok()
-        .and_then(|v| v.get("marks").cloned())
-        .and_then(|m| serde_json::from_value(m).ok())
-        .unwrap_or_default()
+    v.get("marks")
+        .and_then(|m| serde_json::from_value(m.clone()).ok())
+        .ok_or_else(|| unreadable(&path))
 }
 
 fn write_book(store: &Store, code: &str, marks: &[DrawnMark]) -> Result<()> {
@@ -306,7 +335,7 @@ pub fn mark_add(
         changed: None,
         words: None,
     };
-    let mut all = read_book(store, &from.code);
+    let mut all = read_book_for_write(store, &from.code)?;
     all.push(mark.clone());
     write_book(store, &from.code, &all)?;
     Ok(serde_json::to_value(&mark).unwrap())
@@ -335,6 +364,15 @@ pub fn drawn_in_chapter(store: &Store, code: &str, chapter: u32) -> Vec<DrawnMar
     );
     out.sort_by(|a, b| a.created.cmp(&b.created));
     out
+}
+
+/// `find_mark` for a save: a mark that is not found while a file cannot be read is not called missing.
+fn find_mark_to_change(store: &Store, id: &str) -> Result<(String, DrawnMark, bool)> {
+    if let Some(found) = find_mark(store, id) {
+        return Ok(found);
+    }
+    check_every_book(store)?;
+    Err(missing("No mark with that id."))
 }
 
 /// Where a mark is kept: its book, the mark, and whether it is an old highlight.
@@ -439,8 +477,7 @@ pub fn mark_style(
     if kind.is_none() && color.is_none() && lines.is_none() {
         return Err(bad("Say what to change: --kind, --color or --lines."));
     }
-    let (code, old, is_old) =
-        find_mark(store, id).ok_or_else(|| missing("No mark with that id."))?;
+    let (code, old, is_old) = find_mark_to_change(store, id)?;
     let kind = kind.unwrap_or(&old.kind).to_string();
     if !MARK_KINDS.contains(&kind.as_str()) {
         return Err(bad(format!("A mark is one of: {}.", MARK_KINDS.join(", "))));
@@ -488,7 +525,7 @@ pub fn mark_style(
         h.insert("changed".into(), json!(stamp));
         store.edit_highlights(&code, &[id.to_string()], vec![h])?;
     } else {
-        let all: Vec<DrawnMark> = read_book(store, &code)
+        let all: Vec<DrawnMark> = read_book_for_write(store, &code)?
             .into_iter()
             .map(|m| if m.id == id { mark.clone() } else { m })
             .collect();
@@ -500,8 +537,7 @@ pub fn mark_style(
 /// Delete a mark: it goes to `.trash/<stamp>-<id>.json` (kept the same 7 days as a note) and can be put back.
 pub fn mark_rm(store: &mut Store, id: &str) -> Result<Value> {
     guard(&store.root)?;
-    let (code, mark, is_old) =
-        find_mark(store, id).ok_or_else(|| missing("No mark with that id."))?;
+    let (code, mark, is_old) = find_mark_to_change(store, id)?;
     let name = format!("{}-{}.json", chrono::Utc::now().format("%Y%m%d-%H%M%S"), id);
     let mut record = json!({"book": code, "old_highlight": is_old, "mark": mark});
     if is_old {
@@ -519,7 +555,7 @@ pub fn mark_rm(store: &mut Store, id: &str) -> Result<Value> {
     if is_old {
         store.edit_highlights(&code, &[id.to_string()], vec![])?;
     } else {
-        let rest: Vec<DrawnMark> = read_book(store, &code)
+        let rest: Vec<DrawnMark> = read_book_for_write(store, &code)?
             .into_iter()
             .filter(|m| m.id != id)
             .collect();
@@ -556,7 +592,7 @@ pub fn mark_restore(store: &mut Store, id: &str) -> Result<Value> {
             .ok_or_else(|| bad("That file in the trash is not a mark."))?;
         store.edit_highlights(&code, &[], vec![h])?;
     } else {
-        let mut all = read_book(store, &code);
+        let mut all = read_book_for_write(store, &code)?;
         all.push(mark.clone());
         all.sort_by(|a, b| a.created.cmp(&b.created));
         write_book(store, &code, &all)?;
@@ -632,18 +668,20 @@ fn legend_file(store: &Store) -> PathBuf {
 }
 
 fn read_legend(store: &Store) -> Vec<LegendEntry> {
-    let Ok(text) = std::fs::read_to_string(legend_file(store)) else {
-        return vec![];
-    };
-    let Ok(v) = serde_json::from_str::<Value>(&text) else {
-        return vec![];
+    read_legend_for_write(store).unwrap_or_default()
+}
+
+fn read_legend_for_write(store: &Store) -> Result<Vec<LegendEntry>> {
+    let path = legend_file(store);
+    let Some(v) = read_for_write(&path)? else {
+        return Ok(vec![]);
     };
     let list = if v.is_array() {
         v
     } else {
         v.get("entries").cloned().unwrap_or(Value::Null)
     };
-    serde_json::from_value(list).unwrap_or_default()
+    serde_json::from_value(list).map_err(|_| unreadable(&path))
 }
 
 fn write_legend(store: &Store, entries: &[LegendEntry]) -> Result<()> {
@@ -846,7 +884,7 @@ pub fn legend_add(
 ) -> Result<Value> {
     guard(&store.root)?;
     let (kind, color, lines) = check_style(kind, color, lines)?;
-    let mut entries = read_legend(store);
+    let mut entries = read_legend_for_write(store)?;
     let style = style_key(&kind, &color, lines);
     if let Some(i) = entries.iter().position(|e| entry_style(e) == style) {
         return Err(bad(format!(
@@ -900,8 +938,12 @@ fn restyle(store: &mut Store, old: &str, color: &str) -> Result<usize> {
                 .map(String::from)
         })
         .collect();
-    for code in files {
-        let mut all = read_book(store, &code);
+    // every book is read before any is written, so one that cannot be read leaves them all as they were
+    let books = files
+        .into_iter()
+        .map(|code| read_book_for_write(store, &code).map(|all| (code, all)))
+        .collect::<Result<Vec<_>>>()?;
+    for (code, mut all) in books {
         let mut hit = 0;
         for m in all.iter_mut().filter(|m| style_of(m) == old) {
             m.color = color.to_string();
@@ -941,7 +983,7 @@ fn restyle(store: &mut Store, old: &str, color: &str) -> Result<usize> {
 /// Change an entry: its name, meaning, color (with or without its marks), quick pin or key. `{"entry", "restyled"}`.
 pub fn legend_set(store: &mut Store, target: &str, ch: &LegendChange) -> Result<Value> {
     guard(&store.root)?;
-    let mut entries = read_legend(store);
+    let mut entries = read_legend_for_write(store)?;
     let i = need_entry(&entries, target)?;
     if ch.name.is_none()
         && ch.meaning.is_none()
@@ -975,6 +1017,9 @@ pub fn legend_set(store: &mut Store, target: &str, ch: &LegendChange) -> Result<
                     "The legend already has {style}: “{}”.",
                     entry_label(&entries[o])
                 )));
+            }
+            if ch.restyle != Some(false) {
+                check_every_book(store)?;
             }
             if ch.restyle.is_none() && counts(store).get(&old_style).copied().unwrap_or(0) > 0 {
                 return Err(bad("Marks use this style. Say --restyle to change them too, or --no-restyle to change the entry only."));
@@ -1030,7 +1075,7 @@ pub fn legend_set(store: &mut Store, target: &str, ch: &LegendChange) -> Result<
 /// Move an entry to a place in the order (1 is first).
 pub fn legend_move(store: &Store, target: &str, to: usize) -> Result<Value> {
     guard(&store.root)?;
-    let mut entries = read_legend(store);
+    let mut entries = read_legend_for_write(store)?;
     let i = need_entry(&entries, target)?;
     if to < 1 || to > entries.len() {
         return Err(bad(format!(
@@ -1048,7 +1093,7 @@ pub fn legend_move(store: &Store, target: &str, to: usize) -> Result<Value> {
 /// Remove an entry. Its marks stay, and then show as Unnamed.
 pub fn legend_rm(store: &Store, target: &str) -> Result<Value> {
     guard(&store.root)?;
-    let mut entries = read_legend(store);
+    let mut entries = read_legend_for_write(store)?;
     let i = need_entry(&entries, target)?;
     let e = entries.remove(i);
     let n = counts(store).get(&entry_style(&e)).copied().unwrap_or(0);
