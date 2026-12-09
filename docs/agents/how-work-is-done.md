@@ -22,8 +22,8 @@ true`) is read from its `SKILL.md` and followed when the person asks for that st
 | 4. Tickets | `/to-tickets` | Tracer bullets with blocking edges, as GitHub issues labelled `ticket` ([Tickets](#tickets)) |
 | 5. Build | `/implement`, driving `/tdd` | One builder per ticket, fresh context, Main clone |
 | 6. Review | `/code-review` | Every ticket: **Standards** (`CODING_STANDARDS.md`, `DESIGN_STANDARDS.md`, the rules in `AGENTS.md`) and **Spec** (the ticket's items); then the `reviewer` agent sees each new test fail |
-| 7. Pull request | `/pr` | States the merge danger (one-way or two-way door); merged with the person's go-ahead |
-| 8. Retro | `/retro` | After each feature, in the session it looks back on; the person runs it |
+| 7. Pull request | `/pr` | States the merge danger (one-way or two-way door), the AI's decisions and held questions. One per feature, a draft until the last ticket. Merged with the person's go-ahead |
+| 8. Retro | `/retro` | In a [ticket run](../../.claude/skills/run-tickets/SKILL.md), after each ticket, followed as the skill is written (the run counts as the person asking). Otherwise after each feature; the person runs it |
 | Upkeep | `/improve-codebase-architecture` | After each feature merges, on the code that feature changed; a candidate the person picks enters at step 1. Code the redesign may replace waits ([turnaround step 5](../turnaround.md#step-5-deep-modules)) |
 
 **Context hygiene:** steps 1, 3 and 4 of one feature build on one unbroken context window where they fit; each ticket
@@ -31,10 +31,11 @@ starts fresh.
 
 ## Who does what
 
-- **The person** approves product decisions, held questions, merges, pushes, tags, releases and installs, and tries
-  each running build.
+- **The person** approves product decisions, held questions, merges, tags, releases and installs, and any push
+  outside a ticket run, and tries each running build.
 - **The lead** (Claude Opus, low effort) designs with the person, cuts an accepted design into tickets, delegates them
-  one at a time, has each one reviewed, and writes the handoffs. The lead does not build a ticket itself.
+  one at a time, has each one reviewed, pushes the feature branch in a ticket run, and writes the handoffs. The lead
+  does not build a ticket itself.
 - **The builder** (a Claude Sonnet subagent) builds one ticket in the Main clone and reports. It never invents behavior
   an item leaves open: it stops, and the lead brings the question to the person.
 - **Every ticket is reviewed** by `/code-review` (Standards and Spec), then by one `reviewer` agent (Sonnet) that runs
@@ -112,7 +113,8 @@ person, in [the turnaround](../turnaround.md), step 4), so designs do not drift 
 
 ## The handoff after each ticket
 
-From the lead to the person: the tested commit and its base; each item with its test name and result; the CI run and
+In a ticket run it is the ticket's section of the pull request and a comment on its issue. From the lead to the
+person: the tested commit and its base; each item with its test name and result; the CI run and
 its suite counts; a running scratch preview, with the window and control to use, the synthetic data to expect and the
 counts before and after each item; any question held for the person.
 
@@ -120,14 +122,15 @@ counts before and after each item; any question held for the person.
 
 1. A design folder is marked accepted, after the person has played its prototype.
 2. Each held question is answered (recorded under `## Decisions`, dated).
-3. After each ticket's handoff: go on to the next ticket. The person may instead tell the lead to run the tickets
-   through to the end (2026-11-21); then the lead starts each next ticket as soon as the last one is reviewed.
+3. After each ticket's handoff: go on to the next ticket. In a [ticket run](../../.claude/skills/run-tickets/SKILL.md)
+   the lead starts each next ticket itself and the person reviews the pull request.
 4. After the last ticket: one review of the whole feature and the desktop check in the real app
-   (`node measure/desk.mjs`), then the push, CI, and the merge to `main` with the person's go-ahead.
+   (`node measure/desk.mjs`), then the push, CI, and the merge to `main` with the person's go-ahead (a ticket run has
+   pushed and run CI already).
 5. Version bump, release notes, tag and push (`v<version>`; see [commands.md](commands.md)).
 6. Install through the updater, verified by Windows Codex. Shipped means installed.
 
-Nothing is merged, tagged, pushed, released or installed without that step's go-ahead.
+Nothing is merged, tagged, released or installed without that step's go-ahead.
 
 ## Findings
 

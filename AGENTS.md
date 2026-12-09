@@ -59,7 +59,12 @@ forward. When a change alters expected behavior, document the contract and verif
   merge ([how to release](docs/agents/commands.md#a-release)).
 - **Every core action is reachable from a `wb` command**, so the person (or an AI) can do from a terminal anything the
   window does.
-- **Push, tag and release only with the person's go-ahead**, each time.
+- **A ticket run is pre-approved up to the pull request** (the person, 2026-12-08). When the person says to run a
+  ticket or a feature, the lead may, without asking again: commit on that `feature/<folder>` or `fix/<what>` branch,
+  push that branch, open and update its pull request, mark it ready, and comment on its ticket issues
+  ([the run](.claude/skills/run-tickets/SKILL.md)).
+- **Everything else needs the person's go-ahead, each time:** merging, pushing to `main`, force-pushing, tagging,
+  releasing, installing, and changing CI, settings or these rules. Outside a ticket run, pushing does too.
 
 ## Layout
 

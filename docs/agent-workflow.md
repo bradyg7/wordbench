@@ -18,7 +18,7 @@ After each builder reports, the main session runs `/code-review` (Standards and 
 
 ## Merge
 
-The branch is pushed, and CI (`.github/workflows/ci.yml`) runs the full suites. It reaches `main` when CI passes and the person says go. One builder at a time (the person, 2026-11-17: feature by feature). Never merge a partial build as a plan: a feature merges when every line is ticked, or when the one remaining blocker is named and is the person's.
+The branch is pushed, and CI (`.github/workflows/ci.yml`) runs the full suites. It reaches `main` when CI passes and the person says go. A [ticket run](../.claude/skills/run-tickets/SKILL.md) pushes after each build and after each review's fixes. One builder at a time (the person, 2026-11-17: feature by feature). Never merge a partial build as a plan: a feature merges when every line is ticked, or when the one remaining blocker is named and is the person's.
 
 ## Open after merge
 
