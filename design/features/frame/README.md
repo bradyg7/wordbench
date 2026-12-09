@@ -578,12 +578,13 @@ In [`/codebase-design`](../../../docs/agents/how-work-is-done.md#the-main-flow)'
 
 ## Tickets
 
-Open tickets are GitHub issues: S10 [#92](https://github.com/bradyg7/wordbench/issues/92). One pull request after S10, with the end checks.
+No open tickets. One pull request for the frame, with the end checks, opened when the person says.
 
 Done: S1 skeleton [#83](https://github.com/bradyg7/wordbench/issues/83) (12-05), S2 back and forward [#84](https://github.com/bradyg7/wordbench/issues/84) (12-05), S3 dragging [#85](https://github.com/bradyg7/wordbench/issues/85) (12-05),
 S4 layouts and Send to [#86](https://github.com/bradyg7/wordbench/issues/86) (12-06), S5 tabs [#87](https://github.com/bradyg7/wordbench/issues/87) (12-06), S6 full screen and closing [#88](https://github.com/bradyg7/wordbench/issues/88) (12-07),
 S7 trail [#89](https://github.com/bradyg7/wordbench/issues/89) (12-08), S8 keeping the arrangement [#90](https://github.com/bradyg7/wordbench/issues/90) (12-08),
-S9 keys and commands [#91](https://github.com/bradyg7/wordbench/issues/91) (12-08).
+S9 keys and commands [#91](https://github.com/bradyg7/wordbench/issues/91) (12-08),
+S10 scroll thumb, touch, the strip and themes [#92](https://github.com/bradyg7/wordbench/issues/92) (12-09).
 
 Not the shell's tickets: the Bible app moving in (its own design first; it also proves F1–F3 and the reader's
 underlining, Q51, against the real reader) and the "Try the new window" setting that comes with it (Q54).
