@@ -5,6 +5,7 @@ import type { Arrangement, Closed, Node, Pane, Side, Spec, Step, Tab } from './w
 import { defaultSettings } from './closeplan.ts';
 import type { ShellSettings } from './closeplan';
 import { THEMES } from './theme.ts';
+import { STRIP_SIDES } from './stripplan.ts';
 
 /** The one key in the window's own storage (Q47). */
 export const KEPT_KEY = 'wb.shell.arrangement';
@@ -22,7 +23,16 @@ export interface Kept { arrangement: Arrangement; settings: ShellSettings }
 
 /** The text a store keeps: the arrangement and the shell's settings, with the version of the form. */
 export const writeKept = (arrangement: Arrangement, settings: ShellSettings): string =>
-  JSON.stringify({ version: KEPT_VERSION, arrangement, settings: { askBeforeClosingPane: settings.askBeforeClosingPane, theme: settings.theme } });
+  JSON.stringify({
+    version: KEPT_VERSION,
+    arrangement,
+    settings: {
+      askBeforeClosingPane: settings.askBeforeClosingPane,
+      theme: settings.theme,
+      stripSide: settings.stripSide,
+      stripHidden: settings.stripHidden,
+    },
+  });
 
 /** Keeps the arrangement; a store that refuses leaves what it already held, and nothing else changes. True when it was kept. */
 export function saveKept(store: Store, arrangement: Arrangement, settings: ShellSettings): boolean {
@@ -202,6 +212,9 @@ export function readKept(text: string | null, apps: readonly string[], home: Spe
     if (typeof was.askBeforeClosingPane === 'boolean') settings.askBeforeClosingPane = was.askBeforeClosingPane;
     // a copy kept before there were themes, or naming one there is not, follows the system
     settings.theme = THEMES.find((theme) => theme === was.theme) ?? settings.theme;
+    // a copy saved before the strip could move has neither: it reads as left and shown
+    settings.stripSide = STRIP_SIDES.find((side) => side === was.stripSide) ?? settings.stripSide;
+    if (typeof was.stripHidden === 'boolean') settings.stripHidden = was.stripHidden;
     return { arrangement: withReader(dropWhatIsGone(whole, new Set([...apps, TRAIL])), home), settings };
   } catch {
     // a copy so odd that reading it overflows the stack, say: it is set aside like any other that cannot be read, never a window that will not open

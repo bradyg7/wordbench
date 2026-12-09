@@ -1,50 +1,10 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
+import { standIn, wbDo } from './frame-bridge';
 
 // design/features/frame, ticket S9: `wb do` reaches the shell (items F25, F27). What each line does and prints is tested in
 // ui/unit/lines.test.ts; these only check the wiring: inside the desktop app a line arrives as the "wb-do" event, the reply
 // goes back with `do_done` and nothing else is asked of Rust, the keyboard follows a line that moved something, and the theme
-// set by a line recolours the window and is kept. A stand-in takes the place of the Tauri bridge. Made-up words, no scripture.
-
-interface Bridge {
-  /** Every command the page asked of Rust, in order. */
-  asked: string[];
-  replies: Record<number, unknown>;
-  listener?: (event: { event: string; id: number; payload: { id: number; line: string } }) => void;
-  next: number;
-}
-declare global {
-  interface Window { bridge?: Bridge; __TAURI_INTERNALS__?: unknown }
-}
-
-async function standIn(page: Page): Promise<void> {
-  await page.addInitScript(() => {
-    const callbacks = new Map<number, unknown>();
-    const bridge: Bridge = { asked: [], replies: {}, next: 1 };
-    window.bridge = bridge;
-    window.__TAURI_INTERNALS__ = {
-      transformCallback(callback: unknown) { const id = callbacks.size + 1; callbacks.set(id, callback); return id; },
-      invoke(command: string, args: { event?: string; handler?: number; id?: number; reply?: unknown }) {
-        bridge.asked.push(command);
-        if (command === 'plugin:event|listen' && args.event === 'wb-do') bridge.listener = callbacks.get(args.handler!) as Bridge['listener'];
-        if (command === 'do_done') bridge.replies[args.id!] = args.reply;
-        return Promise.resolve(1);
-      },
-    };
-  });
-}
-
-/** What `wb do <line>` would print: sends the line as the app does and waits for the shell's reply. */
-async function wbDo(page: Page, line: string): Promise<{ ok: boolean; said?: string; error?: string }> {
-  const id = await page.evaluate((words) => {
-    const bridge = window.bridge!;
-    const call = bridge.next++;
-    bridge.listener!({ event: 'wb-do', id: 1, payload: { id: call, line: words } });
-    return call;
-  }, line);
-  const reply = () => page.evaluate((call) => window.bridge!.replies[call] ?? null, id);
-  await expect.poll(reply).not.toBeNull();
-  return (await reply()) as { ok: boolean; said?: string; error?: string };
-}
+// set by a line recolours the window and is kept. A stand-in takes the place of the Tauri bridge (frame-bridge.ts). Made-up words, no scripture.
 
 const panes = (page: Page) => page.locator('.pane');
 const readerPane = (page: Page) => panes(page).filter({ has: page.locator('.tab-content[data-app="reader"]') });
@@ -69,7 +29,7 @@ test('a line from `wb do` reaches the shell, which answers, and asks nothing els
   expect(printed.ok).toBe(true);
   expect(printed.said).toContain('[reader]');
   expect(printed.said).toContain('closed tabs: 0');
-  expect(await wbDo(page, 'strip left')).toEqual({ ok: false, error: expect.stringContaining('not a window command: "strip left"') });
+  expect(await wbDo(page, 'open notes')).toEqual({ ok: false, error: expect.stringContaining('not a window command: "open notes"') });
   expect((await wbDo(page, 'pane close')).ok).toBe(true);
   await expect(panes(page)).toHaveCount(1);
   const asked = await page.evaluate(() => window.bridge!.asked);

@@ -1,9 +1,9 @@
-// The window's command lines (design/features/frame, F27; S9 build calls): what each line does to the workspace, what it
-// prints and how it fails. No window: the sizes, labels and theme are stand-ins, and the places are made-up words.
+// The window's command lines (design/features/frame, F26 and F27; S9 and S10 build calls): what each line does to the workspace, what it
+// prints and how it fails. No window: the sizes, labels, theme and strip are stand-ins, and the places are made-up words.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { flushPane, runLine } from '../src/shell/lines.ts';
-import type { LineHost } from '../src/shell/lines.ts';
+import type { LineHost, StripPlace } from '../src/shell/lines.ts';
 import { createWorkspace, READER } from '../src/shell/workspace.ts';
 import type { PaneView, Size, Workspace } from '../src/shell/workspace.ts';
 import type { Theme } from '../src/shell/theme.ts';
@@ -16,6 +16,7 @@ function start(size: Size = SIZE) {
   const ws = createWorkspace({ app: READER, place: 'r1' });
   const flushed: number[] = [];
   let theme: Theme = 'system';
+  let strip: StripPlace = { side: 'left', hidden: false };
   const host: LineHost = {
     workspace: ws,
     size: () => size,
@@ -23,8 +24,10 @@ function start(size: Size = SIZE) {
     flush: (tab) => { flushed.push(tab); ws.setSpot(tab, 7); },
     theme: () => theme,
     setTheme: (next) => { theme = next; },
+    strip: () => strip,
+    setStrip: (next) => { strip = next; },
   };
-  return { ws, host, flushed, theme: () => theme };
+  return { ws, host, flushed, theme: () => theme, strip: () => strip };
 }
 
 const views = (ws: Workspace) => ws.where(SIZE);
@@ -35,7 +38,7 @@ const front = (view: PaneView) => view.tabs.find((tab) => tab.front)!;
 const prints = (host: LineHost, line: string, said: string, moved = true) => assert.deepEqual(runLine(host, line), { ok: true, said, moved }, line);
 /** The line fails with this reason, and nothing changes (reading where a tab is scrolled to is not a change). */
 function fails(host: LineHost, line: string, error: string) {
-  const all = () => JSON.stringify([host.workspace.snapshot(), host.workspace.fullScreen(), host.theme()], (key, value) => (key === 'spot' ? undefined : value));
+  const all = () => JSON.stringify([host.workspace.snapshot(), host.workspace.fullScreen(), host.theme(), host.strip()], (key, value) => (key === 'spot' ? undefined : value));
   const before = all();
   assert.deepEqual(runLine(host, line), { ok: false, error }, line);
   assert.equal(all(), before, `${line} changed nothing`);
@@ -236,7 +239,7 @@ test('theme sets the theme named; any other name fails with the four there are (
   fails(host, 'theme Dark  Mode', 'no theme "Dark Mode". Themes: system, light, dark, e-ink');
 });
 
-test('window prints the arrangement: panes in reading order, their tabs, full screen, the theme and the closed tabs (F23, F27)', () => {
+test('window prints the arrangement: panes in reading order, their tabs, full screen, the theme, the strip and the closed tabs (F23, F26, F27)', () => {
   const { ws, host } = start();
   const baro = ws.openBeside(1, entry('baro'));
   const moss = ws.openAfter(baro, { app: 'notes', place: 'Moss' });
@@ -252,12 +255,38 @@ test('window prints the arrangement: panes in reading order, their tabs, full sc
     '    the Moss [notes]',
     'full screen: off',
     'theme: system',
+    'strip: left',
     'closed tabs: 1',
   ].join('\n'), false);
   runLine(host, 'full');
   runLine(host, 'theme dark');
   const reply = runLine(host, 'window');
   assert.ok(reply.ok && reply.said.includes('\nfull screen: the baro\ntheme: dark\n'), JSON.stringify(reply));
+  runLine(host, 'strip hide');
+  const after = runLine(host, 'window');
+  assert.ok(after.ok && after.said.includes('\nstrip: hidden\n'), JSON.stringify(after));
+});
+
+test('strip puts the strip on the edge named and shows it; hide and show keep the edge (F26)', () => {
+  const { host, strip } = start();
+  for (const side of ['right', 'top', 'bottom', 'left'] as const) {
+    prints(host, `strip ${side}`, `strip: ${side}`);
+    assert.deepEqual(strip(), { side, hidden: false });
+  }
+  prints(host, 'strip top', 'strip: top');
+  prints(host, 'strip hide', 'strip: hidden');
+  assert.deepEqual(strip(), { side: 'top', hidden: true });
+  prints(host, 'strip show', 'strip: top');
+  assert.deepEqual(strip(), { side: 'top', hidden: false });
+  prints(host, 'strip hide', 'strip: hidden');
+  prints(host, 'Strip   BOTTOM', 'strip: bottom');
+  assert.deepEqual(strip(), { side: 'bottom', hidden: false });
+});
+
+test('anything else after strip fails with the places there are (F26)', () => {
+  const { host } = start();
+  fails(host, 'strip Middle', 'no strip place "Middle". Strip: left, right, top, bottom, hide, show');
+  fails(host, 'strip top  now', 'no strip place "top now". Strip: left, right, top, bottom, hide, show');
 });
 
 test('words are read whatever their case and spacing (F27)', () => {
@@ -276,12 +305,13 @@ test('anything else is not a window command, and the lines there are follow; no 
     'layout halves|thirds|wide|stack|quarters [box]',
     'full, full off',
     'theme system|light|dark|e-ink',
+    'strip left|right|top|bottom|hide|show',
     'window',
   ].join('\n');
   const others = [
     '', 'tab', 'tab 3', 'tab next 2', 'pane Notes', 'pane close 2', 'pane', 'move', 'move up', 'move left now', 'layout', 'layout fifths',
-    'layout halves left right', 'full on', 'full off now', 'theme', 'window 2', 'strip top', 'open notes', 'toString', 'tab constructor',
+    'layout halves left right', 'full on', 'full off now', 'theme', 'window 2', 'strip', 'open notes', 'toString', 'tab constructor',
   ];
   for (const line of others) fails(host, line, `not a window command: "${line}"\n${list}`);
-  fails(host, '  strip top  ', `not a window command: "strip top"\n${list}`);
+  fails(host, '  open notes  ', `not a window command: "open notes"\n${list}`);
 });

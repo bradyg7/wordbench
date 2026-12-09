@@ -2,6 +2,7 @@
 // what it prints. A line acts only on the focused pane and its front tab, and a line that cannot be done changes nothing.
 // The keys (keys.ts) and `wb do` both come here. No page: plain TypeScript with erasable syntax, so the unit tests run it
 // with `node --experimental-strip-types`.
+import { STRIP_SIDES } from './stripplan.ts';
 import { THEMES } from './theme.ts';
 import type { Theme } from './theme';
 import { LAYOUT_NAMES } from './workspace.ts';
@@ -15,7 +16,12 @@ export interface LineHost {
   flush(tab: TabId): void;
   theme(): Theme;
   setTheme(theme: Theme): void;
+  strip(): StripPlace;
+  setStrip(place: StripPlace): void;
 }
+
+/** Which edge the strip is on, kept while it is hidden so that showing it brings it back there. */
+export interface StripPlace { side: Side; hidden: boolean }
 
 /** `moved`: the line changed which panes or tabs show or have the focus, so the window closes what is open over them and takes the keyboard there. */
 export type Reply = { ok: true; said: string; moved: boolean } | { ok: false; error: string };
@@ -25,6 +31,7 @@ export const flushPane = (flush: (tab: TabId) => void, pane: PaneView | undefine
   for (const tab of pane?.tabs ?? []) flush(tab.id);
 };
 
+const STRIP_WORDS = [...STRIP_SIDES, 'hide', 'show'];
 const LINES = [
   'tab next|prev|left|right|back|forward|close|reopen',
   'pane next|prev|close',
@@ -32,6 +39,7 @@ const LINES = [
   `layout ${LAYOUT_NAMES.join('|')} [box]`,
   'full, full off',
   `theme ${THEMES.join('|')}`,
+  `strip ${STRIP_WORDS.join('|')}`,
   'window',
 ];
 
@@ -160,6 +168,19 @@ function themeLine(host: LineHost, typed: string): Reply {
   return told(`theme: ${theme}`);
 }
 
+const stripSaid = ({ side, hidden }: StripPlace) => `strip: ${hidden ? 'hidden' : side}`;
+
+function stripLine(host: LineHost, typed: string): Reply {
+  const word = typed.toLowerCase();
+  if (!STRIP_WORDS.includes(word)) return failed(`no strip place "${typed}". Strip: ${STRIP_WORDS.join(', ')}`);
+  const was = host.strip().side;
+  const side = STRIP_SIDES.find((candidate) => candidate === word) ?? was;
+  const place = { side, hidden: word === 'hide' };
+  host.setStrip(place);
+  // `said`, not `told`: the grid changes, so what is open over the panes would be in the wrong spot
+  return said(stripSaid(place));
+}
+
 /** The arrangement as plain text: the panes in reading order, each with its tabs (">" is the one in front). */
 function windowText(host: LineHost): string {
   const { views } = now(host);
@@ -173,6 +194,7 @@ function windowText(host: LineHost): string {
     ...panes,
     `full screen: ${fullTab ? host.label(fullTab) : 'off'}`,
     `theme: ${host.theme()}`,
+    stripSaid(host.strip()),
     `closed tabs: ${host.workspace.closedList().length}`,
   ].join('\n');
 }
@@ -189,6 +211,7 @@ export function runLine(host: LineHost, line: string): Reply {
   else if (verb === 'layout' && (count === 2 || count === 3)) reply = layoutLine(host, word, typed[2]);
   else if (verb === 'full' && (count === 1 || (count === 2 && word === 'off'))) reply = fullLine(host, word === 'off');
   else if (verb === 'theme' && count > 1) reply = themeLine(host, typed.slice(1).join(' '));
+  else if (verb === 'strip' && count > 1) reply = stripLine(host, typed.slice(1).join(' '));
   else if (verb === 'window' && count === 1) reply = told(windowText(host));
   return reply ?? failed(`not a window command: "${line.trim()}"\n${LINES.join('\n')}`);
 }

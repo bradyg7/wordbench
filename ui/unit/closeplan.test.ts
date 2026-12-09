@@ -3,8 +3,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { asksFirst, askingAfter, defaultSettings } from '../src/shell/closeplan.ts';
 
-test('asking starts on, and the theme follows the system', () => {
-  assert.deepEqual(defaultSettings(), { askBeforeClosingPane: true, theme: 'system' });
+test('asking starts on, the theme follows the system and the strip is on the left, shown', () => {
+  assert.deepEqual(defaultSettings(), { askBeforeClosingPane: true, theme: 'system', stripSide: 'left', stripHidden: false });
 });
 
 test('a pane of one tab closes at once; a pane of several asks, until asking is off (F17)', () => {

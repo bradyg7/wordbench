@@ -128,6 +128,8 @@ function createTrailList(grid: HTMLElement): TrailList {
       element.append(head, body);
       element.addEventListener('keydown', (e) => moveAmongEntries(e, body));
       grid.append(element);
+      const edge = grid.parentElement?.dataset.strip;
+      if (edge === 'top' || edge === 'bottom') element.style.left = `${button.getBoundingClientRect().left - grid.getBoundingClientRect().left}px`;
       button.setAttribute('aria-expanded', 'true');
       current = { element, body, button };
       newestIn(body)?.focus({ preventScroll: true });

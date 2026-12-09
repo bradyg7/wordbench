@@ -31,7 +31,7 @@ import { createTabList } from './tablist';
 import { themeAttr } from './theme';
 import type { ListItem } from './tablist';
 import { READER } from './workspace';
-import type { AppId, Drop, LayoutDrop, Moving, PaneId, PaneView, Preview, Rect, Spec, TabId, TabView, Workspace } from './workspace';
+import type { AppId, Drop, LayoutDrop, Moving, PaneId, PaneView, Preview, Rect, Spec, Side, TabId, TabView, Workspace } from './workspace';
 
 interface ChipEls { chip: HTMLElement; name: HTMLButtonElement; label: string; front: boolean; closable: boolean }
 interface PaneEls {
@@ -561,6 +561,12 @@ export function mountWindow(root: HTMLElement, apps: App[], workspace: Workspace
     }
   };
 
+  /** The strip on an edge (a drag shows it on one before it is kept), or hidden: shell.css does the rest. */
+  function placeStrip(side: Side): void {
+    root.dataset.strip = side;
+    strip.hidden = settings.stripHidden;
+  }
+
   // ---- dragging: what is drawn while a pane or a tab is moved (the pointer's side is drag.ts) ----
 
   const landing = make('div', 'landing');
@@ -814,6 +820,12 @@ export function mountWindow(root: HTMLElement, apps: App[], workspace: Workspace
       flushPane(flushSpot, workspace.where(sizeOfGrid()).find((view) => view.id === moving.pane));
     },
     redraw: () => render(),
+    strip: {
+      element: strip,
+      side: () => settings.stripSide,
+      show: (side) => placeStrip(side),
+      keep: (side) => { settings.stripSide = side; keepSettings(); },
+    },
   });
 
   // the list listens after the drag, so an Esc that takes a drag back is seen by the drag first
@@ -828,6 +840,7 @@ export function mountWindow(root: HTMLElement, apps: App[], workspace: Workspace
     else delete document.documentElement.dataset.theme;
   };
   showTheme();
+  placeStrip(settings.stripSide);
   const host: LineHost = {
     workspace,
     size: sizeOfGrid,
@@ -835,6 +848,13 @@ export function mountWindow(root: HTMLElement, apps: App[], workspace: Workspace
     flush: flushSpot,
     theme: () => settings.theme,
     setTheme: (theme) => { settings.theme = theme; showTheme(); keepSettings(); },
+    strip: () => ({ side: settings.stripSide, hidden: settings.stripHidden }),
+    setStrip: ({ side, hidden }) => {
+      settings.stripSide = side;
+      settings.stripHidden = hidden;
+      placeStrip(side);
+      keepSettings();
+    },
   };
   /** Keyboard focus goes with the tint: to the front tab of the focused pane. */
   const focusFront = () => {

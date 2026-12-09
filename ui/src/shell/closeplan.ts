@@ -2,6 +2,7 @@
 // plain TypeScript with erasable syntax, so the unit tests run it with `node --experimental-strip-types`.
 
 import type { Theme } from './theme';
+import type { Side } from './workspace';
 
 /** The shell's settings that live in memory: kept on disk with the arrangement in S8, back on in the Settings app once it moves in. */
 export interface ShellSettings {
@@ -9,9 +10,12 @@ export interface ShellSettings {
   askBeforeClosingPane: boolean;
   /** The window's colours, chosen with `theme <name>` (F27). */
   theme: Theme;
+  /** The edge the strip sits on, and whether it is hidden (F26). */
+  stripSide: Side;
+  stripHidden: boolean;
 }
 
-export const defaultSettings = (): ShellSettings => ({ askBeforeClosingPane: true, theme: 'system' });
+export const defaultSettings = (): ShellSettings => ({ askBeforeClosingPane: true, theme: 'system', stripSide: 'left', stripHidden: false });
 
 export const asksFirst = (tabs: number, asking: boolean): boolean => asking && tabs > 1;
 

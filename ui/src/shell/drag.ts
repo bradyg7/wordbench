@@ -4,11 +4,13 @@
 // asks the workspace what the arrangement would be (preview) and makes the move (drop); what is drawn is the
 // window's, through DragView. A chip or a tab-list item pressed and moved while the pointer stays in its row or list
 // is held and reordered there (reorder.ts finds where it lands); once the pointer leaves, the press becomes the drag
-// of that tab, as from a row.
+// of that tab, as from a row. The strip is dragged here too (F26, S10), by an empty part of it: stripplan.ts says which
+// edge the pointer means.
 import { placeHeld } from './reorder';
 import type { Extent, Placing } from './reorder';
 import { DRAG_APP_ATTR, DRAG_PLACE_ATTR, ENTRY_ATTR, endsLayer, make } from './dom';
 import { isReopenKey } from './keys';
+import { sideUnder } from './stripplan';
 import { aimChanged, findDrop, layoutsShowing, pointerWindowSides } from './drop';
 import type { Aim } from './drop';
 import { layoutBoxAt, layoutsPicture } from './layoutpicture';
@@ -63,6 +65,13 @@ export interface DragView {
   /** Reads where each tab about to move is scrolled to, before the window redraws it. */
   settle(moving: Moving): void;
   redraw(): void;
+  strip: {
+    element: HTMLElement;
+    side(): Side;
+    /** Draws the strip on this edge, the grid making room; `keep` is what makes it stay. */
+    show(side: Side): void;
+    keep(side: Side): void;
+  };
 }
 
 interface Press {
@@ -79,6 +88,8 @@ interface Drag {
   /** The layouts' picture, and which layouts are offered for this move. */
   picture: Picture; offered: LayoutName[];
 }
+/** A press on an empty part of the strip: `from` is the edge it was on, `at` the one it shows on, `moved` that it is a drag by now. */
+interface Carry { pointer: number; x: number; y: number; from: Side; at: Side; moved: boolean }
 interface Resize { pointer: number; line: string; axis: 'x' | 'y'; origin: number; at: number; strip: HTMLElement }
 
 /** What the window can do to a drag from outside it. */
@@ -92,6 +103,7 @@ export function mountDrag(grid: HTMLElement, workspace: Workspace, view: DragVie
   let drag: Drag | null = null;
   let hold: Hold | null = null;
   let resize: Resize | null = null;
+  let carry: Carry | null = null;
   let justDragged = false;
 
   const capture = (pointer: number) => { try { grid.setPointerCapture(pointer); } catch { /* the pointer is already gone: the drag ends with it */ } };
@@ -218,6 +230,41 @@ export function mountDrag(grid: HTMLElement, workspace: Workspace, view: DragVie
     justDragged = armClick;
   };
 
+  const moveStrip = (e: PointerEvent) => {
+    if (!carry) return;
+    if (!carry.moved) {
+      if (Math.hypot(e.clientX - carry.x, e.clientY - carry.y) < START_DISTANCE) return;
+      carry.moved = true;
+      view.freeze(true);
+    }
+    const side = sideUnder({ x: e.clientX, y: e.clientY }, { width: innerWidth, height: innerHeight }, carry.from);
+    if (side === carry.at) return;
+    carry.at = side;
+    view.strip.show(side);
+    view.redraw();
+  };
+
+  /** Letting go keeps the edge the strip shows on; Esc puts it back. Either way the text then reflows once. */
+  const endStrip = (commit: boolean) => {
+    if (!carry) return;
+    const done = carry;
+    carry = null;
+    if (!done.moved) return;
+    if (commit) view.strip.keep(done.at);
+    else view.strip.show(done.from);
+    view.freeze(false);
+    view.redraw();
+  };
+
+  view.strip.element.addEventListener('pointerdown', (e) => {
+    // a button of the strip is pressed, never dragged
+    if (e.button !== 0 || !e.isPrimary || !(e.target instanceof Element) || e.target.closest('button')) return;
+    // or the pointer would select the text it crosses
+    e.preventDefault();
+    const side = view.strip.side();
+    carry = { pointer: e.pointerId, x: e.clientX, y: e.clientY, from: side, at: side, moved: false };
+  });
+
   grid.addEventListener('pointerdown', (e) => {
     justDragged = false;
     if (e.button !== 0 || !e.isPrimary || press || drag || hold || resize || !(e.target instanceof Element)) return;
@@ -277,7 +324,8 @@ export function mountDrag(grid: HTMLElement, workspace: Workspace, view: DragVie
       if (press.row && !outside(e, press.row) && beginHold(press, e)) return;
       if (press.kind === 'list') view.closeList();
       begin(press, e);
-    } else if (hold && e.pointerId === hold.pointer) moveHold(e);
+    } else if (carry && e.pointerId === carry.pointer) moveStrip(e);
+    else if (hold && e.pointerId === hold.pointer) moveHold(e);
     else if (drag && e.pointerId === drag.pointer) update(e);
   });
   /** The pointer is let go (commit) or taken away (cancel); a cancel is followed by no click. */
@@ -286,13 +334,14 @@ export function mountDrag(grid: HTMLElement, workspace: Workspace, view: DragVie
     if (hold && e.pointerId === hold.pointer) finishHold(commit, commit);
     if (drag && e.pointerId === drag.pointer) finish(commit, commit);
     if (resize && e.pointerId === resize.pointer) endResize(commit);
+    if (carry && e.pointerId === carry.pointer) endStrip(commit);
   };
   document.addEventListener('pointerup', (e) => end(e, true));
   document.addEventListener('pointercancel', (e) => end(e, false));
   // while something is held or a line is being dragged, the frame's keys do nothing, to the panes or to an open list: they
   // could close or move the very thing in hand. Esc is not stopped, as it takes the drag back
   document.addEventListener('keydown', (e) => {
-    if (!(drag || hold || resize) || e.key === 'Escape' || !(endsLayer(e) || isReopenKey(e))) return;
+    if (!(drag || hold || resize || carry?.moved) || e.key === 'Escape' || !(endsLayer(e) || isReopenKey(e))) return;
     // several are the browser's own keys too
     e.preventDefault();
     e.stopImmediatePropagation();
@@ -301,6 +350,7 @@ export function mountDrag(grid: HTMLElement, workspace: Workspace, view: DragVie
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && hold) { e.preventDefault(); finishHold(false, true); }
     else if (e.key === 'Escape' && drag) { e.preventDefault(); finish(false, true); }
+    else if (e.key === 'Escape' && carry?.moved) { e.preventDefault(); endStrip(false); }
     else justDragged = false;
   });
   // a drag that removed the element it began on (a trail entry) is followed by no click at all, so the next press, anywhere, is a new one
@@ -318,6 +368,7 @@ export function mountDrag(grid: HTMLElement, workspace: Workspace, view: DragVie
       finishHold(false, true);
       finish(false, true);
       endResize(true);
+      endStrip(false);
     },
   };
 }
