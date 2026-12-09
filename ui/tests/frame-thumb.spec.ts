@@ -52,6 +52,11 @@ test('the pointer at the right edge shows the thumb, 7 px wide; away from it the
   await page.mouse.move(stage.x + stage.width - 40, mid);
   await expect(thumb(pane)).toHaveCSS('opacity', '0');
   await expect(thumb(pane)).toHaveCSS('width', '5px');
+  // leaving the pane by its edge, onto the strip, is also away from it
+  await page.mouse.move(stage.x + stage.width - 5, mid);
+  await expect(thumb(pane)).toHaveCSS('opacity', '1');
+  await page.mouse.move(22, mid);
+  await expect(thumb(pane)).toHaveCSS('opacity', '0');
 });
 
 test('a tab that fits its pane never has a thumb, even with the pointer at the edge', async ({ page }) => {
@@ -91,6 +96,20 @@ test('the thumb is dragged with the mouse and the tab follows to the end', async
   expect(await spot(content)).toBe(far);
   // the press selected nothing
   expect(await page.evaluate(() => String(getSelection()))).toBe('');
+});
+
+test('only the primary button drags the thumb', async ({ page }) => {
+  const pane = readerPane(page);
+  const stage = (await pane.locator('.stage').boundingBox())!;
+  await page.mouse.move(stage.x + stage.width - 5, stage.y + 40);
+  await expect(thumb(pane)).toHaveCSS('opacity', '1');
+  const bar = (await thumb(pane).boundingBox())!;
+  const x = bar.x + bar.width / 2;
+  await page.mouse.move(x, bar.y + 10);
+  await page.mouse.down({ button: 'right' });
+  await page.mouse.move(x, bar.y + 200, { steps: 4 });
+  await page.mouse.up({ button: 'right' });
+  expect(await spot(front(pane))).toBe(0);
 });
 
 test('only a pane\'s tabs have a thumb: one each, none on the tab list, the trail or the "Close all?" box', async ({ page }) => {

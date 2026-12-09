@@ -34,7 +34,6 @@ export function attachThumb(stage: HTMLElement): Thumbs {
 
   stage.addEventListener('scroll', () => {
     refresh();
-    stage.classList.add('scrolling');
     clearTimeout(lingering);
     lingering = setTimeout(() => stage.classList.remove('scrolling'), LINGER_MS);
   }, { capture: true, passive: true });
