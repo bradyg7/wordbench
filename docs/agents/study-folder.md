@@ -31,6 +31,23 @@ Today the folder holds Markdown with front matter (pages, threads) and JSON (hig
   them into the folders' own form happens only as a designed, backed-up move with the person's go-ahead (TH-2, TH-12).
 - `wb study check` is the read-only check of what the folder holds.
 
+## The format to come
+
+Decided in [#68](https://github.com/bradyg7/wordbench/issues/68) (the person, 2026-12-08), **not built yet**. It keeps sync between the person's own devices,
+profiles and a teacher's read-only folder possible later; none of those is being built.
+
+- **Marks** stay one file per book (`marks/<BOOK>.json`), written so that two copies can be combined mark by mark by
+  id. Marks on the same words stay separate records.
+- **Ids.** Folders and saves get permanent ids, as marks have.
+- **Trash** keeps things 30 days (today 7).
+- **Settings.** The window layout is per device; the Legend and folder colours are shared. Named layouts will probably
+  be shared too, confirmed when they are designed. Both kinds stay in files.
+- **Sync copies.** The app notices "conflicted copy" files and says so.
+- **Combining two copies** (defaults from [research #55](https://github.com/bradyg7/wordbench/issues/55) section 3): a record of each deletion is kept long
+  after the content leaves the Trash; one item changed in two places keeps the newest change, so each change records
+  its time and device. Writes stay atomic, and an unreadable file is unknown, never empty.
+- **When:** the files change before the new marks reach the person, in the way [Formats](#formats) says.
+
 ## Documents
 
 Documents (Word files, PDF slides) go to `WB_DOCS_DIR`; with the person's real study folder, to

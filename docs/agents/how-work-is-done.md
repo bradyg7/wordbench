@@ -46,6 +46,9 @@ starts fresh.
 
 ## Designing a feature
 
+**At most one design waits** ([#60](https://github.com/bradyg7/wordbench/issues/60), 2026-12-08): while a finished design (played, tickets cut) is still unbuilt,
+no new design round starts.
+
 Decided by the person, 2026-11-23 and 2026-11-24. It replaces the drawn boards (FigCraft), sheets, `review.html` decks
 and full interaction tables, which are retired.
 
