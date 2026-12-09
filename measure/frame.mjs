@@ -130,6 +130,8 @@ let failed = false;
 async function measureAt(browser, size) {
   const context = await browser.newContext({ viewport: { width: size.width, height: size.height } });
   await context.addInitScript(instrument);
+  // S8 keeps the arrangement between loads; every run here starts from the bare shell, as these scenarios assume
+  await context.addInitScript(() => { try { localStorage.removeItem('wb.shell.arrangement'); } catch { /* none */ } });
   const page = await context.newPage();
   const cdp = await context.newCDPSession(page);
   await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
@@ -153,7 +155,7 @@ async function measureAt(browser, size) {
     // the first pass of an action on a freshly loaded page also compiles the code it reaches, once; the app is long-lived, so that pass is not timed
     for (let run = -1; run < RUNS; run++) {
       await page.goto(`${base}/shell.html`);
-      await page.locator('.tab-content.front').waitFor();
+      await page.locator('.tab-content.front').first().waitFor();
       await scenario.prepare(page);
       await page.evaluate(watch, await page.evaluate(scenario.acted));
       await scenario.act(page);
