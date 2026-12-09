@@ -436,6 +436,8 @@ grilling rewrites the lines below.
   tokens at most), then `/code-review` (spec review and standards review), then `/pr`, which states the **merge danger**.
   Each release goes through step 2's gate.
 
+**Decided:** the limit is **one** ([#60](https://github.com/bradyg7/wordbench/issues/60), 2026-12-08).
+
 **Decisions for the person:** the limit's number; identity and principles: one design, or settle first; the build order.
 **Done when:** the unbuilt accepted folders are at or under the limit.
 

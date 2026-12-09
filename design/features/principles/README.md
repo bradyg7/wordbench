@@ -284,6 +284,7 @@ change to any of these is designed first and goes to the person; it is never set
 
 ### Trash
 - Deleting gives a toast with Undo (10 s one, 30 s several), then 7 days in the Trash; Erase now and Empty trash ask first; nothing else is erased; deleting a block stays out of the Trash (trash TR-1 to TR-5, AGENTS).
+- 30 days from the study folder's next format change ([#68](https://github.com/bradyg7/wordbench/issues/68), 2026-12-08; [study folder](../../../docs/agents/study-folder.md#the-format-to-come)).
 
 ### Reading plans
 - The plan leads the reader and the day is a checklist; Mark read · next is one step; missed days are a counter; Horner's ten lists ship; a part of a chapter read goes in the log; Reading is a place in the Library (reading-plans).
@@ -297,6 +298,16 @@ change to any of these is designed first and goes to the person; it is never set
 - Settings is its own centred menu, not a tab; not every design is a setting (settings, 2026-11-13).
 - Help is in that menu: Guide cards per task, Keys as a keyboard (help); the Try button postponed; Help comes last.
 - A finding is kept from a small box (Ctrl+Shift+F), tagged with design folder names (findings).
+
+### Feedback
+Decided in [#67](https://github.com/bradyg7/wordbench/issues/67) (2026-12-09); needs its own design before it is built.
+- A **Send feedback** button, on Windows and Mac, files a GitHub issue through a small free online relay; no GitHub account is needed.
+- Feedback is saved on the computer and sent once there is a connection.
+- It is filed in a separate private repository (not created yet), since this one is public.
+- App version, operating system and its version, and the current screen go with it, all shown before sending; never notes or study files.
+- Each old item (the first tester's ten, the parking lot's findings) becomes an open issue, then is checked against the new code.
+- A sorting assistant labels and flags duplicates when asked to run; closing anything needs the person's yes.
+- No email at first; only if a Wordbench feedback address is ever made.
 
 ### Updates, the site, the Mac
 - **(one-way)** Nothing installs by itself; a look sends nothing about the person; signed or thrown away; the version before is kept once; a copy built from source does not update; `wb update …` (updates U-1 to U-16).
