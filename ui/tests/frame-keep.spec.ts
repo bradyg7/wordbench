@@ -220,7 +220,7 @@ test('a copy that cannot be read is set aside: the window opens as on a first ru
   const stored = await page.evaluate((key) => JSON.parse(localStorage.getItem(key)!), KEY);
   expect(stored.version).toBe(1);
   expect(stored.arrangement.panes).toHaveLength(2);
-  expect(stored.settings).toEqual({ askBeforeClosingPane: true, theme: 'system' });
+  expect(stored.settings).toEqual({ askBeforeClosingPane: true, stripHidden: false, stripSide: 'left', theme: 'system' });
 });
 
 test('a storage that refuses to read or to keep leaves the window working as it is', async ({ browser }) => {
