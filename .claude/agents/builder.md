@@ -38,4 +38,4 @@ You implement scoped changes in the Bible Workbench (Rust) repo. How builds, rev
 
 ## Report
 
-Start with "N of M lines done". Then the lines not done, each with its blocker; then the red-first table (test, `file:line` broken, failure seen); then files changed, the tests run with real results, and what already existed. A reviewer will check your diff line by line against the list and send you a numbered list; fix it in the same run.
+Start with "N of M lines done". Then the lines not done, each with its blocker; then the red-first table (test, `file:line` broken, failure seen); then files changed, the tests run with real results, and what already existed. Then **Decisions I made**: each choice the ticket's lines did not spell out, why, and how hard it is to undo. A choice that changes what the person sees or how study files are kept is a blocker, not a decision. A reviewer will check your diff line by line against the list and send you a numbered list; fix it in the same run.
