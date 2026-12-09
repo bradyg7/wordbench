@@ -858,13 +858,20 @@ impl Store {
         self.hl.iter().flat_map(|(_, v)| v.clone()).collect()
     }
 
+    /// Stop if a book's highlights file is there but cannot be read.
+    pub(crate) fn check_highlights(&self, code: &str) -> Result<()> {
+        let path = self.root.join("highlights").join(format!("{code}.json"));
+        match read_for_write(&path)? {
+            Some(v) if !v["highlights"].is_array() => Err(unreadable(&path)),
+            _ => Ok(()),
+        }
+    }
+
     /// Take highlights out of a book's file by id and put new ones in, in one write.
     pub fn edit_highlights(&mut self, code: &str, drop: &[String], add: Vec<Rec>) -> Result<()> {
         // what is in memory holds nothing for a file it could not read, so the file itself is looked at first
+        self.check_highlights(code)?;
         let path = self.root.join("highlights").join(format!("{code}.json"));
-        if read_for_write(&path)?.is_some_and(|v| !v["highlights"].is_array()) {
-            return Err(unreadable(&path));
-        }
         let mut items: Vec<Rec> = self
             .highlights(code)
             .into_iter()
@@ -956,10 +963,12 @@ impl Store {
         self.write_palette(v)
     }
 
-    /// Remember a colour used on the way to saving something else. A damaged palette file stays as it is, and must
-    /// not fail that save or leave it half done.
+    /// Remember a color of the person's own, used on the way to saving something else. That is a side errand: a palette
+    /// file that cannot be read or written must not fail the save or leave it half done.
     pub(crate) fn remember_color(&self, color: &str) {
-        let _ = self.use_palette_color(color);
+        if !color.is_empty() && !COLORS.contains(&color) {
+            let _ = self.use_palette_color(color);
+        }
     }
 
     pub fn drop_palette_color(&self, color: Option<&str>) -> Result<Vec<String>> {
@@ -1038,9 +1047,7 @@ impl Store {
         let mut t = json!({"id": self.slug(name, "threads"), "name": cut(name, 120), "created": now(), "updated": now(), "color": color,
             "note": note.trim(), "members": []}).as_object().unwrap().clone();
         self.write_thread(&mut t)?;
-        if !color.is_empty() && !COLORS.contains(&color.as_str()) {
-            self.remember_color(&color);
-        }
+        self.remember_color(&color);
         Ok(t)
     }
 
@@ -1068,9 +1075,7 @@ impl Store {
         }
         if let Some(c) = &color {
             t.insert("color".into(), json!(c));
-            if !c.is_empty() && !COLORS.contains(&c.as_str()) {
-                self.remember_color(c);
-            }
+            self.remember_color(c);
         }
         self.write_thread(&mut t)?;
         Ok(t)
@@ -1446,7 +1451,12 @@ impl Store {
             .unwrap_or_default()
     }
 
-    pub(crate) fn settings_for_write(&self, part: &str) -> Result<Rec> {
+    /// Stop if a settings file is there but cannot be read: asked before a change that writes other files first.
+    pub(crate) fn check_settings(&self, part: &str) -> Result<()> {
+        self.settings_for_write(part).map(|_| ())
+    }
+
+    fn settings_for_write(&self, part: &str) -> Result<Rec> {
         let p = self.settings_path(part);
         match read_for_write(&p)? {
             None => Ok(Rec::new()),
@@ -2229,9 +2239,7 @@ impl Store {
             t.shift_remove("color");
         } else {
             t.insert("color".into(), json!(c));
-            if !COLORS.contains(&c.as_str()) {
-                self.remember_color(&c);
-            }
+            self.remember_color(&c);
         }
         self.write_set(&mut t)
     }

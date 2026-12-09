@@ -3,7 +3,7 @@
 
 use crate::anchors::{py_parse, resolve};
 use crate::bible::Bible;
-use crate::store::{bad, check_color, cut, missing, new_id, now, places_of, s, Rec, Store, COLORS};
+use crate::store::{bad, check_color, cut, missing, new_id, now, places_of, s, Rec, Store};
 use crate::Result;
 use rusqlite::OptionalExtension;
 use serde_json::{json, Map, Value};
@@ -463,9 +463,7 @@ pub fn save_highlight(
     let drop_ids: Vec<Value> = add.iter().map(|a| a["id"].clone()).collect();
     store.edit_highlights(&code, &drop, add)?;
     if let Some(c) = &color {
-        if !COLORS.contains(&c.as_str()) {
-            store.remember_color(c);
-        }
+        store.remember_color(c);
     }
     Ok(
         json!({"anchor": res["id"], "color": color, "undo": {"code": code, "drop": drop_ids, "add": before}}),

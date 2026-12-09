@@ -142,8 +142,8 @@ pub fn unsave(
             };
             let to_shelf = in_folders.len() == 1 && on_shelf.is_none();
             if to_shelf {
-                // a Shelf that cannot be read would take the folder's copy and keep nothing
-                store.settings_for_write("shelf")?;
+                // without a readable Unfiled file the save would leave its folder and go nowhere
+                store.check_settings("shelf")?;
             }
             store.remove_from_set(&id, std::slice::from_ref(key))?;
             if to_shelf {

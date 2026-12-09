@@ -1913,7 +1913,7 @@ fn a_damaged_palette_file_is_not_written_over() {
     }
 }
 
-/// Remembering a colour is a side errand: it must not fail, or half-do, the save it came with.
+/// Remembering a color is a side errand: it must not fail, or half-do, the save it came with.
 #[test]
 fn a_damaged_palette_file_does_not_stop_a_thread_save() {
     let t = Scratch::new();
@@ -1974,7 +1974,7 @@ fn a_damaged_legend_file_is_not_written_over() {
     }
 }
 
-/// A change of colour across every book stops before the first one if any book cannot be read.
+/// A change of color across every book stops before the first one if any book cannot be read.
 #[test]
 fn a_restyle_with_one_damaged_book_changes_nothing() {
     let Some(b) = bible() else { return };
@@ -2024,7 +2024,7 @@ fn a_damaged_shelf_file_leaves_the_folders_as_they_were() {
     assert_eq!(file("c"), None);
 }
 
-/// Taking a thing out of its last folder moves it to the Shelf: if the Shelf's file cannot be read, it stays put.
+/// Taking a thing out of its last folder moves it to Unfiled: if Unfiled's file cannot be read, it stays put.
 #[test]
 fn a_damaged_shelf_file_does_not_lose_a_save_taken_out_of_its_folder() {
     let Some(b) = bible() else { return };
@@ -2037,4 +2037,43 @@ fn a_damaged_shelf_file_does_not_lose_a_save_taken_out_of_its_folder() {
     let p = damaged(&t, "settings/shelf.json", HALF);
     refused(library::unsave(&b, &mut st, "GEN.1:1", Some(&a)), &p, HALF);
     assert_eq!(set(), before);
+}
+
+#[test]
+fn a_mark_in_a_damaged_file_is_not_called_missing() {
+    let Some(b) = bible() else { return };
+    let t = Scratch::new();
+    let mut st = store(&t);
+    let m = marks::mark_add(&b, &st, "GEN.1:1", "highlight", "yellow", None, None).unwrap();
+    let id = m["id"].as_str().unwrap();
+    let p = damaged(&t, "marks/GEN.json", HALF);
+    refused(marks::mark_rm(&mut st, id), &p, HALF);
+    refused(
+        marks::mark_style(&mut st, id, None, Some("blue"), None),
+        &p,
+        HALF,
+    );
+}
+
+/// A file that cannot be read may hold marks in this style: the color is not changed as if it held none.
+#[test]
+fn a_new_legend_color_waits_for_every_book_to_be_readable() {
+    for (rel, restyle) in [
+        ("marks/NUM.json", None),
+        ("highlights/NUM.json", None),
+        ("highlights/NUM.json", Some(true)),
+    ] {
+        let t = Scratch::new();
+        marks::legend_add(&store(&t), "highlight", "yellow", None, Some("Zeal"), None).unwrap();
+        let legend = || fs::read_to_string(t.path().join("settings/legend.json")).unwrap();
+        let before = legend();
+        let p = damaged(&t, rel, HALF);
+        let change = marks::LegendChange {
+            color: Some("blue"),
+            restyle,
+            ..Default::default()
+        };
+        refused(marks::legend_set(&mut store(&t), "Zeal", &change), &p, HALF);
+        assert_eq!(legend(), before);
+    }
 }

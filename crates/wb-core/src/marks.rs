@@ -197,6 +197,29 @@ fn marks_file(store: &Store, code: &str) -> PathBuf {
     store.root.join("marks").join(format!("{code}.json"))
 }
 
+/// Stop if any book's marks or highlights file cannot be read. What it holds is unknown, so a mark cannot be said to
+/// be missing from it, or a style to be unused.
+fn check_every_book(store: &Store) -> Result<()> {
+    for folder in ["marks", "highlights"] {
+        for e in std::fs::read_dir(store.root.join(folder))
+            .into_iter()
+            .flatten()
+            .flatten()
+        {
+            let name = e.file_name().to_string_lossy().into_owned();
+            let Some(code) = name.strip_suffix(".json") else {
+                continue;
+            };
+            if folder == "marks" {
+                read_book_for_write(store, code)?;
+            } else {
+                store.check_highlights(code)?;
+            }
+        }
+    }
+    Ok(())
+}
+
 /// For showing: a book whose file cannot be read shows no marks. A save reads with `read_book_for_write`.
 fn read_book(store: &Store, code: &str) -> Vec<DrawnMark> {
     read_book_for_write(store, code).unwrap_or_default()
@@ -343,6 +366,15 @@ pub fn drawn_in_chapter(store: &Store, code: &str, chapter: u32) -> Vec<DrawnMar
     out
 }
 
+/// `find_mark` for a save: a mark that is not found while a file cannot be read is not called missing.
+fn find_mark_to_change(store: &Store, id: &str) -> Result<(String, DrawnMark, bool)> {
+    if let Some(found) = find_mark(store, id) {
+        return Ok(found);
+    }
+    check_every_book(store)?;
+    Err(missing("No mark with that id."))
+}
+
 /// Where a mark is kept: its book, the mark, and whether it is an old highlight.
 fn find_mark(store: &Store, id: &str) -> Option<(String, DrawnMark, bool)> {
     let files = std::fs::read_dir(store.root.join("marks"))
@@ -445,8 +477,7 @@ pub fn mark_style(
     if kind.is_none() && color.is_none() && lines.is_none() {
         return Err(bad("Say what to change: --kind, --color or --lines."));
     }
-    let (code, old, is_old) =
-        find_mark(store, id).ok_or_else(|| missing("No mark with that id."))?;
+    let (code, old, is_old) = find_mark_to_change(store, id)?;
     let kind = kind.unwrap_or(&old.kind).to_string();
     if !MARK_KINDS.contains(&kind.as_str()) {
         return Err(bad(format!("A mark is one of: {}.", MARK_KINDS.join(", "))));
@@ -506,8 +537,7 @@ pub fn mark_style(
 /// Delete a mark: it goes to `.trash/<stamp>-<id>.json` (kept the same 7 days as a note) and can be put back.
 pub fn mark_rm(store: &mut Store, id: &str) -> Result<Value> {
     guard(&store.root)?;
-    let (code, mark, is_old) =
-        find_mark(store, id).ok_or_else(|| missing("No mark with that id."))?;
+    let (code, mark, is_old) = find_mark_to_change(store, id)?;
     let name = format!("{}-{}.json", chrono::Utc::now().format("%Y%m%d-%H%M%S"), id);
     let mut record = json!({"book": code, "old_highlight": is_old, "mark": mark});
     if is_old {
@@ -987,6 +1017,9 @@ pub fn legend_set(store: &mut Store, target: &str, ch: &LegendChange) -> Result<
                     "The legend already has {style}: “{}”.",
                     entry_label(&entries[o])
                 )));
+            }
+            if ch.restyle != Some(false) {
+                check_every_book(store)?;
             }
             if ch.restyle.is_none() && counts(store).get(&old_style).copied().unwrap_or(0) > 0 {
                 return Err(bad("Marks use this style. Say --restyle to change them too, or --no-restyle to change the entry only."));
