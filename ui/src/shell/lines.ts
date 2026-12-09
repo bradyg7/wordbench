@@ -2,8 +2,8 @@
 // what it prints. A line acts only on the focused pane and its front tab, and a line that cannot be done changes nothing.
 // The keys (keys.ts) and `wb do` both come here. No page: plain TypeScript with erasable syntax, so the unit tests run it
 // with `node --experimental-strip-types`.
-import { THEMES } from './closeplan.ts';
-import type { Theme } from './closeplan';
+import { THEMES } from './theme.ts';
+import type { Theme } from './theme';
 import { LAYOUT_NAMES } from './workspace.ts';
 import type { AppId, LayoutName, PaneView, Side, Size, TabId, TabView, Workspace } from './workspace';
 
@@ -17,7 +17,13 @@ export interface LineHost {
   setTheme(theme: Theme): void;
 }
 
-export type Reply = { ok: true; said: string } | { ok: false; error: string };
+/** `moved`: the line changed which panes or tabs show or have the focus, so the window closes what is open over them and takes the keyboard there. */
+export type Reply = { ok: true; said: string; moved: boolean } | { ok: false; error: string };
+
+/** Reads the spot of every tab of a pane, before the pane is closed or moved. */
+export const flushPane = (flush: (tab: TabId) => void, pane: PaneView | undefined): void => {
+  for (const tab of pane?.tabs ?? []) flush(tab.id);
+};
 
 const LINES = [
   'tab next|prev|left|right|back|forward|close|reopen',
@@ -37,9 +43,11 @@ const BOXES: Record<LayoutName, string[]> = {
   stack: ['left', 'top-right', 'bottom-right'],
   quarters: ['top-left', 'bottom-left', 'top-right', 'bottom-right'],
 };
-const SIDES: readonly string[] = ['left', 'right', 'top', 'bottom'];
+const SIDES: readonly Side[] = ['left', 'right', 'top', 'bottom'];
 
-const said = (text: string): Reply => ({ ok: true, said: text });
+const said = (text: string): Reply => ({ ok: true, said: text, moved: true });
+/** A line that moved no pane or tab. */
+const told = (text: string): Reply => ({ ok: true, said: text, moved: false });
 const failed = (error: string): Reply => ({ ok: false, error });
 const ONE_PANE = 'there is only one pane';
 
@@ -104,19 +112,20 @@ function paneLine(host: LineHost, word: string): Reply | null {
   if (word === 'close') {
     if (!pane.closable) return failed('this pane holds the last reader');
     const names = pane.tabs.map((tab) => host.label(tab));
-    for (const tab of pane.tabs) host.flush(tab.id);
+    flushPane(host.flush, pane);
     workspace.closePane(pane.id);
     return said(`closed the pane: ${names.join(', ')}`);
   }
   return null;
 }
 
-function moveLine(host: LineHost, side: string): Reply | null {
-  if (!SIDES.includes(side)) return null;
+function moveLine(host: LineHost, word: string): Reply | null {
+  const side = SIDES.find((candidate) => candidate === word);
+  if (!side) return null;
   const { views, pane, front } = now(host);
   if (views.length < 2) return failed(ONE_PANE);
-  for (const tab of pane.tabs) host.flush(tab.id);
-  const moved = host.workspace.drop({ kind: 'pane', pane: pane.id }, { kind: 'window', side: side as Side }, host.size());
+  flushPane(host.flush, pane);
+  const moved = host.workspace.drop({ kind: 'pane', pane: pane.id }, { kind: 'window', side }, host.size());
   return moved ? said(`moved ${host.label(front)} to the ${side}`) : failed('no room to move it there');
 }
 
@@ -131,7 +140,7 @@ function layoutLine(host: LineHost, word: string, typed: string | undefined): Re
   if (views.length < 2) return failed(ONE_PANE);
   const moving = { kind: 'pane' as const, pane: pane.id };
   if (!host.workspace.layouts(moving, host.size()).includes(name)) return failed(`${name} does not fit this window`);
-  for (const tab of pane.tabs) host.flush(tab.id);
+  flushPane(host.flush, pane);
   host.workspace.drop(moving, { kind: 'layout', layout: name, box }, host.size());
   return said(`layout ${name}: ${host.label(front)} in ${boxes[box]}`);
 }
@@ -148,7 +157,7 @@ function themeLine(host: LineHost, typed: string): Reply {
   const theme = THEMES.find((candidate) => candidate === typed.toLowerCase());
   if (!theme) return failed(`no theme "${typed}". Themes: ${THEMES.join(', ')}`);
   host.setTheme(theme);
-  return said(`theme: ${theme}`);
+  return told(`theme: ${theme}`);
 }
 
 /** The arrangement as plain text: the panes in reading order, each with its tabs (">" is the one in front). */
@@ -180,6 +189,6 @@ export function runLine(host: LineHost, line: string): Reply {
   else if (verb === 'layout' && (count === 2 || count === 3)) reply = layoutLine(host, word, typed[2]);
   else if (verb === 'full' && (count === 1 || (count === 2 && word === 'off'))) reply = fullLine(host, word === 'off');
   else if (verb === 'theme' && count > 1) reply = themeLine(host, typed.slice(1).join(' '));
-  else if (verb === 'window' && count === 1) reply = said(windowText(host));
+  else if (verb === 'window' && count === 1) reply = told(windowText(host));
   return reply ?? failed(`not a window command: "${line.trim()}"\n${LINES.join('\n')}`);
 }

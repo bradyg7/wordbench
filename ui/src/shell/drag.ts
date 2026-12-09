@@ -7,7 +7,8 @@
 // of that tab, as from a row.
 import { placeHeld } from './reorder';
 import type { Extent, Placing } from './reorder';
-import { DRAG_APP_ATTR, DRAG_PLACE_ATTR, ENTRY_ATTR, make } from './dom';
+import { DRAG_APP_ATTR, DRAG_PLACE_ATTR, ENTRY_ATTR, endsLayer, make } from './dom';
+import { isReopenKey } from './keys';
 import { aimChanged, findDrop, layoutsShowing, pointerWindowSides } from './drop';
 import type { Aim } from './drop';
 import { layoutBoxAt, layoutsPicture } from './layoutpicture';
@@ -80,7 +81,13 @@ interface Drag {
 }
 interface Resize { pointer: number; line: string; axis: 'x' | 'y'; origin: number; at: number; strip: HTMLElement }
 
-export function mountDrag(grid: HTMLElement, workspace: Workspace, view: DragView): void {
+/** What the window can do to a drag from outside it. */
+export interface Dragging {
+  /** Takes back whatever the pointer is doing: a drag or a held chip as Esc does; a resize ends where it is; a press that has not moved yet starts nothing. */
+  cancel(): void;
+}
+
+export function mountDrag(grid: HTMLElement, workspace: Workspace, view: DragView): Dragging {
   let press: Press | null = null;
   let drag: Drag | null = null;
   let hold: Hold | null = null;
@@ -282,6 +289,14 @@ export function mountDrag(grid: HTMLElement, workspace: Workspace, view: DragVie
   };
   document.addEventListener('pointerup', (e) => end(e, true));
   document.addEventListener('pointercancel', (e) => end(e, false));
+  // while something is held or a line is being dragged, the frame's keys do nothing, to the panes or to an open list: they
+  // could close or move the very thing in hand. Esc is not stopped, as it takes the drag back
+  document.addEventListener('keydown', (e) => {
+    if (!(drag || hold || resize) || e.key === 'Escape' || !(endsLayer(e) || isReopenKey(e))) return;
+    // several are the browser's own keys too
+    e.preventDefault();
+    e.stopImmediatePropagation();
+  }, true);
   // Esc leaves the button down, so the click that follows its release is still not a click; any other key disarms it
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && hold) { e.preventDefault(); finishHold(false, true); }
@@ -297,4 +312,12 @@ export function mountDrag(grid: HTMLElement, workspace: Workspace, view: DragVie
     e.stopImmediatePropagation();
     e.preventDefault();
   }, true);
+  return {
+    cancel() {
+      press = null;
+      finishHold(false, true);
+      finish(false, true);
+      endResize(true);
+    },
+  };
 }

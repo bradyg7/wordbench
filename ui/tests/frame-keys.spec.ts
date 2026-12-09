@@ -6,6 +6,10 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 // focused pane with a ring to be seen, an open layer closes before the key acts, Send to takes the arrows, and every button
 // reached with Tab shows its ring. The shell is its own page and its test app is made-up words, no scripture.
 
+declare global {
+  interface Window { lastKey?: KeyboardEvent }
+}
+
 const panes = (page: Page) => page.locator('.pane');
 const front = (pane: Locator) => pane.locator('.tab-content.front');
 const word = (page: Page, n: number) => page.locator('.reading .w').nth(n);
@@ -186,6 +190,16 @@ test('an open tab list closes for a key, which then acts, and Ctrl+Enter does no
   await expect(frontName(pane)).toHaveText(names[1]);
   await keyboardIsOn(pane);
 
+  // an Esc that closes the list is taken: it does nothing further, so it cannot also end full screen
+  await pane.locator('.count').click();
+  await expect(pane.locator('.tab-list')).toBeVisible();
+  await page.evaluate(() => addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') document.body.dataset.esc = String(e.defaultPrevented);
+  }));
+  await page.keyboard.press('Escape');
+  await expect(pane.locator('.tab-list')).toHaveCount(0);
+  await expect(page.locator('body')).toHaveAttribute('data-esc', 'true');
+
   await pane.locator('.count').click();
   await expect(pane.locator('.tab-list')).toBeVisible();
   // the count has the focus again by then: a real Ctrl+Enter left to the browser would press it (a driven one does not)
@@ -196,6 +210,66 @@ test('an open tab list closes for a key, which then acts, and Ctrl+Enter does no
   await expect(page.locator('body')).toHaveAttribute('data-taken', 'true');
   await expect(grid(page)).toHaveClass(/full/);
   await expect(pane.locator('.tab-list')).toHaveCount(0);
+});
+
+test('with a pane, a chip or a hairline in hand the keys do nothing; Esc still takes a drag back', async ({ page }) => {
+  const [a, b, c] = await threeTabs(page);
+  const pane = entryPane(page);
+  // one closed tab, so that Ctrl+Shift+T would have something to bring back
+  await chip(pane, c).click();
+  await page.keyboard.press('ControlOrMeta+w');
+  await expect.poll(() => chipTexts(pane)).toEqual([a, b]);
+  const middle = async (target: Locator) => {
+    const box = (await target.boundingBox())!;
+    return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+  };
+  const pressAll = async () => {
+    for (const key of ['ControlOrMeta+w', 'ControlOrMeta+Shift+T', 'Control+Tab', 'ControlOrMeta+Shift+PageDown', 'F6', 'ControlOrMeta+Enter']) await page.keyboard.press(key);
+  };
+  const unchanged = async (what: string) => {
+    expect(await chipTexts(pane), what).toEqual([a, b]);
+    await expect(grid(page), what).not.toHaveClass(/full/);
+    await expect(pane, what).toHaveClass(/\bfocus\b/);
+    await expect(frontName(pane), what).toHaveText(b);
+  };
+
+  const grip = await middle(pane.locator('.grip'));
+  const over = await middle(readerPane(page));
+  await page.mouse.move(grip.x, grip.y);
+  await page.mouse.down();
+  await page.mouse.move(over.x, over.y, { steps: 8 });
+  await expect(page.locator('.drag-name')).toBeVisible();
+  await pressAll();
+  await expect(page.locator('.drag-name')).toBeVisible();
+  // and the browser does not get them either (several are its own keys)
+  await page.evaluate(() => addEventListener('keydown', (e) => { window.lastKey = e; }, true));
+  await page.keyboard.press('F6');
+  expect(await page.evaluate(() => window.lastKey?.defaultPrevented)).toBe(true);
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.drag-name')).toHaveCount(0);
+  await page.mouse.up();
+  await unchanged('a pane in the air');
+
+  const held = await middle(chip(pane, b));
+  await page.mouse.move(held.x, held.y);
+  await page.mouse.down();
+  await page.mouse.move(held.x - 8, held.y, { steps: 3 });
+  await pressAll();
+  await unchanged('a chip held in its row');
+  await page.keyboard.press('Escape');
+  await page.mouse.up();
+
+  const line = await middle(page.locator('.hairline'));
+  await page.mouse.move(line.x, line.y);
+  await page.mouse.down();
+  await page.mouse.move(line.x - 20, line.y, { steps: 3 });
+  await pressAll();
+  await unchanged('a hairline in hand');
+  await page.mouse.up();
+
+  // with the pointer free the keys act again
+  await page.keyboard.press('ControlOrMeta+w');
+  await expect(pane.locator('.tab-content')).toHaveCount(1);
 });
 
 test('Send to takes the arrows, Home and End, and Enter or Space picks', async ({ page }) => {

@@ -140,6 +140,59 @@ test('full screen fills the grid with the strip kept and a row of only ← → �
   expect(await mutations(page), 'the pane that was hidden was never touched').toBe(0);
 });
 
+test('closing a tab or going back in full screen keeps the spot it had on the way in', async ({ page }) => {
+  await openWords(page, 1);
+  const entry = entryPane(page);
+  const toEnd = async () => {
+    await front(entry).evaluate((el) => { el.scrollTop = el.scrollHeight; });
+    return scrolled(front(entry));
+  };
+  /** Full screen on the entry pane, wide enough that the end comes nearer: what the screen says is then not the spot. */
+  const fill = async (spot: number) => {
+    await fullIcon(entry).click();
+    await expect(grid(page)).toHaveClass(/full/);
+    await expect.poll(() => scrolled(front(entry))).toBeLessThan(spot);
+  };
+  const spot = await toEnd();
+  expect(spot).toBeGreaterThan(100);
+  await fill(spot);
+  await page.keyboard.press('ControlOrMeta+w');
+  await expect(panes(page)).toHaveCount(1);
+  await page.keyboard.press('ControlOrMeta+Shift+T');
+  await expect(panes(page)).toHaveCount(2);
+  await expect.poll(() => scrolled(front(entry))).toBe(spot);
+
+  await front(entry).locator('a[data-go]').first().click();
+  const second = await toEnd();
+  expect(second).toBeGreaterThan(100);
+  await fill(second);
+  await entry.locator('[data-step="back"]').click();
+  await page.keyboard.press('Alt+ArrowRight');
+  await page.keyboard.press('Escape');
+  await expect(grid(page)).not.toHaveClass(/full/);
+  await expect.poll(() => scrolled(front(entry))).toBe(second);
+});
+
+test('a place first reached in full screen keeps the spot it is scrolled to there', async ({ page }) => {
+  // short, so that an entry has somewhere to scroll even across the whole width
+  await page.setViewportSize({ width: 900, height: 240 });
+  await openWords(page, 1);
+  const entry = entryPane(page);
+  await fullIcon(entry).click();
+  await expect(grid(page)).toHaveClass(/full/);
+  const goto = front(entry).locator('a[data-go]').first();
+  const place = (await goto.textContent()) ?? '';
+  await goto.click();
+  await expect(front(entry)).toHaveAttribute('data-place', place);
+  await front(entry).evaluate((el) => { el.scrollTop = 40; });
+  const spot = await scrolled(front(entry));
+  expect(spot).toBeGreaterThan(0);
+  await page.keyboard.press('Alt+ArrowLeft');
+  await page.keyboard.press('Alt+ArrowRight');
+  await expect(front(entry)).toHaveAttribute('data-place', place);
+  await expect.poll(() => scrolled(front(entry))).toBe(spot);
+});
+
 test('Ctrl+Enter, or ⌘+Enter, takes the front tab of the focused pane full screen, with no chips in its row, and brings it back', async ({ page }) => {
   await openWords(page, 2);
   const entry = entryPane(page);

@@ -9,13 +9,13 @@ import { mountDrag } from './drag';
 import type { HoldKind, HoldSetup, LayoutsView } from './drag';
 import { sameDrop } from './drop';
 import type { PaneBox } from './drop';
-import { asksFirst, askingAfter, themeAttr } from './closeplan';
+import { asksFirst, askingAfter } from './closeplan';
 import type { ShellSettings } from './closeplan';
-import { keyLine } from './keys';
-import { runLine } from './lines';
+import { isReopenKey, keyLine } from './keys';
+import { flushPane, runLine } from './lines';
 import type { LineHost } from './lines';
 import { BACK, BACK_FROM_FULL, CAME_FROM, CLOSE, FORWARD, FULL_SCREEN, GRIP, SEND_TO } from './icons';
-import { mountMenu, showMenu } from './menu';
+import { closeMenu, mountMenu, showMenu } from './menu';
 import { menuItems } from './menuplan';
 import type { Choice } from './menuplan';
 import { closeSend, mountSend, openSendIcon, showSend } from './sendto';
@@ -28,6 +28,7 @@ import { planRow } from './rowplan';
 import type { Extent, Placing } from './reorder';
 import { createQuestion } from './question';
 import { createTabList } from './tablist';
+import { themeAttr } from './theme';
 import type { ListItem } from './tablist';
 import { READER } from './workspace';
 import type { AppId, Drop, LayoutDrop, Moving, PaneId, PaneView, Preview, Rect, Spec, TabId, TabView, Workspace } from './workspace';
@@ -92,14 +93,20 @@ export function mountWindow(root: HTMLElement, apps: App[], workspace: Workspace
     focusTab: (id) => focusTab(id),
   });
   const appById = new Map([...apps, trail.app].map((app) => [app.id, app]));
-  mountStrip(strip, root, apps, workspace, (button) => trail.toggle(button));
+  const closeStripMenu = mountStrip(strip, root, apps, workspace, (button) => trail.toggle(button));
 
   const labelOf = (tab: { app: TabView['app']; place: string }) => appById.get(tab.app)?.label(tab.place) ?? tab.place;
+
+  /** The pane filling the window as last drawn, and the spots its tabs were at when it began: full screen gives them back exactly. */
+  let fullDrawn: PaneId | null = null;
+  let keptSpots: { tab: TabId; place: string; spot: number }[] = [];
+  /** A pane changes size to fill the window, which scrolls its tabs by itself: for these the workspace holds (and saves) the spot kept on the way in, and what the screen says is not read. */
+  const heldByFull = (tab: TabId, place: string) => fullDrawn !== null && keptSpots.some((kept) => kept.tab === tab && kept.place === place);
 
   /** The scroll event for the last movement may not have arrived yet, so the spot is read now. */
   const flushSpot = (tab: TabId) => {
     const drawn = contentEls.get(tab);
-    if (drawn) workspace.setSpot(tab, drawn.content.scrollTop);
+    if (drawn && !heldByFull(tab, drawn.place)) workspace.setSpot(tab, drawn.content.scrollTop);
   };
 
   const openFrom = (origin: TabId, tabApp: AppId, request: OpenRequest) => {
@@ -174,7 +181,7 @@ export function mountWindow(root: HTMLElement, apps: App[], workspace: Workspace
 
   // preventDefault because Ctrl+Shift+T is also a browser's own key for a closed tab
   document.addEventListener('keydown', (e) => {
-    if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 't') { e.preventDefault(); workspace.reopen(); }
+    if (isReopenKey(e)) { e.preventDefault(); workspace.reopen(); }
   });
 
   // ---- full screen (F15) ----
@@ -194,7 +201,7 @@ export function mountWindow(root: HTMLElement, apps: App[], workspace: Workspace
 
   /** Spots are read before the tabs go, since a closed tab is reopened at its spot; the neighbour that took the focus gets the window's focus too. */
   const closePaneNow = (view: PaneView) => {
-    for (const tab of view.tabs) flushSpot(tab.id);
+    flushPane(flushSpot, view);
     workspace.closePane(view.id);
     const next = frontIn((candidate) => candidate.focused);
     if (next) focusTab(next.id);
@@ -231,7 +238,7 @@ export function mountWindow(root: HTMLElement, apps: App[], workspace: Workspace
       icon, picture: sendPicture(size, sendPanes(views), id, joins),
       onPick: (drop) => {
         // the spots are read before the window redraws what moves, as a drag does
-        for (const tab of views.find((view) => view.id === id)?.tabs ?? []) flushSpot(tab.id);
+        flushPane(flushSpot, views.find((view) => view.id === id));
         workspace.drop(moving, drop, sizeOfGrid());
         focusTab(front.id);
       },
@@ -358,9 +365,7 @@ export function mountWindow(root: HTMLElement, apps: App[], workspace: Workspace
       },
     });
     content.addEventListener('scroll', () => {
-      // the pane's size changes while it fills the window, which scrolls its tabs by itself: those scrolls are not the person's, and the spots kept on the way in stay what the workspace holds (and what is saved)
-      const scrolledByFullScreen = fullDrawn !== null && keptSpots.some((kept) => kept.tab === tab.id);
-      if (!scrolledByFullScreen) workspace.setSpot(tab.id, content.scrollTop);
+      if (!heldByFull(tab.id, tab.place)) workspace.setSpot(tab.id, content.scrollTop);
     }, { passive: true });
     inPane.stage.append(content);
     if (tab.spot) content.scrollTop = tab.spot;
@@ -439,10 +444,6 @@ export function mountWindow(root: HTMLElement, apps: App[], workspace: Workspace
       button.dataset.stepTab = String(tab?.id);
     }
   };
-
-  /** The pane filling the window as last drawn, and the spots its tabs were at when it began: full screen gives them back exactly. */
-  let fullDrawn: PaneId | null = null;
-  let keptSpots: { tab: TabId; place: string; spot: number }[] = [];
 
   const render = () => {
     const size = sizeOfGrid();
@@ -780,7 +781,7 @@ export function mountWindow(root: HTMLElement, apps: App[], workspace: Workspace
     if (view) tabList.refresh(itemsOf(view), arrangementKey(views));
   };
 
-  mountDrag(grid, workspace, {
+  const drags = mountDrag(grid, workspace, {
     hold,
     drawHold,
     reorder,
@@ -810,7 +811,7 @@ export function mountWindow(root: HTMLElement, apps: App[], workspace: Workspace
     settle: (moving) => {
       if (moving.kind === 'tab') { flushSpot(moving.tab); return; }
       if (moving.kind !== 'pane') return;
-      for (const tab of workspace.where(sizeOfGrid()).find((view) => view.id === moving.pane)?.tabs ?? []) flushSpot(tab.id);
+      flushPane(flushSpot, workspace.where(sizeOfGrid()).find((view) => view.id === moving.pane));
     },
     redraw: () => render(),
   });
@@ -848,11 +849,25 @@ export function mountWindow(root: HTMLElement, apps: App[], workspace: Workspace
   document.addEventListener('pointerdown', () => {
     for (const marked of grid.querySelectorAll('[data-keyed]')) marked.removeAttribute('data-keyed');
   }, true);
-  // `wb do <line>`, from the desktop app (api.ts); the two lines that move no pane or tab leave the focus where it is
+  /** Whatever is open over the panes, as a key closes it before it acts: it would show the arrangement as it was. */
+  const closeLayers = () => {
+    closeMenu();
+    closeStripMenu();
+    closeSend();
+    tabList.close();
+    question.close();
+    trail.close();
+  };
+  // `wb do <line>`, from the desktop app (api.ts): a line can arrive with the pointer still down, so a drag is taken back first
   onDo(async (line) => {
+    drags.cancel();
     const reply = runLine(host, line);
-    if (reply.ok && !/^\s*(window|theme)\b/i.test(line)) focusFront();
-    return reply;
+    if (!reply.ok) return reply;
+    if (reply.moved) {
+      closeLayers();
+      focusFront();
+    }
+    return { ok: true, said: reply.said };
   });
 
   // last, so an Esc that a drag, a menu, the list, the picture or the question took (they say so with preventDefault) is not also an end to full screen

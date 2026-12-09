@@ -2,8 +2,9 @@
 // cannot be kept. No page: plain TypeScript with erasable syntax, so the unit tests run it with `node --experimental-strip-types`.
 import { READER, TRAIL, tidy } from './workspace.ts';
 import type { Arrangement, Closed, Node, Pane, Side, Spec, Step, Tab } from './workspace';
-import { defaultSettings, THEMES } from './closeplan.ts';
+import { defaultSettings } from './closeplan.ts';
 import type { ShellSettings } from './closeplan';
+import { THEMES } from './theme.ts';
 
 /** The one key in the window's own storage (Q47). */
 export const KEPT_KEY = 'wb.shell.arrangement';

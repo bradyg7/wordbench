@@ -2,7 +2,7 @@
 // the key and its four modifiers.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { keyLine } from '../src/shell/keys.ts';
+import { isReopenKey, keyLine } from '../src/shell/keys.ts';
 import type { Press } from '../src/shell/keys.ts';
 
 const press = (key: string, held: ('ctrl' | 'meta' | 'shift' | 'alt')[] = []): Press => ({
@@ -34,9 +34,15 @@ test('a press with too few or too many modifiers is not one of the frame\'s keys
     press('Tab'), press('Tab', ['shift']), press('Tab', ['ctrl', 'alt']),
     press('PageDown', ['ctrl']), press('PageUp', ['shift']), press('PageDown', ['ctrl', 'shift', 'alt']),
     press('w'), press('w', ['ctrl', 'shift']), press('w', ['ctrl', 'alt']),
-    press('F6', ['ctrl']), press('F6', ['alt']), press('F6', ['meta']),
+    press('F6', ['ctrl']), press('F6', ['alt']), press('F6', ['meta']), press('x', ['alt']),
     press('ArrowLeft'), press('ArrowLeft', ['ctrl', 'alt']), press('ArrowLeft', ['alt', 'shift']), press('ArrowRight', ['alt', 'meta']),
     press('Enter', ['ctrl']), press('Escape'), press('t', ['ctrl', 'shift']),
   ];
   for (const other of others) assert.equal(keyLine(other), null, JSON.stringify(other));
+});
+
+test('Ctrl+Shift+T, ⌘ too, is the key that reopens the tab closed last, and no other press is (F16)', () => {
+  assert.equal(isReopenKey(press('T', ['ctrl', 'shift'])), true);
+  assert.equal(isReopenKey(press('t', ['meta', 'shift'])), true);
+  for (const other of [press('t', ['ctrl']), press('T', ['shift']), press('w', ['ctrl', 'shift'])]) assert.equal(isReopenKey(other), false, JSON.stringify(other));
 });

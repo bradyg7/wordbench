@@ -2,11 +2,11 @@
 // prints and how it fails. No window: the sizes, labels and theme are stand-ins, and the places are made-up words.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { runLine } from '../src/shell/lines.ts';
+import { flushPane, runLine } from '../src/shell/lines.ts';
 import type { LineHost } from '../src/shell/lines.ts';
 import { createWorkspace, READER } from '../src/shell/workspace.ts';
 import type { PaneView, Size, Workspace } from '../src/shell/workspace.ts';
-import type { Theme } from '../src/shell/closeplan.ts';
+import type { Theme } from '../src/shell/theme.ts';
 
 const SIZE: Size = { width: 1280, height: 800 };
 const entry = (place: string) => ({ app: 'entry', place });
@@ -31,8 +31,8 @@ const views = (ws: Workspace) => ws.where(SIZE);
 const focused = (ws: Workspace): PaneView => views(ws).find((view) => view.focused)!;
 const places = (view: PaneView) => view.tabs.map((tab) => tab.place);
 const front = (view: PaneView) => view.tabs.find((tab) => tab.front)!;
-/** The line succeeds and prints this. */
-const prints = (host: LineHost, line: string, said: string) => assert.deepEqual(runLine(host, line), { ok: true, said }, line);
+/** The line succeeds and prints this; `moved` says whether it moved a pane or a tab, which all but `theme` and `window` do. */
+const prints = (host: LineHost, line: string, said: string, moved = true) => assert.deepEqual(runLine(host, line), { ok: true, said, moved }, line);
 /** The line fails with this reason, and nothing changes (reading where a tab is scrolled to is not a change). */
 function fails(host: LineHost, line: string, error: string) {
   const all = () => JSON.stringify([host.workspace.snapshot(), host.workspace.fullScreen(), host.theme()], (key, value) => (key === 'spot' ? undefined : value));
@@ -61,6 +61,22 @@ test('tab next and tab prev bring the next or last tab of the focused pane in fr
   ws.front(1);
   fails(host, 'tab next', 'this pane has only one tab');
   fails(host, 'tab prev', 'this pane has only one tab');
+});
+
+test('with exactly two tabs, tab next and tab prev each bring the other in front (F27)', () => {
+  const { ws, host } = start();
+  const baro = ws.openBeside(1, entry('baro'));
+  ws.openAfter(baro, entry('lumi'));
+  ws.front(baro);
+  prints(host, 'tab next', 'in front: the lumi');
+  prints(host, 'tab prev', 'in front: the baro');
+});
+
+test('with exactly two panes, pane next and pane prev each focus the other (F27)', () => {
+  const { ws, host } = start();
+  ws.openBeside(1, entry('baro'));
+  prints(host, 'pane next', 'focus: the r1');
+  prints(host, 'pane prev', 'focus: the baro');
 });
 
 test('tab left and tab right move the front tab one place, and stop at the ends (F27)', () => {
@@ -116,6 +132,12 @@ test('pane next and pane prev focus the next or last pane in reading order, wrap
   ws.full(front(focused(ws)).id);
   prints(host, 'pane next', 'focus: the r1');
   assert.equal(ws.fullScreen(), null, 'full screen ended');
+});
+
+test('a pane that is not there has no spots to read', () => {
+  const read: string[] = [];
+  flushPane((tab) => read.push(String(tab)), undefined);
+  assert.deepEqual(read, []);
 });
 
 test('pane close closes the focused pane without asking, naming every tab and reading their spots; never the last reader\'s (F17, F27)', () => {
@@ -207,10 +229,11 @@ test('full and full off start and end full screen on the focused pane (F15, F27)
 test('theme sets the theme named; any other name fails with the four there are (F27)', () => {
   const { host, theme } = start();
   for (const name of ['dark', 'light', 'e-ink', 'system']) {
-    prints(host, `theme ${name}`, `theme: ${name}`);
+    prints(host, `theme ${name}`, `theme: ${name}`, false);
     assert.equal(theme(), name);
   }
   fails(host, 'theme Sepia', 'no theme "Sepia". Themes: system, light, dark, e-ink');
+  fails(host, 'theme Dark  Mode', 'no theme "Dark Mode". Themes: system, light, dark, e-ink');
 });
 
 test('window prints the arrangement: panes in reading order, their tabs, full screen, the theme and the closed tabs (F23, F27)', () => {
@@ -230,7 +253,7 @@ test('window prints the arrangement: panes in reading order, their tabs, full sc
     'full screen: off',
     'theme: system',
     'closed tabs: 1',
-  ].join('\n'));
+  ].join('\n'), false);
   runLine(host, 'full');
   runLine(host, 'theme dark');
   const reply = runLine(host, 'window');
@@ -240,7 +263,7 @@ test('window prints the arrangement: panes in reading order, their tabs, full sc
 test('words are read whatever their case and spacing (F27)', () => {
   const { host } = three();
   prints(host, '  TAB    Next ', 'in front: the tavi');
-  prints(host, 'Theme   DARK', 'theme: dark');
+  prints(host, 'Theme   DARK', 'theme: dark', false);
   prints(host, 'Layout WIDE Right', 'layout wide: the tavi in right');
 });
 
@@ -260,4 +283,5 @@ test('anything else is not a window command, and the lines there are follow; no 
     'layout halves left right', 'full on', 'full off now', 'theme', 'window 2', 'strip top', 'open notes', 'toString', 'tab constructor',
   ];
   for (const line of others) fails(host, line, `not a window command: "${line}"\n${list}`);
+  fails(host, '  strip top  ', `not a window command: "strip top"\n${list}`);
 });

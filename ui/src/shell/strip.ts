@@ -1,10 +1,10 @@
-// The strip: the apps on the window's edge, and the small menu a right-click on one opens.
+// The strip: the apps on the window's edge, and the small menu a right-click on one opens; `mountStrip` returns what closes it.
 import type { App } from './content';
 import { endsLayer, icon, make } from './dom';
 import { PLUS, TRAIL_ICON } from './icons';
 import type { Workspace } from './workspace';
 
-export function mountStrip(strip: HTMLElement, menuParent: HTMLElement, apps: App[], workspace: Workspace, onTrail: (button: HTMLElement) => void): void {
+export function mountStrip(strip: HTMLElement, menuParent: HTMLElement, apps: App[], workspace: Workspace, onTrail: (button: HTMLElement) => void): () => void {
   let menu: HTMLElement | null = null;
   const closeMenu = () => { menu?.remove(); menu = null; };
 
@@ -42,4 +42,5 @@ export function mountStrip(strip: HTMLElement, menuParent: HTMLElement, apps: Ap
   }, true);
   // preventDefault for Ctrl+Enter too: it stops Enter pressing the focused "New one", and the window then toggles full screen
   document.addEventListener('keydown', (e) => { if (endsLayer(e) && menu) { e.preventDefault(); closeMenu(); } });
+  return closeMenu;
 }

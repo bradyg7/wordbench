@@ -4,6 +4,9 @@
 /** What of a key press says which key it is. */
 export interface Press { key: string; ctrlKey: boolean; metaKey: boolean; shiftKey: boolean; altKey: boolean }
 
+/** Ctrl+Shift+T (⌘ too), the key for the tab closed last (F16): the window acts on it itself, so it has no line here. */
+export const isReopenKey = ({ key, ctrlKey, metaKey, shiftKey }: Press): boolean => (ctrlKey || metaKey) && shiftKey && key.toLowerCase() === 't';
+
 /** The command line a press means, or null when it is not one of the frame's keys. ⌘ stands for Ctrl, except for Ctrl+Tab. */
 export function keyLine({ key, ctrlKey, metaKey, shiftKey, altKey }: Press): string | null {
   const command = ctrlKey || metaKey;

@@ -103,8 +103,8 @@ export function createTabList(): TabList {
       // an Esc that took a drag back (it calls preventDefault) is not also a close
       document.addEventListener('keydown', (e) => {
         if (!current || !endsLayer(e) || (e.key === 'Escape' && e.defaultPrevented)) return;
-        // or Ctrl+Enter would go on to press the count, which has the focus again, and open the list anew
-        if (e.key !== 'Escape') e.preventDefault();
+        // an Esc taken here is not also an end to full screen; and Ctrl+Enter would go on to press the count, which has the focus again, and open the list anew
+        e.preventDefault();
         close(true);
       });
     },

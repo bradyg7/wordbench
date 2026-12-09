@@ -2,6 +2,10 @@
 * { box-sizing: border-box; }
 /* The shadow of anything that floats above the panes (the menu, the name under a dragged pane); tokens.css has none. */
 :root { --shell-shadow: 0 8px 24px rgba(0, 0, 0, 0.16); }
+/* the scrollbars and form controls follow the theme chosen with `theme`, not only the system's */
+:root { color-scheme: light dark; }
+:root[data-theme="light"], :root[data-theme="eink"] { color-scheme: light; }
+:root[data-theme="dark"] { color-scheme: dark; }
 html, body { margin: 0; height: 100%; overflow: hidden; background: var(--bg); color: var(--fg); font: var(--type-body); }
 button { font: inherit; color: inherit; }
 #shell { position: fixed; inset: 0; display: flex; }
@@ -63,7 +67,6 @@ button:focus-visible, .tab-content:focus-visible, .tab-content[data-keyed]:focus
 .menu.in-pane { position: absolute; min-width: 0; white-space: nowrap; }
 .menu.icons { display: flex; gap: var(--space-1); }
 .menu.icons .menu-item { width: 28px; height: 28px; padding: 0; justify-content: center; }
-.menu-item:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 
 /* The "Go to" list: places of the tab's own app, that go in place; it stays in view as the tab scrolls. */
 .goto { position: sticky; top: 0; z-index: 1; display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--space-3); margin: 0 0 var(--space-2); background: var(--surface); font: var(--type-small); }
@@ -121,7 +124,6 @@ button:focus-visible, .tab-content:focus-visible, .tab-content[data-keyed]:focus
 .tab-item { flex: 0 0 auto; display: flex; align-items: center; min-height: 28px; padding: 0 var(--space-3); border: 0; border-left: 2px solid transparent; background: transparent; font: var(--type-small); text-align: left; cursor: pointer; touch-action: none; user-select: none; -webkit-user-select: none; }
 .tab-item:hover { background: var(--accent-soft); }
 .tab-item.front { background: var(--sunken); border-left-color: var(--accent); }
-.tab-item:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .tab-item.held { position: relative; z-index: 2; background: var(--surface); box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2); }
 .tab-item-name { min-width: 0; flex: 1; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 
@@ -161,7 +163,6 @@ button:focus-visible, .tab-content:focus-visible, .tab-content[data-keyed]:focus
 .trail-entry:hover { background: var(--accent-soft); }
 .trail-open { flex: 1; min-width: 0; min-height: 28px; padding: 0 var(--space-3); border: 0; background: transparent; font: var(--type-small); text-align: left; cursor: pointer; }
 .trail-name { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.trail-open:focus-visible, .trail .ib:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .trail-empty { margin: 0; padding: var(--space-3); color: var(--muted); font: var(--type-small); }
 .trail-send { margin-left: 0; }
 /* seen by a screen reader only: the trail's tab already says Trail on its chip */

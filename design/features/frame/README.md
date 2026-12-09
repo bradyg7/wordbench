@@ -546,7 +546,7 @@ are proven first with the shell's test app and again when the Bible app moves in
 > **You do:** pick another theme (light or dark)
 > **You see after:** every pane, the strip and the chips recoloured at once; nothing moves, reflows or loses its spot
 > **You feel:** Steady
-> — *for the builder:* **on disk** the theme, with the arrangement (`wb.shell.arrangement`, `settings.theme`; a copy without it reads as `system`) · **`wb`** `theme system|light|dark|e-ink` through `wb do` · **proven by** `ui/unit/lines.test.ts`, `ui/unit/keep.test.ts`, `ui/unit/closeplan.test.ts`, `ui/tests/frame-do.spec.ts` · the theme lines built in S9; that nothing moves, reflows or loses its spot is S10's
+> — *for the builder:* **on disk** the theme, with the arrangement (`wb.shell.arrangement`, `settings.theme`; a copy without it reads as `system`) · **`wb`** `theme system|light|dark|e-ink` through `wb do` · **proven by** `ui/unit/lines.test.ts`, `ui/unit/keep.test.ts`, `ui/unit/theme.test.ts`, `ui/tests/frame-do.spec.ts` · the theme lines built in S9; that nothing moves, reflows or loses its spot is S10's
 
 ### Seams the shell's tests cross
 

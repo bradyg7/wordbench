@@ -16,6 +16,7 @@
     "ui/src/shell/reorder.ts",
     "ui/src/shell/sendbeside.ts",
     "ui/src/shell/sendplan.ts",
+    "ui/src/shell/theme.ts",
     "ui/src/shell/workspace.ts"
   ],
   "ignorePatterns": [".codegraph", ".claude", "target", "app", "crates", "data", "datasets", "design", "distribution", "docs", "licenses", "measure", "site", "spikes", "test-results", "tests", "ui/public", "reports"],
