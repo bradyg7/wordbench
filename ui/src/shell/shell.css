@@ -52,6 +52,15 @@ button { font: inherit; color: inherit; }
 .stage { position: relative; flex: 1; min-height: 0; }
 .tab-content { position: absolute; inset: 0; overflow: auto; padding: var(--space-3) var(--space-5) var(--space-6); visibility: hidden; scrollbar-width: none; }
 .tab-content::-webkit-scrollbar { display: none; }
+/* The scroll thumb (S10, F21): ours, over the pane's right padding, with no track. Only a tab that overflows has one; it shows while
+   the tab scrolls (a moment after the last scroll) or while the pointer is at the right edge, and is wider there. It inherits
+   visibility, so a lifted pane or one behind a full-screen pane hides it too. Colour is the text colour, faint, so every theme has it. */
+.thumb { position: absolute; right: 2px; width: 5px; min-height: 30px; border-radius: 3px; background: color-mix(in srgb, var(--fg) 32%, transparent); opacity: 0; transition: opacity .25s, width .15s; z-index: 2; touch-action: none; }
+.thumb[hidden] { display: none; }
+.stage.scrolling .thumb, .stage.near .thumb, .stage.dragging-thumb .thumb { opacity: 1; }
+.stage.near .thumb, .stage.dragging-thumb .thumb { width: 7px; }
+@media (prefers-reduced-motion: reduce) { .thumb { transition: none; } }
+:root[data-theme="eink"] .thumb { transition: none; }
 .tab-content:focus:not(:focus-visible) { outline: none; }
 /* the keyboard's focus is always seen, drawn inside so that no pane or row clips it (F25); parts with their own ring say so below */
 button:focus-visible, .tab-content:focus-visible, .tab-content[data-keyed]:focus { outline: 2px solid var(--accent); outline-offset: -2px; }

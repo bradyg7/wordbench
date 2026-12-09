@@ -8,6 +8,8 @@ import { DRAG_APP_ATTR, DRAG_PLACE_ATTR, make } from './dom';
 import { mountDrag } from './drag';
 import type { HoldKind, HoldSetup, LayoutsView } from './drag';
 import { sameDrop } from './drop';
+import { attachThumb } from './thumb';
+import type { Thumbs } from './thumb';
 import type { PaneBox } from './drop';
 import { asksFirst, askingAfter } from './closeplan';
 import type { ShellSettings } from './closeplan';
@@ -56,6 +58,7 @@ interface PaneEls {
   closeShown: boolean;
   full: boolean;
   stage: HTMLElement;
+  thumbs: Thumbs;
   chipEls: Map<TabId, ChipEls>;
   rect: string;
   focused: boolean;
@@ -339,7 +342,7 @@ export function mountWindow(root: HTMLElement, apps: App[], workspace: Workspace
     grid.append(pane);
     const made: PaneEls = {
       pane, row, chips, count, countKey: '', cameFromButton, backButton, forwardButton, sendButton, sendShown: false,
-      fullButton, fullKey: '', fullShown: false, tight: false, closeButton, closeShown: false, full: false, stage,
+      fullButton, fullKey: '', fullShown: false, tight: false, closeButton, closeShown: false, full: false, stage, thumbs: attachThumb(stage),
       chipEls: new Map(), rect: '', focused: false, cameFromKey: '', stepsKey: '',
     };
     crowd.watch(made);
@@ -516,6 +519,7 @@ export function mountWindow(root: HTMLElement, apps: App[], workspace: Workspace
         }
         if (content.front !== tab.front) { content.content.classList.toggle('front', tab.front); content.front = tab.front; }
       }
+      drawn.thumbs.refresh();
     }
     drawLines();
     if ((fullPane !== null) !== (fullDrawn !== null)) grid.classList.toggle('full', fullPane !== null);

@@ -1,0 +1,72 @@
+// The scroll thumb (design/features/frame, F21): our own, drawn over a pane's right padding, since the browser's bar is
+// hidden. One per pane, following the pane's front tab. It shows while the tab scrolls and while the pointer is at the
+// right edge, and never for a tab that fits; mouse, pen and finger can drag it. The sums are in thumbplan.ts.
+import { make } from './dom';
+import { atEdge, draggedTo, thumbFor } from './thumbplan';
+
+/** How long after the last scroll the thumb stays. */
+const LINGER_MS = 700;
+
+export interface Thumbs {
+  /** Reads the front tab again; called when the window drew, since a pane or its text may have changed size. */
+  refresh(): void;
+}
+
+export function attachThumb(stage: HTMLElement): Thumbs {
+  const thumb = make('div', 'thumb', { 'aria-hidden': 'true' });
+  stage.append(thumb);
+  let shown = '';
+  let lingering: ReturnType<typeof setTimeout> | undefined;
+
+  const front = () => stage.querySelector<HTMLElement>(':scope > .tab-content.front');
+  const sizes = (content: HTMLElement) => ({ view: content.clientHeight, content: content.scrollHeight, top: content.scrollTop });
+
+  const refresh = () => {
+    const content = front();
+    const plan = content ? thumbFor(sizes(content)) : null;
+    const key = plan ? `${plan.top}:${plan.height}` : '';
+    // written only on a change, like the rest of the window
+    if (key === shown) return;
+    shown = key;
+    thumb.hidden = !plan;
+    if (plan) { thumb.style.top = `${plan.top}px`; thumb.style.height = `${plan.height}px`; }
+  };
+
+  stage.addEventListener('scroll', () => {
+    refresh();
+    stage.classList.add('scrolling');
+    clearTimeout(lingering);
+    lingering = setTimeout(() => stage.classList.remove('scrolling'), LINGER_MS);
+  }, { capture: true, passive: true });
+
+  const near = (on: boolean) => { if (stage.classList.contains('near') !== on) stage.classList.toggle('near', on); };
+  stage.addEventListener('pointermove', (e) => {
+    if (e.pointerType === 'touch') return;
+    near(atEdge({ x: e.clientX, y: e.clientY }, stage.getBoundingClientRect()));
+  });
+  stage.addEventListener('pointerleave', () => near(false));
+
+  let drag: { id: number; from: number; top: number } | null = null;
+  thumb.addEventListener('pointerdown', (e) => {
+    const content = front();
+    if (!content || e.button !== 0) return;
+    // no text selection or scroll gesture while the thumb is held
+    e.preventDefault();
+    thumb.setPointerCapture(e.pointerId);
+    drag = { id: e.pointerId, from: e.clientY, top: content.scrollTop };
+    stage.classList.add('dragging-thumb');
+  });
+  thumb.addEventListener('pointermove', (e) => {
+    const content = front();
+    if (!drag || !content || e.pointerId !== drag.id) return;
+    content.scrollTop = draggedTo({ ...sizes(content), top: drag.top }, e.clientY - drag.from);
+  });
+  const end = (e: PointerEvent) => {
+    if (!drag || e.pointerId !== drag.id) return;
+    drag = null;
+    stage.classList.remove('dragging-thumb');
+  };
+  thumb.addEventListener('pointerup', end);
+  thumb.addEventListener('pointercancel', end);
+  return { refresh };
+}
