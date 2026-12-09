@@ -145,3 +145,27 @@ test('from the first place of a real picture, the arrows reach every place (F25)
   for (const from of reached) for (const direction of ['left', 'right', 'up', 'down'] as const) reached.add(nearestPlace(places, from, direction));
   assert.equal(reached.size, places.length);
 });
+
+test('a place whose middle is only level with this one\'s edge does not lie past it (F25)', () => {
+  const here = { x: 100, y: 100, width: 100, height: 100 };
+  /** A small place with its middle there. */
+  const at = (x: number, y: number) => ({ x: x - 5, y: y - 5, width: 10, height: 10 });
+  const onEdge: [Direction, Rect, Rect][] = [
+    ['left', at(100, 150), at(99, 150)],
+    ['right', at(200, 150), at(201, 150)],
+    ['up', at(150, 100), at(150, 99)],
+    ['down', at(150, 200), at(150, 201)],
+  ];
+  for (const [direction, level, past] of onEdge) {
+    assert.equal(nearestPlace([here, level], 0, direction), 0, `${direction}: level with the edge`);
+    assert.equal(nearestPlace([here, past], 0, direction), 1, `${direction}: one past it`);
+  }
+});
+
+test('of two places equally near, an arrow goes to the one that comes first (F25)', () => {
+  const here = { x: 100, y: 100, width: 100, height: 100 };
+  const above = { x: 20, y: 60, width: 20, height: 20 };
+  const below = { x: 20, y: 220, width: 20, height: 20 };
+  assert.equal(nearestPlace([here, above, below], 0, 'left'), 1);
+  assert.equal(nearestPlace([here, below, above], 0, 'left'), 1);
+});
