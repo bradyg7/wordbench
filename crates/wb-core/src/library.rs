@@ -140,8 +140,13 @@ pub fn unsave(
             let Some((_, _, key)) = in_folders.iter().find(|(i, _, _)| *i == id) else {
                 return Err(missing("That thing is not saved in that folder."));
             };
+            let to_shelf = in_folders.len() == 1 && on_shelf.is_none();
+            if to_shelf {
+                // without a readable Unfiled file the save would leave its folder and go nowhere
+                store.check_settings("shelf")?;
+            }
             store.remove_from_set(&id, std::slice::from_ref(key))?;
-            if in_folders.len() == 1 && on_shelf.is_none() {
+            if to_shelf {
                 store.shelf_add(&[item])?;
             }
         }

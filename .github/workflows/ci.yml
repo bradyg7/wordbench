@@ -6,7 +6,7 @@
 # Minutes (the repository is private: 2,000 a month on the free plan, Windows counts x2, Mac x10): the light checks
 # run on Linux (x1), only clippy needs Windows (it must see the cfg(windows) code), a newer run on the same branch
 # cancels the older one (not on main), wb-cli is compiled once in `full`, and a change that touches only docs, design,
-# Markdown or the site runs nothing.
+# Markdown or the site runs nothing on a push, and only the `changes` job on a pull request.
 #
 # Suites by changed files (design/features/codebase/ci-failures.md, Q1, Q6, Q7, Q9): the `changes` job decides, from
 # the files a branch or pull request changes, whether the Rust suites (cargo test, clippy) and the browser suites run;
@@ -25,9 +25,10 @@ on:
     # paths-ignore cannot undo one folder, and crates/wb-core/build.rs reads docs/releases/<version>.md when it
     # compiles, so the filter is an allow-list: GitHub reads the patterns in order and a later one wins.
     paths: ['**', '!docs/**', '!design/**', '!**/*.md', '!site/**', 'docs/releases/**']
+  # No paths filter here: `full` is a required check on main and design/map, and a required check that never starts
+  # blocks the merge forever. A docs-only pull request runs `changes` alone and `full` is skipped, which passes.
   pull_request:
-    branches: [main]
-    paths: ['**', '!docs/**', '!design/**', '!**/*.md', '!site/**', 'docs/releases/**']
+    branches: [main, design/map]
   # a manual run runs every suite (not the phone tests, while the desktop comes first)
   workflow_dispatch:
 
@@ -209,7 +210,7 @@ jobs:
           echo "Suites: rust=$rust ui=$ui"
 
   # `full` stays one required check: when nothing in the change needs it the job is skipped, which a required check
-  # counts as passing, and a docs-only change never reaches this file at all (the paths filter above). A failed
+  # counts as passing, and a docs-only pull request skips it the same way. A failed
   # `changes` job counts as "everything changed".
   full:
     needs: changes

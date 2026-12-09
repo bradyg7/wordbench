@@ -371,6 +371,10 @@ fn page_entry<'a>(t: &'a Tree, id: &str) -> Result<&'a Value> {
 
 /// Write `order` 1, 2, 3 … on the pages of a list, each only where it differs.
 fn renumber(store: &mut Store, list: &[String], field: &str) -> Result<Vec<String>> {
+    // a thread page's place is in settings/pages.json: look at it before renumbering any page
+    if field == "pinned" && list.iter().any(|i| crate::threadpage::slug_of(i).is_some()) {
+        store.check_settings("pages")?;
+    }
     let mut written = vec![];
     for (i, id) in list.iter().enumerate() {
         let want = json!(i + 1);

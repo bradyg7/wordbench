@@ -421,6 +421,25 @@ fn read(p: &Path) -> Option<String> {
     fs::read_to_string(p).ok()
 }
 
+/// What a save reads before it rewrites a file. Only a file that is not there counts as empty: one that is there but
+/// cannot be read (half-synced, cloud-only, damaged) must never be written over.
+pub(crate) fn read_for_write(p: &Path) -> Result<Option<Value>> {
+    match fs::read_to_string(p) {
+        Ok(t) => serde_json::from_str(&t)
+            .map(Some)
+            .map_err(|_| unreadable(p)),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
+        Err(_) => Err(unreadable(p)),
+    }
+}
+
+pub(crate) fn unreadable(p: &Path) -> Error {
+    bad(format!(
+        "The file {} cannot be read, so nothing was saved and the file is as it was. If your study folder is still syncing, wait for it to finish; if not, repair the file or move it out of the folder.",
+        p.display()
+    ))
+}
+
 fn sig_of(p: &Path) -> Option<Sig> {
     let m = fs::metadata(p).ok()?;
     let t = m
@@ -711,6 +730,10 @@ impl Store {
 
     /// Write a tracked file and take it into memory (nothing else is read again).
     fn put(&mut self, path: &Path, text: &str) -> Result<()> {
+        // a page that could not be read is not in memory and looks new, so the file itself is looked at
+        if fs::read_to_string(path).is_err_and(|e| e.kind() != std::io::ErrorKind::NotFound) {
+            return Err(unreadable(path));
+        }
         write_atomic(path, text)?;
         if let (Some(kind), Some(sig)) = (self.kind_of(path), sig_of(path)) {
             self.load_file(path, sig, kind);
@@ -839,10 +862,26 @@ impl Store {
         self.hl.iter().flat_map(|(_, v)| v.clone()).collect()
     }
 
+    /// A book's highlights as the file has them now, for a save. Stops if the file is there but cannot be read.
+    pub(crate) fn highlights_for_write(&self, code: &str) -> Result<Vec<Rec>> {
+        let path = self.root.join("highlights").join(format!("{code}.json"));
+        let Some(v) = read_for_write(&path)? else {
+            return Ok(Vec::new());
+        };
+        let items = v["highlights"]
+            .as_array()
+            .ok_or_else(|| unreadable(&path))?;
+        Ok(items
+            .iter()
+            .filter_map(|h| h.as_object().cloned())
+            .collect())
+    }
+
     /// Take highlights out of a book's file by id and put new ones in, in one write.
     pub fn edit_highlights(&mut self, code: &str, drop: &[String], add: Vec<Rec>) -> Result<()> {
+        // not from memory, which holds nothing for a file that could not be read when it was last looked at
         let mut items: Vec<Rec> = self
-            .highlights(code)
+            .highlights_for_write(code)?
             .into_iter()
             .filter(|h| !drop.contains(&s(h, "id")))
             .collect();
@@ -890,22 +929,26 @@ impl Store {
     }
 
     pub fn palette(&self) -> Vec<String> {
-        let Some(v) =
-            read(&self.palette_path()).and_then(|t| serde_json::from_str::<Value>(&t).ok())
-        else {
-            return vec![];
+        self.palette_for_write().unwrap_or_default()
+    }
+
+    fn palette_for_write(&self) -> Result<Vec<String>> {
+        let p = self.palette_path();
+        let Some(v) = read_for_write(&p)? else {
+            return Ok(vec![]);
         };
         let Some(cs) = v.get("colors").and_then(|c| c.as_array()) else {
-            return vec![];
+            return Err(unreadable(&p));
         };
-        cs.iter()
+        Ok(cs
+            .iter()
             .filter_map(|c| c.as_str())
             .filter(|c| {
                 c.len() == 7 && c.starts_with('#') && c[1..].chars().all(|x| x.is_ascii_hexdigit())
             })
             .map(|c| c.to_lowercase())
             .take(PALETTE_MAX)
-            .collect()
+            .collect())
     }
 
     fn write_palette(&self, colors: Vec<String>) -> Result<Vec<String>> {
@@ -921,14 +964,26 @@ impl Store {
     pub fn use_palette_color(&self, color: &str) -> Result<Vec<String>> {
         let color = check_color(Some(color))?.unwrap();
         let mut v = vec![color.clone()];
-        v.extend(self.palette().into_iter().filter(|c| *c != color));
+        v.extend(
+            self.palette_for_write()?
+                .into_iter()
+                .filter(|c| *c != color),
+        );
         self.write_palette(v)
+    }
+
+    /// Remember a color of the person's own, used on the way to saving something else. That is a side errand: a palette
+    /// file that cannot be read or written must not fail the save or leave it half done.
+    pub(crate) fn remember_color(&self, color: &str) {
+        if !color.is_empty() && !COLORS.contains(&color) {
+            let _ = self.use_palette_color(color);
+        }
     }
 
     pub fn drop_palette_color(&self, color: Option<&str>) -> Result<Vec<String>> {
         let color = check_color(color)?;
         self.write_palette(
-            self.palette()
+            self.palette_for_write()?
                 .into_iter()
                 .filter(|c| Some(c) != color.as_ref())
                 .collect(),
@@ -1001,9 +1056,7 @@ impl Store {
         let mut t = json!({"id": self.slug(name, "threads"), "name": cut(name, 120), "created": now(), "updated": now(), "color": color,
             "note": note.trim(), "members": []}).as_object().unwrap().clone();
         self.write_thread(&mut t)?;
-        if !color.is_empty() && !COLORS.contains(&color.as_str()) {
-            self.use_palette_color(&color)?;
-        }
+        self.remember_color(&color);
         Ok(t)
     }
 
@@ -1031,9 +1084,7 @@ impl Store {
         }
         if let Some(c) = &color {
             t.insert("color".into(), json!(c));
-            if !c.is_empty() && !COLORS.contains(&c.as_str()) {
-                self.use_palette_color(c)?;
-            }
+            self.remember_color(c);
         }
         self.write_thread(&mut t)?;
         Ok(t)
@@ -1409,12 +1460,26 @@ impl Store {
             .unwrap_or_default()
     }
 
+    /// Stop if a settings file is there but cannot be read: asked before a change that writes other files first.
+    pub(crate) fn check_settings(&self, part: &str) -> Result<()> {
+        self.settings_for_write(part).map(|_| ())
+    }
+
+    fn settings_for_write(&self, part: &str) -> Result<Rec> {
+        let p = self.settings_path(part);
+        match read_for_write(&p)? {
+            None => Ok(Rec::new()),
+            Some(Value::Object(m)) => Ok(m),
+            Some(_) => Err(unreadable(&p)),
+        }
+    }
+
     /// Save one setting; the others in the file are kept as they are. `None` forgets it (the default stands again).
     pub fn set_setting(&mut self, part: &str, key: &str, value: Option<Value>) -> Result<Rec> {
         if part.is_empty() || !part.bytes().all(|b| b.is_ascii_lowercase() || b == b'-') {
             return Err(bad("A settings part is a plain name, like notebook."));
         }
-        let mut all = self.settings(part);
+        let mut all = self.settings_for_write(part)?;
         match value {
             Some(v) => {
                 all.insert(key.into(), v);
@@ -2183,9 +2248,7 @@ impl Store {
             t.shift_remove("color");
         } else {
             t.insert("color".into(), json!(c));
-            if !COLORS.contains(&c.as_str()) {
-                self.use_palette_color(&c)?;
-            }
+            self.remember_color(&c);
         }
         self.write_set(&mut t)
     }
