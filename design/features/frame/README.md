@@ -182,10 +182,10 @@ Written as the grilling answers them, newest last.
   the command bar is designed (X-6).
 - **Themes by command too (Q56):** `theme <name>`, `theme dark`, `theme light`.
 
-### Lasting choices from the tickets (S1–S9)
+### Lasting choices from the tickets (S1–S10)
 
 Each ticket's full build calls are in its closed issue, and a code comment citing "S3 build calls" means these:
-S1 [#83](https://github.com/bradyg7/wordbench/issues/83), S2 [#84](https://github.com/bradyg7/wordbench/issues/84), S3 [#85](https://github.com/bradyg7/wordbench/issues/85), S4 [#86](https://github.com/bradyg7/wordbench/issues/86), S5 [#87](https://github.com/bradyg7/wordbench/issues/87), S6 [#88](https://github.com/bradyg7/wordbench/issues/88), S7 [#89](https://github.com/bradyg7/wordbench/issues/89), S8 [#90](https://github.com/bradyg7/wordbench/issues/90), S9 [#91](https://github.com/bradyg7/wordbench/issues/91).
+S1 [#83](https://github.com/bradyg7/wordbench/issues/83), S2 [#84](https://github.com/bradyg7/wordbench/issues/84), S3 [#85](https://github.com/bradyg7/wordbench/issues/85), S4 [#86](https://github.com/bradyg7/wordbench/issues/86), S5 [#87](https://github.com/bradyg7/wordbench/issues/87), S6 [#88](https://github.com/bradyg7/wordbench/issues/88), S7 [#89](https://github.com/bradyg7/wordbench/issues/89), S8 [#90](https://github.com/bradyg7/wordbench/issues/90), S9 [#91](https://github.com/bradyg7/wordbench/issues/91), S10 [#92](https://github.com/bradyg7/wordbench/issues/92).
 
 - **The shell is its own page** (S1, Q54): `ui/shell.html`, code in `ui/src/shell/`, not in the build's inputs.
 - **Drags are pointer events** (S3), never the browser's drag and drop.
@@ -198,7 +198,14 @@ S1 [#83](https://github.com/bradyg7/wordbench/issues/83), S2 [#84](https://githu
 - **The frame's keys** (S9): Ctrl+Tab and Ctrl+Shift+Tab, Ctrl+Shift+PgUp and PgDn, Ctrl+W, F6 and Shift+F6, and
   Alt+Left and Alt+Right for back and forward, which also have the lines `tab back` and `tab forward`.
 - **The shell's themes by command** (S9) are `system`, `light`, `dark` and `e-ink` until the look's design adds its own;
-  the choice is kept with the arrangement. The `strip` lines are S10's.
+  the choice is kept with the arrangement.
+- **The scroll thumb is our own and draggable** (S10): drawn over a pane's right padding, 5 px wide (7 px at the edge), with no
+  native bar and no track; the mouse, a pen or a finger drags it. Only tabs have one.
+- **Touch specs run in chromium-editor** (S10), at desktop width, with real touch events through the devtools protocol
+  (`Input.dispatchTouchEvent`); WebKit's test browser can only tap, so they skip there. Every `touch-action` line has a spec
+  that goes red without it.
+- **The strip's side and whether it is hidden are kept with the arrangement** (S10, `settings.stripSide`,
+  `settings.stripHidden`) and set by the `strip left|right|top|bottom|hide|show` lines until the Settings app moves in.
 
 ### One pull request for the frame (the person, 2026-12-05)
 
@@ -502,7 +509,7 @@ are proven first with the shell's test app and again when the Bible app moves in
 > **You see after:** a thin thumb shows only while scrolling or at the right edge, on the pane's own space; no old
 > scroll bar anywhere
 > **You feel:** checked at play
-> — *for the builder:* **on disk** · **`wb`** · **proven by**
+> — *for the builder:* **on disk** nothing; the thumb is drawn, never kept · **`wb`** nothing · **proven by** `ui/unit/thumbplan.test.ts`, `ui/tests/frame-thumb.spec.ts`, `ui/tests/frame-touch.spec.ts` · built in S10
 
 **F22. Switch tabs**
 > **You see before:** [pane of several tabs]
@@ -524,7 +531,7 @@ are proven first with the shell's test app and again when the Bible app moves in
 > **You do:** F7, F9, F10, F11 and F13 with a finger
 > **You see after:** each as with the mouse
 > **You feel:** Familiar (touch as good as the mouse)
-> — *for the builder:* **on disk** · **`wb`** · **proven by**
+> — *for the builder:* **on disk** nothing · **`wb`** nothing · **proven by** `ui/tests/frame-touch.spec.ts` (chromium-editor only, real touch events by the devtools protocol, desktop width) · built in S10
 
 **F25. Everything by keyboard**
 > **You see before:** [several panes], [pane of several tabs]
@@ -539,14 +546,14 @@ are proven first with the shell's test app and again when the Bible app moves in
 > **You do:** drag the strip to the right, top or bottom edge; or hide it in Settings
 > **You see after:** the strip on that edge with its own space, never over the text; hidden, the panes take its space
 > **You feel:** Steady
-> — *for the builder:* **on disk** · **`wb`** · **proven by**
+> — *for the builder:* **on disk** the strip's side and whether it is hidden, with the arrangement (`wb.shell.arrangement`, `settings.stripSide`, `settings.stripHidden`; a copy without them reads as left and shown) · **`wb`** `strip left|right|top|bottom|hide|show` through `wb do`, and `window` prints the strip; hiding it in Settings is by `strip hide` until the Settings app moves in · **proven by** `ui/unit/stripplan.test.ts`, `ui/unit/lines.test.ts`, `ui/unit/keep.test.ts`, `ui/unit/closeplan.test.ts`, `ui/tests/frame-strip.spec.ts`, `ui/tests/frame-touch.spec.ts` · built in S10
 
 **F27. Change the theme**
 > **You see before:** [several panes]
 > **You do:** pick another theme (light or dark)
 > **You see after:** every pane, the strip and the chips recoloured at once; nothing moves, reflows or loses its spot
 > **You feel:** Steady
-> — *for the builder:* **on disk** the theme, with the arrangement (`wb.shell.arrangement`, `settings.theme`; a copy without it reads as `system`) · **`wb`** `theme system|light|dark|e-ink` through `wb do` · **proven by** `ui/unit/lines.test.ts`, `ui/unit/keep.test.ts`, `ui/unit/theme.test.ts`, `ui/tests/frame-do.spec.ts` · the theme lines built in S9; that nothing moves, reflows or loses its spot is S10's
+> — *for the builder:* **on disk** the theme, with the arrangement (`wb.shell.arrangement`, `settings.theme`; a copy without it reads as `system`) · **`wb`** `theme system|light|dark|e-ink` through `wb do` · **proven by** `ui/unit/lines.test.ts`, `ui/unit/keep.test.ts`, `ui/unit/theme.test.ts`, `ui/tests/frame-do.spec.ts`, `ui/tests/frame-theme.spec.ts` · the theme lines built in S9; that nothing moves, reflows or loses its spot, with every box, spot and node unchanged across the themes, built in S10
 
 ### Seams the shell's tests cross
 
