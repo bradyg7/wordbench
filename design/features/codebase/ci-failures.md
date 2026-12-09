@@ -33,7 +33,8 @@ for every change: a pull request of Rust comments ran all the browser tests.
    release still run everything.
 7. **Q7. The phone tests leave pull-request runs.** The phone is deferred, the desktop first (principles, conflict 22).
    `webkit-phone` runs only in the weekly job until the new shell deletes the old window; phone tests return with the
-   phone's form.
+   phone's form. (2026-12-07, the person: desktop first, so `webkit-phone` now runs nowhere, the weekly job included;
+   it exists only with `WB_PHONE=1`.)
 8. **Q8. Two tickets**, each its own `fix/` branch and pull request.
 
 The person also asked to drop the Edge tests. They stay: the Windows app's window is drawn by WebView2, Edge's engine,

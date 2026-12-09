@@ -1,6 +1,6 @@
 # The weekly flake job (design/features/codebase/ci-failures.md, Q2). Once a week, and on request, it runs the whole
-# browser suite N times over (Playwright --repeat-each=N, no retries) in each browser project, the @flaky tests and the
-# phone tests included, and lists each test that failed with "failed K of N". A test that fails once is noted; one that
+# browser suite N times over (Playwright --repeat-each=N, no retries) in each desktop browser project, the @flaky tests
+# included (not the phone, while the desktop comes first), and lists each test that failed with "failed K of N". A test that fails once is noted; one that
 # fails again and again is fixed or quarantined (@flaky).
 #
 # It blocks nothing: no pull request or push starts it, it is not a required check, and the test step has
@@ -8,7 +8,7 @@
 # project, from scripts/flake-summary.mjs), in the `weekly-flakes-*-summary` artifacts (summary.md and Playwright's JSON
 # report) and, for each failed repeat, in the `weekly-flakes-*-traces` artifacts (trace.zip and screenshot).
 #
-# By hand: `gh workflow run weekly-flakes.yml -f n=10` (n is the repeat count, 5 if left out). A schedule only runs from
+# By hand: `gh workflow run weekly-flakes.yml -f n=10` (n is the repeat count, 3 if left out). A schedule only runs from
 # the default branch, so the weekly run starts once this file is on main; `gh workflow run weekly-flakes.yml --ref <branch>`
 # runs a branch's copy.
 #
@@ -26,7 +26,7 @@ on:
       n:
         description: 'How many times each test runs (Playwright --repeat-each)'
         required: false
-        default: '5'
+        default: '3'
         type: string
 
 # one weekly run at a time; a second never cancels the first (it holds a week's evidence)
@@ -43,13 +43,14 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        project: [webkit-desktop, chromium-editor, webkit-phone]
+        # no webkit-phone while the desktop comes first (the person, 2026-12-07, how-work-is-done.md "Desktop first")
+        project: [webkit-desktop, chromium-editor]
     runs-on: windows-latest
     # 360 is GitHub's longest. The browser step stops itself at 270 minutes (--global-timeout below), which leaves the
     # rest for set-up, the summary and the uploads
     timeout-minutes: 360
     env:
-      N: ${{ inputs.n || '5' }}
+      N: ${{ inputs.n || '3' }}
       PROJECT: ${{ matrix.project }}
       CARGO_PROFILE_DEV_DEBUG: "0"
       WB_BIBLE_DB: ${{ github.workspace }}/datasets/workbench.db

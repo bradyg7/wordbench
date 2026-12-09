@@ -4,7 +4,8 @@ Each feature of the app is designed in its own folder here: grilled with the per
 down as *what must be true* ([how work is done](../../docs/agents/how-work-is-done.md#designing-a-feature)). A folder is
 written so that a person or an AI can build the feature from it without the conversation that made it.
 
-**No folder is accepted today** (the person, 2026-11-24). Every folder is up for redesign through that process, in the
+**Only the [frame](frame/README.md) is accepted** (the person, 2026-12-04). Every other folder is up for redesign
+(2026-11-24) through that process, in the
 order set by mapping the whole app ([the turnaround](../../docs/turnaround.md), step 4); the State column below is what each was before. Drawn boards, sheets, review decks
 and interaction tables are retired and stay only as history.
 
@@ -61,7 +62,7 @@ not made a toggle.
 
 ```
 design/features/<feature>/
-  README.md     decisions (dated), what the person said at play, what must be true, tickets
+  README.md     decisions (dated), what the person said at play, what must be true, ticket list
   prototype/    the throwaway prototype the person plays
 ```
 

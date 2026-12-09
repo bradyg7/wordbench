@@ -1,12 +1,10 @@
 # The frame: how things share the window
 
-**State:** **accepted** (the person, 2026-12-04, after play 5 and rounds 7–8); decided as map issue #63's answer
-(2026-12-02). Its *what must be true* items (F1–F27) are drafted and the shell's tickets (S1–S10) agreed (the person,
-2026-12-05); building waits for the person's word · **Prototype:** run `node design/features/frame/prototype/data.mjs` once (with `WB_STUDY_DIR` set to an empty
-scratch folder and `WB_BIBLE_DB` to the database; it writes `data.js`, which is generated and not kept in git), then
+**State:** **accepted** (the person, 2026-12-04); building on `feature/frame`. The shell is hidden until the Bible
+app moves in (Q54) · **Prototype:** run `node design/features/frame/prototype/data.mjs` once (with `WB_STUDY_DIR` set to an
+empty scratch folder and `WB_BIBLE_DB` to the database; it writes `data.js`, which is generated and not kept in git), then
 open `prototype/index.html` in a browser (prototype 2: a grid of panes built by dragging); `prototype/shapes.html` is
-prototype 1 (three shapes) · Nothing here is built yet. · **Map issue:**
-[#63](https://github.com/bradyg7/wordbench/issues/63)
+prototype 1 (three shapes) · **Map issue:** [#63](https://github.com/bradyg7/wordbench/issues/63)
 
 How the things Wordbench shows share the window: where the Bible text sits, where a rabbit trail opens, how the apps
 are reached, and how the person gets back to the exact spot. The four core activities (read and annotate, follow a
@@ -184,6 +182,37 @@ Written as the grilling answers them, newest last.
   the command bar is designed (X-6).
 - **Themes by command too (Q56):** `theme <name>`, `theme dark`, `theme light`.
 
+### Lasting choices from the tickets (S1–S10)
+
+Each ticket's full build calls are in its closed issue, and a code comment citing "S3 build calls" means these:
+S1 [#83](https://github.com/bradyg7/wordbench/issues/83), S2 [#84](https://github.com/bradyg7/wordbench/issues/84), S3 [#85](https://github.com/bradyg7/wordbench/issues/85), S4 [#86](https://github.com/bradyg7/wordbench/issues/86), S5 [#87](https://github.com/bradyg7/wordbench/issues/87), S6 [#88](https://github.com/bradyg7/wordbench/issues/88), S7 [#89](https://github.com/bradyg7/wordbench/issues/89), S8 [#90](https://github.com/bradyg7/wordbench/issues/90), S9 [#91](https://github.com/bradyg7/wordbench/issues/91), S10 [#92](https://github.com/bradyg7/wordbench/issues/92).
+
+- **The shell is its own page** (S1, Q54): `ui/shell.html`, code in `ui/src/shell/`, not in the build's inputs.
+- **Drags are pointer events** (S3), never the browser's drag and drop.
+- **The smallest pane** is 170 × 120 px (S3).
+- **The layouts** are named halves, thirds, wide, stack and quarters (S4).
+- **`pane close` never asks** (S6; the person agreed, 2026-12-07).
+- **The arrangement** is kept in the window's `localStorage` (key `wb.shell.arrangement`, JSON `version: 1`), never in
+  the study folder; a copy that cannot be read is set aside, a tab whose app is gone is dropped, and full screen is not
+  kept (S8).
+- **The frame's keys** (S9): Ctrl+Tab and Ctrl+Shift+Tab, Ctrl+Shift+PgUp and PgDn, Ctrl+W, F6 and Shift+F6, and
+  Alt+Left and Alt+Right for back and forward, which also have the lines `tab back` and `tab forward`.
+- **The shell's themes by command** (S9) are `system`, `light`, `dark` and `e-ink` until the look's design adds its own;
+  the choice is kept with the arrangement.
+- **The scroll thumb is our own and draggable** (S10): drawn over a pane's right padding, 5 px wide (7 px at the edge), with no
+  native bar and no track; the mouse, a pen or a finger drags it. Only tabs have one.
+- **Touch specs run in chromium-editor** (S10), at desktop width, with real touch events through the devtools protocol
+  (`Input.dispatchTouchEvent`); WebKit's test browser can only tap, so they skip there. Every `touch-action` line has a spec
+  that goes red without it.
+- **The strip's side and whether it is hidden are kept with the arrangement** (S10, `settings.stripSide`,
+  `settings.stripHidden`) and set by the `strip left|right|top|bottom|hide|show` lines until the Settings app moves in.
+
+### One pull request for the frame (the person, 2026-12-05)
+
+- No pull request per ticket. Each ticket is built, reviewed (`/code-review`, then the `reviewer` agent) and pushed on
+  `feature/frame` (the quick checks run on every push); one pull request to `main` opens after S10, with the frame's
+  end checks (`measure/frame.mjs`, the 20-run proof on GitHub, the desktop check), and merges on the person's yes.
+
 ## The answer (map issue #63, 2026-12-02)
 
 How things share the window, as the person played it in prototype 2:
@@ -317,14 +346,14 @@ are proven first with the shell's test app and again when the Bible app moves in
 > **You see after:** [reader and entry beside]: the word's entry in a new pane right of the reader; the text is not
 > replaced and keeps its spot
 > **You feel:** Instant; Steady (the reader does not redraw)
-> — *for the builder:* **on disk** · **`wb`** · **proven by**
+> — *for the builder:* **on disk** nothing in S1; the arrangement is kept in S8 · **`wb`** `window` (S9) prints the arrangement a word makes; opening a word is the app's own click · **proven by** `ui/unit/workspace.test.ts`, `ui/tests/frame-skeleton.spec.ts`, `ui/unit/lines.test.ts` · built in S1
 
 **F2. Open another word**
 > **You see before:** [reader and entry beside]
 > **You do:** click another word, or the same word again
 > **You see after:** [pane of several tabs]: a new tab in the pane beside, in front; the earlier entries stay
 > **You feel:** Instant; Steady
-> — *for the builder:* **on disk** · **`wb`** · **proven by**
+> — *for the builder:* **on disk** nothing in S1; the arrangement is kept in S8 · **`wb`** `window` (S9) prints the pane and its tabs; opening a word is the app's own click · **proven by** `ui/unit/workspace.test.ts`, `ui/unit/lines.test.ts` · built in S1
 
 **F3. Follow a link inside an entry or a page**
 > **You see before:** [pane of several tabs], a page or entry in front
@@ -332,7 +361,7 @@ are proven first with the shell's test app and again when the Bible app moves in
 > **You see after:** a new tab in the same pane, just after the one it came from, in front, with ↖ pointing back
 > (a setting makes links open in place or beside instead)
 > **You feel:** Clear (↖ shows where it came from)
-> — *for the builder:* **on disk** · **`wb`** · **proven by**
+> — *for the builder:* **on disk** nothing in S1; the arrangement is kept in S8 · **`wb`** none; opening a link is the app's own click, and `window` (S9) prints the pane's tabs · **proven by** `ui/unit/workspace.test.ts`, `ui/tests/frame-skeleton.spec.ts`, `ui/unit/lines.test.ts` · built in S1
 
 **F4. Go somewhere in place, and come back**
 > **You see before:** any tab
@@ -340,7 +369,7 @@ are proven first with the shell's test app and again when the Bible app moves in
 > **You see after:** the same tab shows the new place; ← returns to the exact spot it left (scroll included); →
 > goes forward again
 > **You feel:** Steady (the spot is exact)
-> — *for the builder:* **on disk** · **`wb`** · **proven by**
+> — *for the builder:* **on disk** nothing in S2; a tab's steps are kept with the arrangement in S8 · **`wb`** `tab back`, `tab forward` (S9), the keys Alt+Left and Alt+Right · **proven by** `ui/unit/workspace.test.ts`, `ui/tests/frame-steps.spec.ts`, `ui/unit/lines.test.ts`, `ui/unit/keys.test.ts`, `ui/tests/frame-keys.spec.ts` · built in S2
 
 **F5. Ask where to open**
 > **You see before:** any tab with a link or word
@@ -348,7 +377,7 @@ are proven first with the shell's test app and again when the Bible app moves in
 > **You see after:** a small menu inside the pane, each choice an icon and one to three words: New tab, Here, Beside,
 > New pane (New reader, for a verse); in [small pane], icons only, named on hover
 > **You feel:** Clear; Familiar
-> — *for the builder:* **on disk** · **`wb`** · **proven by**
+> — *for the builder:* **on disk** nothing in S2 · **`wb`** none in S2; the menu is a pointer's choice and Q55's list has no line for it · **proven by** `ui/unit/menuplan.test.ts`, `ui/unit/workspace.test.ts`, `ui/tests/frame-steps.spec.ts` · built in S2
 
 **F6. Open an app from the strip**
 > **You see before:** any grid
@@ -356,7 +385,7 @@ are proven first with the shell's test app and again when the Bible app moves in
 > **You see after:** that app's tab comes to the front where it is, or opens beside the focused pane if none is open;
 > a right-click's "New one" always opens another
 > **You feel:** Instant
-> — *for the builder:* **on disk** · **`wb`** · **proven by**
+> — *for the builder:* **on disk** nothing in S1; the arrangement is kept in S8 · **`wb`** none: opening an app gets no line until the command bar (X-6); `window` (S9) prints the result · **proven by** `ui/unit/workspace.test.ts`, `ui/tests/frame-skeleton.spec.ts`, `ui/unit/lines.test.ts` · built in S1
 
 ### Arranging
 
@@ -366,7 +395,7 @@ are proven first with the shell's test app and again when the Bible app moves in
 > **You see after:** while dragging, the pane is only its name under the pointer and the others make room live, with
 > no outline; dropped, it fills the space that opened; text reflows once, not on every frame
 > **You feel:** Instant (the space follows the pointer); Steady (no ghost of the old text)
-> — *for the builder:* **on disk** · **`wb`** · **proven by**
+> — *for the builder:* **on disk** nothing in S3; the arrangement is kept in S8 · **`wb`** `move left|right|top|bottom` and `window` (S9); Send to (S4, its places by the arrows in S9) moves without dragging · **proven by** `ui/unit/workspace.test.ts`, `ui/unit/drop.test.ts`, `ui/tests/frame-drag.spec.ts`, `ui/unit/lines.test.ts` · built in S3
 
 **F8. Drop where a split will not fit**
 > **You see before:** [small pane]
@@ -374,7 +403,7 @@ are proven first with the shell's test app and again when the Bible app moves in
 > **You see after:** the edge offers no split; the pane's row shows a space among its chips, and the drop joins its
 > tabs there. No message, no refusal
 > **You feel:** Clear
-> — *for the builder:* **on disk** · **`wb`** · **proven by**
+> — *for the builder:* **on disk** nothing in S3; the arrangement is kept in S8 · **`wb`** `move left|right|top|bottom` and `window` (S9); Send to (S4, its places by the arrows in S9) moves without dragging · **proven by** `ui/unit/workspace.test.ts`, `ui/tests/frame-drag.spec.ts`, `ui/unit/lines.test.ts` · built in S3
 
 **F9. Pick a layout**
 > **You see before:** [several panes]
@@ -382,7 +411,7 @@ are proven first with the shell's test app and again when the Bible app moves in
 > **You see after:** the layouts (halves, thirds, wide, a wide one with two stacked, quarters) show; the box under the
 > pointer lights; the pane lands in that box and the others fill the rest in their order
 > **You feel:** Clear (the box lit is the box it lands in)
-> — *for the builder:* **on disk** · **`wb`** · **proven by**
+> — *for the builder:* **on disk** nothing in S4; the arrangement is kept in S8 · **`wb`** `layout <name> [box]` (S9) · **proven by** `ui/unit/workspace.test.ts`, `ui/unit/drop.test.ts`, `ui/unit/layoutpicture.test.ts`, `ui/tests/frame-layouts.spec.ts`, `ui/unit/lines.test.ts` · built in S4
 
 **F10. Move one tab to another pane**
 > **You see before:** [pane of several tabs] and another pane
@@ -390,7 +419,7 @@ are proven first with the shell's test app and again when the Bible app moves in
 > **You see after:** on an edge it becomes a pane of its own; on the body it joins at the end; on the row it joins
 > between the chips the pointer was between
 > **You feel:** Instant
-> — *for the builder:* **on disk** · **`wb`** · **proven by**
+> — *for the builder:* **on disk** nothing in S3; the arrangement is kept in S8 · **`wb`** `move left|right|top|bottom` and `window` (S9); Send to (S4, its places by the arrows in S9) moves without dragging · **proven by** `ui/unit/workspace.test.ts`, `ui/unit/drop.test.ts`, `ui/tests/frame-drag.spec.ts`, `ui/unit/lines.test.ts` · built in S3
 
 **F11. Reorder tabs in a row**
 > **You see before:** [pane of several tabs]
@@ -398,7 +427,7 @@ are proven first with the shell's test app and again when the Bible app moves in
 > **You see after:** the chip stays on the bar and follows the pointer; the others slide aside; let go, it keeps its
 > new place and is in front. Nothing else in the pane moves; no text is selected
 > **You feel:** Instant; Familiar (as a browser's tabs)
-> — *for the builder:* **on disk** · **`wb`** · **proven by**
+> — *for the builder:* **on disk** nothing in S5; the order is kept in S8 · **`wb`** `tab left|right` (S9); Ctrl+Shift+PgUp/PgDn (F25) move a tab without dragging · **proven by** `ui/unit/reorder.test.ts`, `ui/unit/workspace.test.ts`, `ui/unit/drop.test.ts`, `ui/tests/frame-tabs.spec.ts`, `ui/tests/frame-drag.spec.ts`, `ui/unit/lines.test.ts`, `ui/tests/frame-keys.spec.ts` · built in S5
 
 **F12. See and pick every tab**
 > **You see before:** [crowded row]
@@ -406,14 +435,14 @@ are proven first with the shell's test app and again when the Bible app moves in
 > **You see after:** the list opens inside the pane under its row, as wide as the pane; a pick brings that tab to the
 > front and closes the list; a drag reorders, or moves the tab as F10
 > **You feel:** Clear (no tab seems lost)
-> — *for the builder:* **on disk** · **`wb`** · **proven by**
+> — *for the builder:* **on disk** nothing in S5; the order is kept in S8 · **`wb`** `tab left|right` (S9, F25); the list's keys are the window's own · **proven by** `ui/unit/listplan.test.ts`, `ui/unit/reorder.test.ts`, `ui/unit/crowd.test.ts`, `ui/unit/workspace.test.ts`, `ui/tests/frame-tabs.spec.ts`, `ui/unit/lines.test.ts` · built in S5
 
 **F13. Resize panes**
 > **You see before:** [several panes]
 > **You do:** drag the hairline between two panes
 > **You see after:** the grab strip lights on hover; the panes resize with the pointer, never below the smallest size
 > **You feel:** Instant; Steady (no reflow lag)
-> — *for the builder:* **on disk** · **`wb`** · **proven by**
+> — *for the builder:* **on disk** nothing in S3; the arrangement is kept in S8 · **`wb`** `move left|right|top|bottom` and `window` (S9); Send to (S4, its places by the arrows in S9) moves without dragging · **proven by** `ui/unit/workspace.test.ts`, `ui/tests/frame-drag.spec.ts`, `ui/unit/lines.test.ts` · built in S3
 
 **F14. Send a pane somewhere without dragging**
 > **You see before:** [several panes]
@@ -421,7 +450,7 @@ are proven first with the shell's test app and again when the Bible app moves in
 > **You see after:** a picture of the person's own grid, every pane's edges and middle clickable, named on hover; the
 > pane moves there as if dragged
 > **You feel:** Clear
-> — *for the builder:* **on disk** · **`wb`** · **proven by**
+> — *for the builder:* **on disk** nothing in S4; the arrangement is kept in S8 · **`wb`** `move` and `layout` (S9); Send to's places take the arrows, Home, End, Enter and Space (F25) · **proven by** `ui/unit/sendplan.test.ts`, `ui/unit/workspace.test.ts`, `ui/tests/frame-layouts.spec.ts`, `ui/unit/lines.test.ts`, `ui/tests/frame-keys.spec.ts` · built in S4
 
 **F15. Full screen, and back**
 > **You see before:** [several panes]
@@ -429,7 +458,7 @@ are proven first with the shell's test app and again when the Bible app moves in
 > **You see after:** [full screen]: that tab fills the window; Esc puts everything back exactly; an app clicked ends
 > full screen first, then opens as F6
 > **You feel:** Steady (back exactly as it was)
-> — *for the builder:* **on disk** · **`wb`** · **proven by**
+> — *for the builder:* **on disk** none in S6 but the "Don't ask again" setting in memory (S8 keeps it) · **`wb`** `full`, `full off` (S9) · **proven by** `ui/unit/workspace.test.ts`, `ui/tests/frame-full.spec.ts`, `ui/unit/lines.test.ts` · built in S6
 
 ### Closing and the trail
 
@@ -439,7 +468,7 @@ are proven first with the shell's test app and again when the Bible app moves in
 > **You see after:** the tab is gone and the others are not redrawn; Ctrl+Shift+T reopens it where it was, at its spot,
 > with its ← → steps
 > **You feel:** Forgiving
-> — *for the builder:* **on disk** · **`wb`** · **proven by**
+> — *for the builder:* **on disk** nothing in S1; the arrangement is kept in S8 · **`wb`** `tab close` and `tab reopen` (S9), Ctrl+W (F25) · **proven by** `ui/unit/workspace.test.ts`, `ui/tests/frame-skeleton.spec.ts`, `ui/unit/lines.test.ts`, `ui/tests/frame-keys.spec.ts` · built in S1
 
 **F17. Close a pane of several tabs**
 > **You see before:** [pane of several tabs]
@@ -447,7 +476,7 @@ are proven first with the shell's test app and again when the Bible app moves in
 > **You see after:** "Close all?" inside the pane, with "Don't ask again"; yes closes them all (each one reopenable).
 > The last reader cannot be closed: its ✕ is not shown
 > **You feel:** Forgiving
-> — *for the builder:* **on disk** · **`wb`** · **proven by**
+> — *for the builder:* **on disk** none in S6 but the "Don't ask again" setting in memory (S8 keeps it) · **`wb`** `pane close` (S9: the focused pane, never asking) · **proven by** `ui/unit/rowplan.test.ts`, `ui/unit/closeplan.test.ts`, `ui/unit/workspace.test.ts`, `ui/tests/frame-full.spec.ts`, `ui/unit/lines.test.ts` · built in S6
 
 **F18. Reopen from the trail's list**
 > **You see before:** [trail list open]
@@ -455,7 +484,7 @@ are proven first with the shell's test app and again when the Bible app moves in
 > **You see after:** a click reopens it where it was; Send to's picture opens beside the list, level with the entry,
 > and the list stays until a place is picked; a drag fades the list and drops as F10
 > **You feel:** Clear
-> — *for the builder:* **on disk** · **`wb`** · **proven by**
+> — *for the builder:* **on disk** none in S7; the closed list is kept with the arrangement in S8 · **`wb`** `tab reopen` (S9) takes the newest entry (Q55 has no line for a given one) · **proven by** `ui/unit/workspace.test.ts`, `ui/unit/sendbeside.test.ts`, `ui/tests/frame-trail.spec.ts`, `ui/unit/lines.test.ts` · built in S7
 
 **F19. Open the trail as a tab**
 > **You see before:** [trail list open]
@@ -463,7 +492,7 @@ are proven first with the shell's test app and again when the Bible app moves in
 > **You see after:** the trail opens as a tab in the focused pane, listing what was closed, newest first; it acts as
 > F18's list
 > **You feel:** checked at play
-> — *for the builder:* **on disk** · **`wb`** · **proven by**
+> — *for the builder:* **on disk** none in S7; a trail tab is kept with the arrangement in S8 like any tab · **`wb`** `tab reopen` (S9) takes the newest entry · **proven by** `ui/unit/workspace.test.ts`, `ui/tests/frame-trail.spec.ts`, `ui/unit/lines.test.ts` · built in S7
 
 ### Everywhere
 
@@ -472,7 +501,7 @@ are proven first with the shell's test app and again when the Bible app moves in
 > **You do:** drag an item (no grip) into the grid
 > **You see after:** it opens there as a new tab, as F10; a click still goes there in place (F4)
 > **You feel:** Familiar
-> — *for the builder:* **on disk** · **`wb`** · **proven by**
+> — *for the builder:* **on disk** none · **`wb`** none · **proven by** `ui/unit/workspace.test.ts`, `ui/tests/frame-trail.spec.ts` · built in S7
 
 **F21. Scroll a tab**
 > **You see before:** a tab longer than its pane
@@ -480,14 +509,14 @@ are proven first with the shell's test app and again when the Bible app moves in
 > **You see after:** a thin thumb shows only while scrolling or at the right edge, on the pane's own space; no old
 > scroll bar anywhere
 > **You feel:** checked at play
-> — *for the builder:* **on disk** · **`wb`** · **proven by**
+> — *for the builder:* **on disk** nothing; the thumb is drawn, never kept · **`wb`** nothing · **proven by** `ui/unit/thumbplan.test.ts`, `ui/tests/frame-thumb.spec.ts`, `ui/tests/frame-touch.spec.ts` · built in S10
 
 **F22. Switch tabs**
 > **You see before:** [pane of several tabs]
 > **You do:** click another chip
 > **You see after:** that tab is in front at its own spot, at once
 > **You feel:** Instant (no lag switching, the person's play 3)
-> — *for the builder:* **on disk** · **`wb`** · **proven by**
+> — *for the builder:* **on disk** nothing in S1; the arrangement is kept in S8 · **`wb`** `tab next`, `tab prev`, `tab left`, `tab right` (S9), the keys of F25 · **proven by** `ui/unit/workspace.test.ts`, `ui/tests/frame-skeleton.spec.ts`, `ui/unit/lines.test.ts`, `ui/tests/frame-keys.spec.ts` · built in S1
 
 **F23. Leave and come back**
 > **You see before:** any grid
@@ -495,14 +524,14 @@ are proven first with the shell's test app and again when the Bible app moves in
 > **You see after:** exactly as left: the grid, each pane's tabs and order, which is in front, each tab's spot and its
 > ← → steps
 > **You feel:** Steady
-> — *for the builder:* **on disk** · **`wb`** · **proven by**
+> — *for the builder:* **on disk** the one key `wb.shell.arrangement` in the window's own storage (`localStorage`), JSON `version: 1`; never the study folder · **`wb`** `window` (S9) prints the arrangement · **proven by** `ui/unit/keep.test.ts`, `ui/tests/frame-keep.spec.ts`, `ui/tests/frame-full.spec.ts`, `ui/unit/lines.test.ts` · built in S8
 
 **F24. Drag with touch**
 > **You see before:** [several panes], on a touch screen
 > **You do:** F7, F9, F10, F11 and F13 with a finger
 > **You see after:** each as with the mouse
 > **You feel:** Familiar (touch as good as the mouse)
-> — *for the builder:* **on disk** · **`wb`** · **proven by**
+> — *for the builder:* **on disk** nothing · **`wb`** nothing · **proven by** `ui/tests/frame-touch.spec.ts` (chromium-editor only, real touch events by the devtools protocol, desktop width) · built in S10
 
 **F25. Everything by keyboard**
 > **You see before:** [several panes], [pane of several tabs]
@@ -510,21 +539,21 @@ are proven first with the shell's test app and again when the Bible app moves in
 > **You see after:** the next or last tab in front; the tab moved one place; the tab closed (reopenable); the focus in
 > the next pane, plainly shown; the pane moved to the place picked
 > **You feel:** Familiar; Readable (the focus always visible)
-> — *for the builder:* **on disk** · **`wb`** · **proven by**
+> — *for the builder:* **on disk** nothing new; the arrangement is kept as in S8 · **`wb`** `wb do` with `tab next|prev|left|right|back|forward|close|reopen`, `pane next|prev|close`, `move left|right|top|bottom`, `layout <name> [box]`, `full`, `full off`, `window`; the lines reach the shell only inside the desktop app, and the shell is hidden (Q54) · **proven by** `ui/unit/keys.test.ts`, `ui/unit/lines.test.ts`, `ui/unit/sendplan.test.ts`, `ui/tests/frame-keys.spec.ts`, `ui/tests/frame-do.spec.ts` · built in S9
 
 **F26. Move or hide the strip**
 > **You see before:** any grid, the strip on the left
 > **You do:** drag the strip to the right, top or bottom edge; or hide it in Settings
 > **You see after:** the strip on that edge with its own space, never over the text; hidden, the panes take its space
 > **You feel:** Steady
-> — *for the builder:* **on disk** · **`wb`** · **proven by**
+> — *for the builder:* **on disk** the strip's side and whether it is hidden, with the arrangement (`wb.shell.arrangement`, `settings.stripSide`, `settings.stripHidden`; a copy without them reads as left and shown) · **`wb`** `strip left|right|top|bottom|hide|show` through `wb do`, and `window` prints the strip; hiding it in Settings is by `strip hide` until the Settings app moves in · **proven by** `ui/unit/stripplan.test.ts`, `ui/unit/lines.test.ts`, `ui/unit/keep.test.ts`, `ui/unit/closeplan.test.ts`, `ui/tests/frame-strip.spec.ts`, `ui/tests/frame-touch.spec.ts` · built in S10
 
 **F27. Change the theme**
 > **You see before:** [several panes]
 > **You do:** pick another theme (light or dark)
 > **You see after:** every pane, the strip and the chips recoloured at once; nothing moves, reflows or loses its spot
 > **You feel:** Steady
-> — *for the builder:* **on disk** · **`wb`** · **proven by**
+> — *for the builder:* **on disk** the theme, with the arrangement (`wb.shell.arrangement`, `settings.theme`; a copy without it reads as `system`) · **`wb`** `theme system|light|dark|e-ink` through `wb do` · **proven by** `ui/unit/lines.test.ts`, `ui/unit/keep.test.ts`, `ui/unit/theme.test.ts`, `ui/tests/frame-do.spec.ts`, `ui/tests/frame-theme.spec.ts` · the theme lines built in S9; that nothing moves, reflows or loses its spot, with every box, spot and node unchanged across the themes, built in S10
 
 ### Seams the shell's tests cross
 
@@ -543,29 +572,19 @@ In [`/codebase-design`](../../../docs/agents/how-work-is-done.md#the-main-flow)'
 - **Keeping the arrangement** (a real seam, two adapters): save and load the workspace. Adapters: the real store and
   an in-memory one for tests.
 - **The window** (the screen): draws the workspace, redrawing only what changed. Proven through the window by
-  Playwright specs (Chromium and `msedge`), and by `measure/` for Instant (under 0.1 s with the CPU slowed 4×), no
-  redraw of the panes not touched, and text that reflows once per move.
+  Playwright specs (Chromium and `msedge`), including no redraw of the panes not touched and text that reflows once
+  per move; and, once for the whole frame after S10, by `measure/frame.mjs` for Instant (under 0.1 s with the CPU
+  slowed 4×) (the person, 2026-12-05).
 
 ## Tickets
 
-**Agreed by the person (2026-12-05), as drafted; not to be started until the person says so.** Tracer bullets: each one ends in something that runs in the new
-window and is tested on its own; built one at a time on `feature/frame` in Main, in this order. A ticket is done when
-every item it names passes on synthetic scratch data at desktop and phone widths, through the seams above: unit tests
-at the workspace and drop seams (`ui/unit`), Playwright specs through the window (Chromium and `msedge`), and
-`measure/` for Instant and for panes not touched never redrawing. The shell stays hidden (Q54) through all of them.
+No open tickets. One pull request for the frame, with the end checks, opened when the person says.
 
-| Ticket | Items | What | Blocked by | What proves it | State |
-|---|---|---|---|---|---|
-| S1 | F1, F2, F3, F6, F16, F22 | The skeleton: the workspace module, the window drawing it, the strip, the tab-content seam with the shell's test app; open beside, a new tab, a link as a tab, switching chips, closing and Ctrl+Shift+T | none | Unit tests on the workspace (open, close, reopen where it was); a spec that opens, switches and closes; `measure/` shows the panes not touched never redraw and a click answers under 0.1 s | |
-| S2 | F4, F5 | Going in place with ← → to the exact spot, ↖ back to where a tab came from; the right-click menu inside its pane, icons only in [small pane] | S1 | Unit tests on each tab's steps; a spec on ← → keeping the scroll spot and the menu staying inside a small pane | |
-| S3 | F7, F8, F10, F13 | Dragging: the drop-finding module, a pane by its grip, a tab off its row, the space opening live with no outline, the join when a split will not fit, hairlines and resizing that reflows once on letting go | S1 | Unit tests on finding the drop and on the smallest size; specs driving real pointer drags (`measure/real-drag.mjs`); a check that text reflows once per move | |
-| S4 | F9, F14 | Layouts at the window's top edge, the box under the pointer as the place; Send to's picture of the grid | S3 | Unit tests on each layout and box; specs on picking a box and on Send to | |
-| S5 | F11, F12 | Tabs as chips: reorder along the row as a browser does, the count and the tab list inside the pane, reordering in the list | S3 | A spec on reordering (no selection, nothing else moving) and on the list staying inside its pane | |
-| S6 | F15, F17 | Full screen and back exactly; an app click ends it first; "Close all?" inside the pane, with its setting; the last reader kept | S1 | Unit tests on full screen and closing; a spec on Esc restoring the grid exactly | |
-| S7 | F18, F19, F20 | The trail's list: reopen where it was, Send to beside the list, entries and any list's items dragged into the grid; the trail as a tab | S3, S4 | A spec on each way to reopen; one list item dragged in from the test app | |
-| S8 | F23 | Keeping the arrangement, per computer, in the app's settings: the real store and an in-memory one | S1 | Unit tests through the in-memory store; a spec that closes and reopens the window exactly as left | |
-| S9 | F25, F27 (`theme` lines) | Everything by keyboard; the frame's command lines through `wb do` and the `window` print (Q55, Q56) | S4, S5, S6 | Unit tests on each line at the workspace seam; one spec that `wb do` reaches the shell; specs driving the keys | |
-| S10 | F21, F24, F26, F27 | The thin scroll thumb, touch as the mouse, moving and hiding the strip, switching themes with nothing moving | S3, S5 | Specs with touch, at phone width, and on a theme switch causing no layout shift | |
+Done: S1 skeleton [#83](https://github.com/bradyg7/wordbench/issues/83) (12-05), S2 back and forward [#84](https://github.com/bradyg7/wordbench/issues/84) (12-05), S3 dragging [#85](https://github.com/bradyg7/wordbench/issues/85) (12-05),
+S4 layouts and Send to [#86](https://github.com/bradyg7/wordbench/issues/86) (12-06), S5 tabs [#87](https://github.com/bradyg7/wordbench/issues/87) (12-06), S6 full screen and closing [#88](https://github.com/bradyg7/wordbench/issues/88) (12-07),
+S7 trail [#89](https://github.com/bradyg7/wordbench/issues/89) (12-08), S8 keeping the arrangement [#90](https://github.com/bradyg7/wordbench/issues/90) (12-08),
+S9 keys and commands [#91](https://github.com/bradyg7/wordbench/issues/91) (12-08),
+S10 scroll thumb, touch, the strip and themes [#92](https://github.com/bradyg7/wordbench/issues/92) (12-09).
 
 Not the shell's tickets: the Bible app moving in (its own design first; it also proves F1–F3 and the reader's
 underlining, Q51, against the real reader) and the "Try the new window" setting that comes with it (Q54).

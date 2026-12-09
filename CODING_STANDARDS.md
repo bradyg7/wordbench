@@ -46,6 +46,10 @@ public surface, no `any`). A rule is added or changed with the person's go-ahead
 - **Tests go through the public surface**: the `wb` command, a wb-core function the app calls, or what the person sees
   in the window; not private helpers. A test that breaks when the inside is rearranged, with the behavior unchanged, is
   testing the wrong thing.
+- **A test states the design's numbers** (the S4 retro, 2026-12-07). A size, count, limit or name the design folder
+  gives is written in the test as a literal (`expect(size.width).toBe(320)`), not imported from the code under test
+  (`PICTURE_MAX`): a wrong constant in the code must fail the test, not move it along. *Check: the reviewer flags a
+  test that imports a constant from the module it tests and compares against it.*
 - **A rule is tested where it lives** (the person, 2026-12-03, `ci-failures.md` Q10). Rules are tested in Rust or in
   small TypeScript functions, with no browser. A browser test is only for a journey on the short named list (to start:
   writing a page without losing words, opening a verse, returning to the reader's place) or to check the screen is wired
@@ -53,11 +57,19 @@ public surface, no `any`). A rule is added or changed with the person's go-ahead
   tests: the old window's tests go with the old window, not rewritten. *Check: the reviewer flags a browser test that
   checks logic (a rule that belongs in Rust or a small TypeScript function), a browser test for a journey the feature's
   design folder does not name, and a removed feature whose tests are still there.*
-- **A new test is stable** (the person, 2026-12-03, `ci-failures.md` Q4). It passes 20 times in a row under load before
-  its ticket is done, and uses no forced clicks (`force: true`), fixed sleeps (`waitForTimeout`, a `setTimeout` wait), or
-  route stand-ins that read the page. *Check: the reviewer asks for the proof in the pull request or ticket (the
-  command and result of `npx playwright test <spec> --repeat-each=20` run under load) and greps the new tests for
-  `force: true`, `waitForTimeout`, `setTimeout` and a `page.route` handler that reads the page; any is a finding.*
+- **A new test is stable** (the person, 2026-12-03, `ci-failures.md` Q4; where it runs changed 2026-12-05). It uses no
+  forced clicks (`force: true`), fixed sleeps (`waitForTimeout`, a `setTimeout` wait), or route stand-ins that read the
+  page. While building, the builder runs a new browser test 3 times in a row on this PC, and the 20 runs in a row are
+  not run here. They run once per feature, on GitHub, before the feature's pull request merges: the weekly flake job run
+  by hand on the feature's branch, 20 times over, on the feature's new specs. A new test that fails there is fixed, or
+  tagged `@flaky` with a parking-lot row. *Check: the reviewer greps the new tests for `force: true`, `waitForTimeout`,
+  `setTimeout` and a `page.route` handler that reads the page; any is a finding. At the feature's pull request, the
+  reviewer asks for the link to that GitHub run and its "failed K of N" list.*
+- **Speed is checked once per feature, not per ticket** (the person, 2026-12-05). A ticket's tests prove what happens
+  (and that panes not touched are not redrawn), not how many milliseconds it takes. The timing budgets (`measure/`)
+  run once, at the end of the feature, and the person's own try of the running build is the real check of
+  "Instant". A ticket's data is never made smaller to pass a timing. *Check: the reviewer flags a ticket that gates on
+  a millisecond number, and any change to test data made only to pass a timing.*
 - **One word, one thing.** Names in code use the words of [the glossary](GLOSSARY.md); a new word is added there
   first.
 - **Messages are for the person.** An error the window shows says what happened and what to do, in plain words, never a

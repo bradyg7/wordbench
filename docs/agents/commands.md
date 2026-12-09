@@ -12,6 +12,8 @@ cargo test -p wb-core <name>                 # one Rust test (the whole workspac
 npm install && npm run tauri dev             # the app (from the repo root)
 npm run package                              # the buyer's ZIP (BUYER-README.md ships as README.md); npm run check:package checks it
 npx playwright test <spec> -g "<title>"      # one UI test in Playwright's WebKit (the whole suite runs in CI)
+npx stryker run --mutate <file>              # mutation testing: which changes to the file no unit test catches ([Survived])
+node scripts/proven-by.mjs                   # quick: every "proven by" name in a design folder is a test; no-import-listeners.mjs: no shell module listens to the document or window when it loads (each has an npm run test:... for its own test)
 npm run shots                                # on purpose only: re-takes the committed screenshots; `-- --desk` adds the real-app desk scripts (release build, instance lock); tests save pictures to test-results/shots
 node measure/desk.mjs                        # the desktop checked in the real app (its own instance and scratch copy)
 npm run measure                              # the speed budgets (after npx tauri build --no-bundle)
@@ -32,18 +34,23 @@ tests (Edge's `chromium-editor` and WebKit's `webkit-desktop`). Any other change
 configs, `package.json`, the lock files, `scripts/`, `datasets/`, a new folder) runs both, so nothing is silently
 untested; `docs/releases/` counts as Rust, because `wb-core`'s build reads it. A change to only docs, design, Markdown
 or the site runs nothing. If the file-choosing job itself fails, everything runs. Main and manual runs
-(`workflow_dispatch`) run every suite. The phone tests (`webkit-phone`) run only on a manual run (and the weekly job), never on a pull request or on main. A test tagged `@flaky` is a known flake: it runs in a
+(`workflow_dispatch`) run every suite. The phone tests (`webkit-phone`) run nowhere while the desktop comes first
+(the person, 2026-12-07; [desktop first](how-work-is-done.md#tickets)): `playwright.config.ts` defines that project only when `WB_PHONE=1`, which nothing sets, so no ticket, CI run or script reaches phone widths. A test tagged `@flaky` is a known flake: it runs in a
 last step of its own that is reported and never blocks a merge, and every blocking step skips it
 (`--grep-invert @flaky`). Tag a test with `test('name', { tag: '@flaky' }, ...)` and give it a parking-lot row; take
 the tag off only when the test is fixed and passes 20 times in a row under load. Nothing is ever retried until it
-passes. `scripts/ci-local.ps1` is the manual full run: it runs every suite, the phone tests included, with the
+passes. `scripts/ci-local.ps1` is the manual full run: it runs every suite (not the phone tests, while the desktop comes first), with the
 `@flaky` tests last and not blocking.
+
+**Waiting on a CI run:** start `gh run watch <run-id> --exit-status` with `run_in_background: true`; the harness wakes you
+when it ends, and `gh run view <run-id>` gives each job's result. A sleep or polling loop is refused by the no-wait hook
+(`scripts/hooks/no-wait.mjs`). The run's id is in `gh run list --branch <branch> --limit 1`.
 
 **The weekly flake job** (`.github/workflows/weekly-flakes.yml`, `ci-failures.md` Q2) is not part of any pull request or
 push and blocks nothing. It runs Sundays at 05:17 UTC (a schedule starts only from the default branch), and by hand with
-`gh workflow run weekly-flakes.yml` (`-f n=10` to repeat each test 10 times; 5 if left out; `--ref <branch>` runs a
+`gh workflow run weekly-flakes.yml` (`-f n=10` to repeat each test 10 times; 3 if left out; `--ref <branch>` runs a
 branch's copy). It runs the whole browser suite N times over with Playwright's `--repeat-each` and no retries, in
-`webkit-desktop`, `chromium-editor` and `webkit-phone`, the `@flaky` tests included, on Windows like `full`, one job per
+`webkit-desktop` and `chromium-editor` (not `webkit-phone`, while the desktop comes first), the `@flaky` tests included, on Windows like `full`, one job per
 project. The jobs stay green when tests fail. Read the result on the run's page on GitHub: each project's section of
 the summary lists every test that failed as "failed K of N", most failures first, or says "no failures". The same list
 (`summary.md`) and the JSON report are in the run's `weekly-flakes-<project>-summary` artifacts, and a trace and

@@ -21,7 +21,8 @@ has its own entry, a few words say how they differ. *In code:* the name in files
 
 ### Accepted
 A design folder the person has marked ready to build, after playing its prototype. Building starts only from an
-accepted folder. On 2026-11-24 the person took every folder back to *up for redesign*.
+accepted folder. On 2026-11-24 the person took every folder back to *up for redesign*; the
+frame has been accepted since (2026-12-04).
 
 ### `any`
 A TypeScript type that means "anything". The compiler stops checking a value typed `any`, and the unchecking spreads to
@@ -435,19 +436,23 @@ name), with a count that lists them all when they do not fit (the person, 2026-1
 A few *what must be true* items cut from a design, each buildable and testable on its own, built by one builder in one
 session and checked by one reviewer. Outside this project (Jira, help desks) "ticket" means any tracked item and is
 often the same thing as an **issue**; here it is narrower: a unit of building, never a decision. Matt Pocock's skills
-call a map's decisions "tickets"; in this project they are **issues** (the person, 2026-11-25). Where tickets are kept
-is decided on the map.
+call a map's decisions "tickets"; in this project they are **issues** (the person, 2026-11-25). A ticket is kept
+as a GitHub issue labelled `ticket`.
 
 ### Trash
 Where deleted things wait until it is emptied, so a delete can be turned back (the person, 2026-11-25).
 
 ### Trail
-Back and forward through where the person has been, and only that: what makes a rabbit trail rewarding instead of a
-way to get lost. Kept, and its clunky menu is redesigned (the person, 2026-11-18 and 2026-11-25). The trail and the
+Back and forward through where the person has been, including the tabs they closed: what makes a rabbit trail
+rewarding instead of a way to get lost. Closed tabs are reopened from the trail, through **the trail's list** (the Trail
+button in the strip, or the same list opened as a tab), newest first (Q27). Kept, and its clunky menu is redesigned (the person, 2026-11-18 and 2026-11-25). The trail and the
 app's history are **one record and one word** (the person, 2026-12-02, map issue #63): every step kept in order, shown
 in core as each open thing's back and forward and its "came from" link; the later scrubber, branches and map are "the
 whole trail", a larger way to look through the same record. *Avoid* "history" in the window; *avoid* "trail" for
-questions to follow up: those are **questions**. *In code:* `history/`, `history.rs`, `wb history`.
+questions to follow up: those are **questions**. One word in the window and in code alike (the person, 2026-12-08).
+*In code:* `ui/src/trail.ts`, `ui/src/shell/trail.ts`; the older names `history.rs`, `wb history` and
+`design/features/tab-history/` move to "trail" in a fix of their own after the frame merges. The study folder's
+`history/` keeps its name until a designed move of the person's files says otherwise.
 
 ## U
 

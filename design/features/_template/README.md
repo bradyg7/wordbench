@@ -33,9 +33,11 @@ the reviewer checks it. *Before* and *after* use [named states](../../../GLOSSAR
 
 ## Tickets
 
-| Ticket | Items | Branch | State |
-|---|---|---|---|
-| 1 | 1, 2 | `feature/<folder>` | |
+Each ticket is a GitHub issue labelled `ticket` ([what goes where](../../../docs/agents/issue-tracker.md)).
+
+Open tickets are GitHub issues: T1 (#…). One pull request on `feature/<folder>`.
+
+Done: none yet.
 
 ## Out of scope / later
 

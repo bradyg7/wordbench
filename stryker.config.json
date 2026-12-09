@@ -1,0 +1,30 @@
+{
+  "$schema": "./node_modules/@stryker-mutator/core/schema/stryker-schema.json",
+  "testRunner": "command",
+  "commandRunner": { "command": "npm run test:unit" },
+  "mutate": [
+    "ui/src/shell/crowd.ts:23-26",
+    "ui/src/shell/drop.ts",
+    "ui/src/shell/keys.ts",
+    "ui/src/shell/lines.ts",
+    "ui/src/shell/closeplan.ts",
+    "ui/src/shell/keep.ts",
+    "ui/src/shell/rowplan.ts",
+    "ui/src/shell/layoutpicture.ts",
+    "ui/src/shell/listplan.ts",
+    "ui/src/shell/menuplan.ts",
+    "ui/src/shell/reorder.ts",
+    "ui/src/shell/sendbeside.ts",
+    "ui/src/shell/sendplan.ts",
+    "ui/src/shell/stripplan.ts",
+    "ui/src/shell/thumbplan.ts",
+    "ui/src/shell/theme.ts",
+    "ui/src/shell/workspace.ts"
+  ],
+  "ignorePatterns": [".codegraph", ".claude", "target", "app", "crates", "data", "datasets", "design", "distribution", "docs", "licenses", "measure", "site", "spikes", "test-results", "tests", "ui/public", "reports"],
+  "coverageAnalysis": "off",
+  "reporters": ["clear-text", "progress-append-only"],
+  "tempDirName": ".stryker-tmp",
+  "concurrency": 4,
+  "timeoutMS": 20000
+}

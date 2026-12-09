@@ -4,7 +4,7 @@ Every general feature, button and command of the app has a planned design before
 2026-11-11; the rule is in `AGENTS.md`). This list is every area of the app and the folder that designs it.
 A new button or command gets a row here, and its folder, before it is built.
 
-**No folder is accepted today** (the person, 2026-11-24): every folder is up for redesign through grilling and a
+**Only the frame is accepted** (the person, 2026-12-04): every other folder is up for redesign through grilling and a
 prototype ([how work is done](../../docs/agents/how-work-is-done.md#designing-a-feature)). The State column is what
 each was before.
 
@@ -16,7 +16,7 @@ each was before.
 
 | Area | Buttons and parts | Design | State |
 |---|---|---|---|
-| The frame: how things share the window (the strip, panes and tabs, the grip, opening, send to, full screen, the trail's reopen, themes) | the grid of panes built by dragging; replaces the rail, top bar, minimize and identity's desks, bubbles and dock | [frame](frame/README.md) | accepted (2026-12-04); items F1–F27 drafted, tickets S1–S10 agreed (2026-12-05); building waits for the person |
+| The frame: how things share the window (the strip, panes and tabs, the grip, opening, send to, full screen, the trail's reopen, themes) | the grid of panes built by dragging; replaces the rail, top bar, minimize and identity's desks, bubbles and dock | [frame](frame/README.md) | accepted (2026-12-04); building on `feature/frame` (S1–S8 done) |
 | The codebase: clean up or rebuild (the core and `wb` kept, the window rebuilt, Rust kept) | a decision about code; nothing the person sees | [codebase](codebase/README.md) | decided as #69's answer (2026-12-02) |
 | What every panel looks like | a tab's top, the way back, buttons, text roles, foot | panels (no folder exists; the dead link is removed 2026-11-16) | accepted |
 | Panes, tabs, minimizing, full screen | tab strips, minimize, Full screen, Present | [minimize](minimize/README.md) | accepted (round 7; Present exploring) |

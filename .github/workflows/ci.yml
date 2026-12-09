@@ -11,7 +11,8 @@
 # Suites by changed files (design/features/codebase/ci-failures.md, Q1, Q6, Q7, Q9): the `changes` job decides, from
 # the files a branch or pull request changes, whether the Rust suites (cargo test, clippy) and the browser suites run;
 # main and manual runs run everything, and a failed `changes` job runs everything too. Browser tests tagged @flaky run
-# in a last step that never fails the job; the phone project runs only on a manual run (and the weekly job).
+# in a last step that never fails the job; the phone project runs nowhere while the desktop comes
+# first (the person, 2026-12-07; it exists only with WB_PHONE=1, playwright.config.ts).
 #
 # Study folder: nothing here sets WB_ALLOW_REAL_STUDY or builds a test with the `installed` feature (the folder guard,
 # ticket 1). Clippy's --all-features only compiles (it turns `installed` on to check that code); cargo test never
@@ -28,7 +29,7 @@ on:
   # blocks the merge forever. A docs-only pull request runs `changes` alone and `full` is skipped, which passes.
   pull_request:
     branches: [main, design/map]
-  # a manual run runs every suite, the phone tests too
+  # a manual run runs every suite (not the phone tests, while the desktop comes first)
   workflow_dispatch:
 
 # One group per event and branch: a newer push cancels the older push run, a newer PR update the older PR run, and
@@ -74,6 +75,12 @@ jobs:
       - run: npm run test:ratchet
       - run: npm run test:hooks
       - run: npm run test:flakes
+
+      # a design folder's "proven by" lines name tests that exist, by their exact titles (the S4 retro, 2026-12-07)
+      - run: node scripts/proven-by.mjs
+      - run: npm run test:proven-by
+      - run: node scripts/no-import-listeners.mjs
+      - run: npm run test:no-import-listeners
 
       # CODING_STANDARDS.md: no TODO, FIXME or XXX in merged code (open thoughts go to docs/turnaround-parked.md).
       # Upper case whole words, so "todo" in a UI string is not a hit. Docs, design and *.md state the rule in those
@@ -218,9 +225,6 @@ jobs:
       # which suites run (the steps read these); a failed `changes` job runs both
       RUST: ${{ needs.changes.result != 'success' || needs.changes.outputs.rust == 'true' }}
       UI: ${{ needs.changes.result != 'success' || needs.changes.outputs.ui == 'true' }}
-      # the phone project (ci-failures.md, Q7) runs only on a manual run (and the weekly job, weekly-flakes.yml), never
-      # on a pull request or a push to main
-      PHONE: ${{ github.event_name == 'workflow_dispatch' && '--project webkit-phone' || '' }}
       # no debug info in CI test builds: faster to compile and link, and a CI failure is read from its output
       CARGO_PROFILE_DEV_DEBUG: "0"
       WB_BIBLE_DB: ${{ github.workspace }}/datasets/workbench.db
@@ -281,10 +285,10 @@ jobs:
         run: npx playwright install webkit
 
       # Browser tests (ci-failures.md, Q1 and Q7). Tests tagged @flaky are known flakes: they run in the last browser
-      # step, which never fails the job. PHONE is empty except on a manual run.
-      - name: UI in WebKit (desktop, and the phone on a manual run)
+      # step, which never fails the job. No phone project while the desktop comes first.
+      - name: UI in WebKit (desktop)
         if: env.UI == 'true'
-        run: npx playwright test ${{ env.PHONE }} --project webkit-desktop --grep-invert "the_reader_has_no_wcag|@flaky"
+        run: npx playwright test --project webkit-desktop --grep-invert "the_reader_has_no_wcag|@flaky"
 
       # the app's WebView2 is Chromium, so the writing specs run there
       - name: chromium-editor
@@ -297,7 +301,7 @@ jobs:
 
       - name: axe (WCAG 2.2 AA)
         if: env.UI == 'true'
-        run: npx playwright test ${{ env.PHONE }} --project webkit-desktop --grep the_reader_has_no_wcag
+        run: npx playwright test --project webkit-desktop --grep the_reader_has_no_wcag
 
       # The quarantine (Q1): reported, never blocking. continue-on-error keeps the job green when these fail; nothing
       # is retried. Its failures are uploaded below for reading.
@@ -305,7 +309,7 @@ jobs:
         id: flaky
         if: env.UI == 'true'
         continue-on-error: true
-        run: npx playwright test ${{ env.PHONE }} --project webkit-desktop --project chromium-editor --grep "@flaky"
+        run: npx playwright test --project webkit-desktop --project chromium-editor --grep "@flaky"
 
       - name: Quarantined tests that failed (trace and screenshot)
         if: always() && steps.flaky.outcome == 'failure'

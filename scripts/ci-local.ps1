@@ -65,6 +65,10 @@ $steps = @(
   @{ Job = 'quick-light'; Name = 'test:ratchet'; Run = { npm run test:ratchet } }
   @{ Job = 'quick-light'; Name = 'test:hooks'; Run = { npm run test:hooks } }
   @{ Job = 'quick-light'; Name = 'test:flakes'; Run = { npm run test:flakes } }
+  @{ Job = 'quick-light'; Name = 'proven-by'; Run = { node scripts/proven-by.mjs } }
+  @{ Job = 'quick-light'; Name = 'test:proven-by'; Run = { npm run test:proven-by } }
+  @{ Job = 'quick-light'; Name = 'no-import-listeners'; Run = { node scripts/no-import-listeners.mjs } }
+  @{ Job = 'quick-light'; Name = 'test:no-import-listeners'; Run = { npm run test:no-import-listeners } }
   @{ Job = 'quick-light'; Name = 'No TODO, FIXME or XXX'; Run = {
       git grep -nIE '\b(TODO|FIXME|XXX)\b' -- . ':!docs' ':!design' ':!datasets' ':!*.md' ':!.github/workflows/ci.yml' ':!scripts/ci-local.ps1'
       # git grep exits 1 when nothing is found, which is the pass
@@ -84,12 +88,12 @@ $steps = @(
   @{ Job = 'full'; Name = 'build-dictionary'; Run = { python scripts/build-dictionary.py } }
   @{ Job = 'full'; Name = 'fixtures'; Run = { npm run fixtures } }
   @{ Job = 'full'; Name = 'playwright install webkit'; Run = { npx playwright install webkit } }
-  @{ Job = 'full'; Name = 'UI in WebKit'; Run = { npx playwright test --project webkit-phone --project webkit-desktop --grep-invert 'the_reader_has_no_wcag|@flaky' } }
+  @{ Job = 'full'; Name = 'UI in WebKit'; Run = { npx playwright test --project webkit-desktop --grep-invert 'the_reader_has_no_wcag|@flaky' } }
   @{ Job = 'full'; Name = 'chromium-editor'; Run = { npx playwright test --project chromium-editor --grep-invert '@flaky' } }
   @{ Job = 'full'; Name = 'setup screen'; Run = { npm run test:setup } }
-  @{ Job = 'full'; Name = 'axe (WCAG 2.2 AA)'; Run = { npx playwright test --project webkit-phone --project webkit-desktop --grep the_reader_has_no_wcag } }
+  @{ Job = 'full'; Name = 'axe (WCAG 2.2 AA)'; Run = { npx playwright test --project webkit-desktop --grep the_reader_has_no_wcag } }
   # the quarantine (ci-failures.md, Q1): reported, never blocking, like ci.yml's continue-on-error step
-  @{ Job = 'full'; Name = 'Quarantined tests (@flaky, not blocking)'; NonBlocking = $true; Run = { npx playwright test --project webkit-phone --project webkit-desktop --project chromium-editor --grep '@flaky' } }
+  @{ Job = 'full'; Name = 'Quarantined tests (@flaky, not blocking)'; NonBlocking = $true; Run = { npx playwright test --project webkit-desktop --project chromium-editor --grep '@flaky' } }
   @{ Job = 'full'; Name = 'The run changed no file'; Run = { Test-CleanTree } }
 )
 
