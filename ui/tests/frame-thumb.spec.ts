@@ -188,21 +188,13 @@ test('a drag the browser takes the pointer from ends, and the tab is not scrolle
   await page.mouse.up();
 });
 
-test('a mouse that moves over the thumb with no button down ends the drag it thought it had', async ({ page, browserName }) => {
-  test.skip(browserName !== 'chromium', 'the move with no button is sent by the devtools protocol, which the WebKit test browser lacks');
-  const pane = readerPane(page);
-  const at = await hold(page, pane);
-  const cdp = await page.context().newCDPSession(page);
-  // the button went up where the page was not told; the pointer is still over the thumb
-  await cdp.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: at.x, y: at.y + 20, buttons: 0 });
-  await expect(pane.locator('.stage.dragging-thumb')).toHaveCount(0);
-});
-
 test('a tab that grew with no redraw has its thumb measured again when the pointer comes to the edge', async ({ page }) => {
   const pane = readerPane(page);
+  const stage = (await pane.locator('.stage').boundingBox())!;
+  // the pane is entered first, so the window has done what entering does and nothing else draws it again
+  await page.mouse.move(stage.x + stage.width / 2, stage.y + stage.height / 2);
   const before = (await thumb(pane).boundingBox())!.height;
   await front(pane).evaluate((el) => { const tall = document.createElement('div'); tall.style.height = '6000px'; el.append(tall); });
-  const stage = (await pane.locator('.stage').boundingBox())!;
   await page.mouse.move(stage.x + stage.width - 5, stage.y + 40);
   await expect(thumb(pane)).toHaveCSS('opacity', '1');
   expect((await thumb(pane).boundingBox())!.height).toBeLessThan(before);

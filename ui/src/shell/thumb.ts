@@ -68,12 +68,13 @@ export function attachThumb(stage: HTMLElement): Thumbs {
   thumb.addEventListener('pointermove', (e) => {
     const content = front();
     if (!drag || !content || e.pointerId !== drag.id) return;
-    // a mouse that moves with no button down let go where the page did not see it
-    if (e.pointerType === 'mouse' && e.buttons === 0) { stop(); return; }
     content.scrollTop = draggedTo({ ...sizes(content), top: drag.top }, e.clientY - drag.from);
   });
-  const stop = () => { drag = null; stage.classList.remove('dragging-thumb'); };
-  const end = (e: PointerEvent) => { if (drag && e.pointerId === drag.id) stop(); };
+  const end = (e: PointerEvent) => {
+    if (!drag || e.pointerId !== drag.id) return;
+    drag = null;
+    stage.classList.remove('dragging-thumb');
+  };
   thumb.addEventListener('pointerup', end);
   thumb.addEventListener('pointercancel', end);
   // the browser took the pointer away (the thumb was removed or hidden): the drag ends with it, or it would stay held
