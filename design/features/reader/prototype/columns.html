@@ -1,0 +1,112 @@
+<!doctype html>
+<!-- PROTOTYPE (reader), throwaway. One question: which way should several columns run on, sideways or downward?
+     The browser lays the columns out itself, so zoom is one re-flow a frame, with no stretched preview.
+     Scripture comes from data.js (made by data.mjs from wb). -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PROTOTYPE: columns</title>
+<link rel="stylesheet" href="../../../../ui/tokens.css">
+<link rel="stylesheet" href="../../../../../Main/node_modules/@fontsource/literata/400.css">
+<link rel="stylesheet" href="../../../../../Main/node_modules/@fontsource/literata/400-italic.css">
+<link rel="stylesheet" href="../../../../../Main/node_modules/@fontsource/literata/700.css">
+<style>
+  :root { --size: 19px; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { height: 100vh; overflow: hidden; background: var(--bg); color: var(--fg); }
+  #flow { height: calc(100vh - 52px); padding: 14px 0 0; overflow: hidden; cursor: grab; scrollbar-color: var(--fg) transparent; }
+  #flow.dragging { cursor: grabbing; user-select: none; }
+  #page { font: 400 var(--size)/1.65 "Literata", Palatino, serif; padding: 0 28px; column-width: calc(var(--size) * 17); column-gap: calc(var(--size) * 2); column-fill: auto; }
+  .sideways #flow { overflow-x: auto; }
+  .sideways #page { height: 100%; }
+  .downward #flow { overflow-y: auto; }
+  .downward #page { column-height: calc(100vh - 66px); column-wrap: wrap; row-gap: 28px; }
+  h2 { font-size: 1.37em; padding: 12px 0 8px; break-after: avoid; }
+  p { padding: 1px 0 3px; orphans: 2; widows: 2; }
+  .num { font: 600 11px var(--font-ui); color: var(--accent); margin-right: 5px; vertical-align: .35em; }
+  .it { font-style: italic; }
+  .wj { color: var(--jesus); }
+  #bar { position: fixed; bottom: 10px; left: 50%; translate: -50%; display: flex; gap: 2px; padding: 3px; background: var(--bg); border: 1px solid var(--line); border-radius: var(--radius-card); }
+  #bar button { font: var(--type-small-strong); color: var(--fg); background: none; border: 0; cursor: pointer; border-radius: var(--radius-control); padding: 5px 12px; }
+  #bar button.on { background: var(--accent); color: var(--on-accent); }
+</style>
+</head>
+<body>
+<div id="flow"><div id="page"></div></div>
+<div id="bar"><button data-view="sideways">Sideways</button><button data-view="downward">Downward</button></div>
+<script src="data.js"></script>
+<script>
+const flow = document.getElementById('flow'), page = document.getElementById('page');
+for (const c of DATA) {
+  page.append(Object.assign(document.createElement('h2'), { textContent: c.book + ' ' + c.c }));
+  for (const v of c.verses) {
+    const p = document.createElement('p');
+    // Plain text runs, not a span for each word: it makes the re-flow several times cheaper.
+    const runs = [];
+    for (const [t, s, it, wj] of v.words) {
+      const kind = (it ? 'it ' : '') + (wj ? 'wj' : ''), text = t.replace('¶', '').replace(/^\s+/, '');
+      if (runs.at(-1)?.kind === kind) runs.at(-1).text += text; else runs.push({ kind, text });
+    }
+    p.innerHTML = '<span class="num">' + v.v + '</span>' + runs.map(r => r.kind ? '<span class="' + r.kind + '">' + r.text + '</span>' : r.text).join('');
+    page.append(p);
+  }
+}
+
+// The reader's place: the first verse on screen, and where it sits. Held through zooms until you move.
+let place = null, size = 19, wanted = 19, queued = false;
+const rect = n => n.getClientRects()[0];
+function here() {
+  const f = flow.getBoundingClientRect();
+  const n = [...page.children].find(n => { const r = rect(n); return r && r.left >= f.left - 2 && r.top >= f.top - 2 && r.top < f.bottom; }) || page.firstChild;
+  return { n, y: rect(n).top };
+}
+function restore() {
+  const r = rect(place.n);
+  if (document.body.className === 'sideways') flow.scrollLeft += r.left - 28;
+  else flow.scrollTop += r.top - place.y;
+}
+function zoom(factor) {
+  wanted = Math.min(40, Math.max(11, wanted * factor));
+  if (queued) return;
+  queued = true;
+  requestAnimationFrame(() => {
+    queued = false; place ||= here(); size = wanted;
+    document.documentElement.style.setProperty('--size', size + 'px');
+    restore();
+  });
+}
+function show(view) {
+  const was = document.body.className ? here() : null;
+  document.body.className = view;
+  flow.scrollTo(0, 0);
+  if (was) { place = { n: was.n, y: 14 }; restore(); place = null; }
+  for (const b of document.querySelectorAll('#bar button')) b.classList.toggle('on', b.dataset.view === view);
+  history.replaceState(null, '', '?view=' + view);
+}
+document.getElementById('bar').onclick = e => { if (e.target.dataset.view) show(e.target.dataset.view); };
+
+flow.addEventListener('wheel', e => {
+  if (e.ctrlKey) { e.preventDefault(); zoom(Math.exp(-e.deltaY / 600)); return; }
+  place = null;
+  if (document.body.className === 'sideways') { e.preventDefault(); flow.scrollLeft += e.deltaX + e.deltaY; }
+}, { passive: false });
+
+let drag = null;
+flow.addEventListener('pointerdown', e => { if (e.button === 0 && e.offsetY < flow.clientHeight) { drag = { x: e.clientX, y: e.clientY }; place = null; flow.setPointerCapture(e.pointerId); flow.classList.add('dragging'); } });
+flow.addEventListener('pointermove', e => { if (!drag) return; flow.scrollLeft -= e.clientX - drag.x; flow.scrollTop -= e.clientY - drag.y; drag = { x: e.clientX, y: e.clientY }; });
+for (const end of ['pointerup', 'pointercancel']) flow.addEventListener(end, () => { drag = null; flow.classList.remove('dragging'); });
+
+addEventListener('keydown', e => {
+  if (e.ctrlKey && ['=', '+', '-'].includes(e.key)) { e.preventDefault(); zoom(e.key === '-' ? 1 / 1.1 : 1.1); return; }
+  const way = { ArrowLeft: -1, ArrowUp: -1, PageUp: -1, ArrowRight: 1, ArrowDown: 1, PageDown: 1 }[e.key];
+  if (!way) return;
+  e.preventDefault(); place = null;
+  if (document.body.className === 'sideways') flow.scrollBy({ left: way * (parseFloat(getComputedStyle(page).columnWidth) + size * 2), behavior: 'smooth' });
+  else flow.scrollBy({ top: way * (e.key.startsWith('Page') ? flow.clientHeight - 66 : 80), behavior: 'smooth' });
+});
+
+document.fonts.ready.then(() => show(new URLSearchParams(location.search).get('view') === 'downward' ? 'downward' : 'sideways'));
+</script>
+</body>
+</html>
