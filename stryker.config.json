@@ -16,6 +16,8 @@
     "ui/src/shell/reorder.ts",
     "ui/src/shell/sendbeside.ts",
     "ui/src/shell/sendplan.ts",
+    "ui/src/shell/stripplan.ts",
+    "ui/src/shell/thumbplan.ts",
     "ui/src/shell/theme.ts",
     "ui/src/shell/workspace.ts"
   ],
