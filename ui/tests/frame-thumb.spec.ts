@@ -31,6 +31,8 @@ test('a tab that overflows has a 5 px thumb, 2 px in from the pane edge, at leas
   expect(bar.width).toBe(5);
   expect(stage.x + stage.width - (bar.x + bar.width)).toBe(2);
   expect(bar.height).toBeGreaterThanOrEqual(30);
+  // drawn in a colour, not left clear
+  expect(await thumb(pane).evaluate((el) => getComputedStyle(el).backgroundColor)).not.toBe('rgba(0, 0, 0, 0)');
   // gone about 0.7 s after the last scroll
   await expect(thumb(pane)).toHaveCSS('opacity', '0');
 });
@@ -91,6 +93,9 @@ test('the thumb is dragged with the mouse and the tab follows to the end', async
   // the thumb stays under the pointer
   const moved = (await thumb(pane).boundingBox())!;
   expect(Math.round(moved.y - bar.y)).toBe(100);
+  // pulled well away from the right edge, the thumb stays shown and wide while it is held
+  await page.mouse.move(stage.x + 100, y + 150, { steps: 5 });
+  await expect(thumb(pane)).toHaveCSS('width', '7px');
   await page.mouse.move(x, y + 2000, { steps: 5 });
   await page.mouse.up();
   expect(await spot(content)).toBe(far);
