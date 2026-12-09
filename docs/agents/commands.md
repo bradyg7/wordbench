@@ -48,7 +48,7 @@ when it ends, and `gh run view <run-id>` gives each job's result. A sleep or pol
 
 **The weekly flake job** (`.github/workflows/weekly-flakes.yml`, `ci-failures.md` Q2) is not part of any pull request or
 push and blocks nothing. It runs Sundays at 05:17 UTC (a schedule starts only from the default branch), and by hand with
-`gh workflow run weekly-flakes.yml` (`-f n=10` to repeat each test 10 times; 5 if left out; `--ref <branch>` runs a
+`gh workflow run weekly-flakes.yml` (`-f n=10` to repeat each test 10 times; 3 if left out; `--ref <branch>` runs a
 branch's copy). It runs the whole browser suite N times over with Playwright's `--repeat-each` and no retries, in
 `webkit-desktop` and `chromium-editor` (not `webkit-phone`, while the desktop comes first), the `@flaky` tests included, on Windows like `full`, one job per
 project. The jobs stay green when tests fail. Read the result on the run's page on GitHub: each project's section of

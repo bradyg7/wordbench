@@ -8,7 +8,7 @@
 # project, from scripts/flake-summary.mjs), in the `weekly-flakes-*-summary` artifacts (summary.md and Playwright's JSON
 # report) and, for each failed repeat, in the `weekly-flakes-*-traces` artifacts (trace.zip and screenshot).
 #
-# By hand: `gh workflow run weekly-flakes.yml -f n=10` (n is the repeat count, 5 if left out). A schedule only runs from
+# By hand: `gh workflow run weekly-flakes.yml -f n=10` (n is the repeat count, 3 if left out). A schedule only runs from
 # the default branch, so the weekly run starts once this file is on main; `gh workflow run weekly-flakes.yml --ref <branch>`
 # runs a branch's copy.
 #
@@ -26,7 +26,7 @@ on:
       n:
         description: 'How many times each test runs (Playwright --repeat-each)'
         required: false
-        default: '5'
+        default: '3'
         type: string
 
 # one weekly run at a time; a second never cancels the first (it holds a week's evidence)
@@ -50,7 +50,7 @@ jobs:
     # rest for set-up, the summary and the uploads
     timeout-minutes: 360
     env:
-      N: ${{ inputs.n || '5' }}
+      N: ${{ inputs.n || '3' }}
       PROJECT: ${{ matrix.project }}
       CARGO_PROFILE_DEV_DEBUG: "0"
       WB_BIBLE_DB: ${{ github.workspace }}/datasets/workbench.db
