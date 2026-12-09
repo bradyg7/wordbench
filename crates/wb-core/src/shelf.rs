@@ -156,6 +156,8 @@ fn write_placing(
             out.insert(id.clone(), json!({"parent": parent, "order": i + 1}));
         }
     }
+    // the folder files are written first, so look at this one before touching them
+    store.settings_for_write(PART)?;
     // only a folder whose place this edit changes has its own file written (L-22); a legacy set file whose place is only
     // in settings/shelf.json stays byte for byte as it is, with its `updated` untouched
     let before = parents(store);
@@ -253,6 +255,7 @@ pub fn new_folder(store: &mut Store, name: &str, parent: &str) -> Result<Rec> {
     if !parent.is_empty() && !store.sets().iter().any(|t| s(t, "id") == parent) {
         return Err(missing("No such folder to put it in."));
     }
+    store.settings_for_write(PART)?;
     let t = store.create_set(name, &[])?;
     move_folder(store, &s(&t, "id"), parent, None)?;
     Ok(t)
@@ -274,6 +277,7 @@ pub fn remove_folder(store: &mut Store, id: &str) -> Result<()> {
         list.insert(at + i, k.clone());
         par.insert(k.clone(), up.clone());
     }
+    store.settings_for_write(PART)?;
     store.delete_set(id)?;
     par.remove(id);
     write_placing(store, &par, &HashMap::from([(up, list)]))

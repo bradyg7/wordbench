@@ -464,7 +464,7 @@ pub fn save_highlight(
     store.edit_highlights(&code, &drop, add)?;
     if let Some(c) = &color {
         if !COLORS.contains(&c.as_str()) {
-            store.use_palette_color(c)?;
+            store.remember_color(c);
         }
     }
     Ok(

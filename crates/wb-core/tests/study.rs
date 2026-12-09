@@ -9,6 +9,7 @@ use std::fs;
 use wb_core::anchors::{canonical, py_parse, resolve};
 use wb_core::store::{check_color, dump_md, parse_md, s, Store};
 use wb_core::studyapi as sa;
+use wb_core::{library, marks, shelf};
 
 fn store(t: &Scratch) -> Store {
     Store::open(t.path()).unwrap()
@@ -1869,4 +1870,171 @@ fn block_deletion_undo_restores_table_spacing_and_keeps_neighbors() {
     )
     .unwrap();
     assert_eq!(s(&st.find_note(id).unwrap(), "text"), text);
+}
+
+// ---- a file that is there but cannot be read is never written over -------------------------------------------------
+
+/// Half a file, as a sync that has not finished leaves it.
+const HALF: &str = "{\"colors\": [\"#0000";
+
+fn damaged(t: &Scratch, rel: &str, text: &str) -> std::path::PathBuf {
+    let p = t.path().join(rel);
+    fs::create_dir_all(p.parent().unwrap()).unwrap();
+    fs::write(&p, text).unwrap();
+    p
+}
+
+fn refused<T>(r: wb_core::Result<T>, p: &std::path::Path, text: &str) {
+    let e = r.err().expect("the save should have stopped").to_string();
+    assert!(e.contains("cannot be read"), "{e}");
+    assert!(e.contains("nothing was saved"), "{e}");
+    assert_eq!(fs::read_to_string(p).unwrap(), text, "the file was changed");
+}
+
+#[test]
+fn a_damaged_settings_file_is_not_written_over() {
+    for text in [HALF, "", "[1, 2]"] {
+        let t = Scratch::new();
+        let mut st = store(&t);
+        let p = damaged(&t, "settings/notebook.json", text);
+        refused(st.set_setting("notebook", "k", Some(json!(1))), &p, text);
+        refused(st.set_setting("notebook", "k", None), &p, text);
+    }
+}
+
+#[test]
+fn a_damaged_palette_file_is_not_written_over() {
+    for text in [HALF, "[1, 2]", "{\"colors\": \"red\"}"] {
+        let t = Scratch::new();
+        let st = store(&t);
+        let p = damaged(&t, "settings/palette.json", text);
+        refused(st.use_palette_color("#112233"), &p, text);
+        refused(st.drop_palette_color(Some("#112233")), &p, text);
+    }
+}
+
+/// Remembering a colour is a side errand: it must not fail, or half-do, the save it came with.
+#[test]
+fn a_damaged_palette_file_does_not_stop_a_thread_save() {
+    let t = Scratch::new();
+    let mut st = store(&t);
+    let p = damaged(&t, "settings/palette.json", HALF);
+    st.create_thread("Zeal", "", Some("#112233")).unwrap();
+    st.update_thread("zeal", None, None, Some(Some("#445566")))
+        .unwrap();
+    assert_eq!(s(&store(&t).thread("zeal").unwrap(), "color"), "#445566");
+    assert_eq!(fs::read_to_string(p).unwrap(), HALF);
+}
+
+#[test]
+fn a_damaged_marks_file_is_not_written_over() {
+    let Some(b) = bible() else { return };
+    for text in [HALF, "[1, 2]", "{\"marks\": [{\"id\": 5}]}"] {
+        let t = Scratch::new();
+        let st = store(&t);
+        let p = damaged(&t, "marks/GEN.json", text);
+        refused(
+            marks::mark_add(&b, &st, "GEN.1:1", "highlight", "yellow", None, None),
+            &p,
+            text,
+        );
+    }
+}
+
+#[test]
+fn a_deleted_mark_is_not_put_back_over_a_damaged_marks_file() {
+    let Some(b) = bible() else { return };
+    let t = Scratch::new();
+    let mut st = store(&t);
+    let m = marks::mark_add(&b, &st, "GEN.1:1", "highlight", "yellow", None, None).unwrap();
+    let id = m["id"].as_str().unwrap();
+    marks::mark_rm(&mut st, id).unwrap();
+    let p = damaged(&t, "marks/GEN.json", HALF);
+    refused(marks::mark_restore(&mut st, id), &p, HALF);
+}
+
+#[test]
+fn a_damaged_legend_file_is_not_written_over() {
+    for text in [HALF, "{\"other\": 1}", "{\"entries\": [5]}"] {
+        let t = Scratch::new();
+        let mut st = store(&t);
+        let p = damaged(&t, "settings/legend.json", text);
+        refused(
+            marks::legend_add(&st, "highlight", "yellow", None, None, None),
+            &p,
+            text,
+        );
+        let change = marks::LegendChange {
+            name: Some("Zeal"),
+            ..Default::default()
+        };
+        refused(marks::legend_set(&mut st, "Zeal", &change), &p, text);
+        refused(marks::legend_move(&st, "Zeal", 1), &p, text);
+        refused(marks::legend_rm(&st, "Zeal"), &p, text);
+    }
+}
+
+/// A change of colour across every book stops before the first one if any book cannot be read.
+#[test]
+fn a_restyle_with_one_damaged_book_changes_nothing() {
+    let Some(b) = bible() else { return };
+    let t = Scratch::new();
+    let mut st = store(&t);
+    marks::mark_add(&b, &st, "GEN.1:1", "highlight", "yellow", None, None).unwrap();
+    marks::legend_add(&st, "highlight", "yellow", None, Some("Zeal"), None).unwrap();
+    let file = |rel: &str| fs::read_to_string(t.path().join(rel)).unwrap();
+    let (gen, legend) = (file("marks/GEN.json"), file("settings/legend.json"));
+    let p = damaged(&t, "marks/REV.json", HALF);
+    let change = marks::LegendChange {
+        color: Some("blue"),
+        restyle: Some(true),
+        ..Default::default()
+    };
+    refused(marks::legend_set(&mut st, "Zeal", &change), &p, HALF);
+    assert_eq!(file("marks/GEN.json"), gen);
+    assert_eq!(file("settings/legend.json"), legend);
+}
+
+#[test]
+fn a_damaged_highlights_file_is_not_written_over_or_thrown_away() {
+    for text in [HALF, "[1, 2]"] {
+        let t = Scratch::new();
+        let p = damaged(&t, "highlights/NUM.json", text);
+        let mut st = store(&t);
+        refused(st.set_highlight("NUM.25:11", Some("yellow"), "q"), &p, text);
+        // clearing would otherwise find no highlights and move the file to the trash
+        refused(st.set_highlight("NUM.25:11", None, "q"), &p, text);
+    }
+}
+
+/// Folders keep their order in settings/shelf.json, written after the folder files, so it is looked at first.
+#[test]
+fn a_damaged_shelf_file_leaves_the_folders_as_they_were() {
+    let t = Scratch::new();
+    let mut st = store(&t);
+    let a = s(&shelf::new_folder(&mut st, "A", "").unwrap(), "id");
+    let b = s(&shelf::new_folder(&mut st, "B", "").unwrap(), "id");
+    let file = |id: &str| fs::read_to_string(t.path().join("sets").join(format!("{id}.md"))).ok();
+    let before = (file(&a), file(&b));
+    let p = damaged(&t, "settings/shelf.json", HALF);
+    refused(shelf::move_folder(&mut st, &b, &a, None), &p, HALF);
+    refused(shelf::remove_folder(&mut st, &a), &p, HALF);
+    refused(shelf::new_folder(&mut st, "C", ""), &p, HALF);
+    assert_eq!((file(&a), file(&b)), before);
+    assert_eq!(file("c"), None);
+}
+
+/// Taking a thing out of its last folder moves it to the Shelf: if the Shelf's file cannot be read, it stays put.
+#[test]
+fn a_damaged_shelf_file_does_not_lose_a_save_taken_out_of_its_folder() {
+    let Some(b) = bible() else { return };
+    let t = Scratch::new();
+    let mut st = store(&t);
+    let a = s(&shelf::new_folder(&mut st, "A", "").unwrap(), "id");
+    library::save(&b, &mut st, "GEN.1:1", std::slice::from_ref(&a)).unwrap();
+    let set = || fs::read_to_string(t.path().join("sets").join(format!("{a}.md"))).unwrap();
+    let before = set();
+    let p = damaged(&t, "settings/shelf.json", HALF);
+    refused(library::unsave(&b, &mut st, "GEN.1:1", Some(&a)), &p, HALF);
+    assert_eq!(set(), before);
 }
