@@ -26,8 +26,8 @@ export function thumbFor({ view, content, top }: Scrolled): Thumb | null {
 export function draggedTo({ view, content, top }: Scrolled, by: number): number {
   const far = content - view;
   const room = view - heightOf(view, content);
-  // a tab that fits, or a pane no taller than the thumb, has nowhere to drag to
-  if (far <= 0 || room <= 0) return top;
+  // a pane no taller than the thumb has nowhere to drag to. A tab that fits has no thumb to drag at all (thumbFor gives null), so it is not asked about here
+  if (room <= 0) return top;
   return Math.min(far, Math.max(0, top + (by * far) / room));
 }
 

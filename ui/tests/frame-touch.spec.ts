@@ -27,12 +27,20 @@ const centre = async (target: Locator): Promise<Point> => {
   return { x: b.x + b.width / 2, y: b.y + b.height / 2 };
 };
 
-/** One finger, as the devtools protocol sends it. */
+/** One finger, as the devtools protocol sends it; fingers made together share the touch, so each event lists every finger that is down. */
 class Finger {
-  private constructor(private readonly cdp: CDPSession) {}
-  static async on(page: Page): Promise<Finger> { return new Finger(await page.context().newCDPSession(page)); }
+  private constructor(private readonly cdp: CDPSession, private readonly id: number, private readonly down_: Map<number, Point>) {}
+  static async on(page: Page): Promise<Finger> { return new Finger(await page.context().newCDPSession(page), 1, new Map()); }
+  /** Two fingers on one screen. */
+  static async two(page: Page): Promise<[Finger, Finger]> {
+    const cdp = await page.context().newCDPSession(page);
+    const shared = new Map<number, Point>();
+    return [new Finger(cdp, 1, shared), new Finger(cdp, 2, shared)];
+  }
   private send(type: 'touchStart' | 'touchMove' | 'touchEnd', at?: Point) {
-    return this.cdp.send('Input.dispatchTouchEvent', { type, touchPoints: at ? [{ x: at.x, y: at.y, id: 1 }] : [] });
+    if (at) this.down_.set(this.id, at); else this.down_.delete(this.id);
+    const touchPoints = [...this.down_].map(([id, point]) => ({ x: point.x, y: point.y, id }));
+    return this.cdp.send('Input.dispatchTouchEvent', { type, touchPoints });
   }
   down(at: Point) { return this.send('touchStart', at); }
   async moveTo(from: Point, to: Point, steps = 8) {
@@ -217,4 +225,65 @@ test('F19: a finger drags a closed entry out of the trail list into the grid', a
   await expect(dragName(page)).toHaveText(words[0]);
   await finger.up();
   await expect(paneWith(page, words[0])).toHaveCount(1);
+});
+
+test('F26: a second finger on the strip does not take the carry from the first', async ({ page }) => {
+  const [first, second] = await Finger.two(page);
+  await first.down({ x: 22, y: 600 });
+  await first.moveTo({ x: 22, y: 600 }, { x: 300, y: 300 }, 4);
+  await second.down({ x: 22, y: 700 });
+  await first.moveTo({ x: 300, y: 300 }, { x: 720, y: 40 });
+  await expect.poll(async () => (await boxOf(page.locator('.strip'))).width).toBe(1440);
+  await second.up();
+  await first.up();
+  expect(await boxOf(page.locator('.strip'))).toMatchObject({ x: 0, y: 0, width: 1440, height: 44 });
+});
+
+test('F21: a second finger on the thumb does not take the drag from the first', async ({ page }) => {
+  const pane = readerPane(page);
+  const content = front(pane);
+  await content.evaluate((el) => { el.scrollTop = 1; });
+  const thumb = pane.locator('.thumb');
+  await expect(thumb).toHaveCSS('opacity', '1');
+  const bar = await boxOf(thumb);
+  const x = bar.x + bar.width / 2;
+  const y = bar.y + bar.height / 2;
+  const [first, second] = await Finger.two(page);
+  await first.down({ x, y });
+  await second.down({ x, y: y + 10 });
+  await first.moveTo({ x, y }, { x, y: y + 100 });
+  const far = await content.evaluate((el) => el.scrollHeight - el.clientHeight);
+  const stage = await boxOf(pane.locator('.stage'));
+  expect(await content.evaluate((el) => el.scrollTop)).toBeCloseTo(1 + (100 * far) / (stage.height - bar.height), -1);
+  await second.up();
+  await first.up();
+});
+
+test('F21: where the thumb is not showing, a finger in its place scrolls the tab as it does anywhere', async ({ page }) => {
+  const pane = readerPane(page);
+  const content = front(pane);
+  await content.evaluate((el) => { el.scrollTop = 300; });
+  const thumb = pane.locator('.thumb');
+  // it lingers a moment after a scroll, and then is gone; a gone thumb must not catch the press
+  await expect(thumb).toHaveCSS('opacity', '0');
+  await expect(pane.locator('.stage.scrolling')).toHaveCount(0);
+  const bar = await boxOf(thumb);
+  const at = { x: bar.x + bar.width / 2, y: bar.y + bar.height / 2 };
+  const finger = await Finger.on(page);
+  await finger.carry(at, { x: at.x, y: at.y - 100 });
+  await expect(pane.locator('.stage.dragging-thumb')).toHaveCount(0);
+  expect(await content.evaluate((el) => el.scrollTop)).toBeGreaterThan(350);
+  await finger.up();
+});
+
+test('F21: a tab that grew with no redraw has its thumb measured again when a finger touches the pane', async ({ page }) => {
+  const pane = readerPane(page);
+  const thumb = pane.locator('.thumb');
+  const before = (await boxOf(thumb)).height;
+  await front(pane).evaluate((el) => { const tall = document.createElement('div'); tall.style.height = '6000px'; el.append(tall); });
+  const finger = await Finger.on(page);
+  const stage = await boxOf(pane.locator('.stage'));
+  await finger.down({ x: stage.x + 100, y: stage.y + 100 });
+  await expect.poll(async () => (await boxOf(thumb)).height).toBeLessThan(before);
+  await finger.up();
 });

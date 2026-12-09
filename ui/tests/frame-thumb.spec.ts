@@ -15,6 +15,10 @@ const spot = (content: Locator) => content.evaluate((el) => el.scrollTop);
 // the fade is timed by the browser, so the sizes and states are read with it off; its own test is the last
 test.use({ reducedMotion: 'reduce' });
 
+declare global {
+  interface Window { heldBy?: number; prevented?: boolean }
+}
+
 test.beforeEach(async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/shell.html');
@@ -147,4 +151,59 @@ test.describe('the fade', () => {
     await page.evaluate(() => { document.documentElement.dataset.theme = 'eink'; });
     await expect.poll(fade).toBe('0s');
   });
+});
+
+/** The mouse holds the thumb: the pointer is on it and the button down. Returns where. */
+async function hold(page: Page, pane: Locator): Promise<{ x: number; y: number }> {
+  const stage = (await pane.locator('.stage').boundingBox())!;
+  await page.mouse.move(stage.x + stage.width - 5, stage.y + 40);
+  await expect(thumb(pane)).toHaveCSS('opacity', '1');
+  const bar = (await thumb(pane).boundingBox())!;
+  const at = { x: bar.x + bar.width / 2, y: bar.y + bar.height / 2 };
+  await page.mouse.move(at.x, at.y);
+  await thumb(pane).evaluate((el) => el.addEventListener('pointerdown', (e) => { window.heldBy = (e as PointerEvent).pointerId; }));
+  await page.mouse.down();
+  // the browser makes the capture real with the first move after it
+  await page.mouse.move(at.x, at.y + 3);
+  await expect(pane.locator('.stage.dragging-thumb')).toHaveCount(1);
+  return at;
+}
+
+test('a press on the thumb is taken from the browser, so it starts no text selection or scroll gesture', async ({ page }) => {
+  const pane = readerPane(page);
+  await pane.locator('.stage').evaluate((el) => el.addEventListener('pointerdown', (e) => { window.prevented = e.defaultPrevented; }));
+  await hold(page, pane);
+  expect(await page.evaluate(() => window.prevented)).toBe(true);
+});
+
+test('a drag the browser takes the pointer from ends, and the tab is not scrolled by what follows', async ({ page }) => {
+  const pane = readerPane(page);
+  const at = await hold(page, pane);
+  const where = await spot(front(pane));
+  await thumb(pane).evaluate((el) => el.releasePointerCapture(window.heldBy!));
+  // the browser tells the page the pointer is lost with the next move
+  await page.mouse.move(at.x, at.y + 60, { steps: 4 });
+  await expect(pane.locator('.stage.dragging-thumb')).toHaveCount(0);
+  expect(await spot(front(pane))).toBe(where);
+  await page.mouse.up();
+});
+
+test('a mouse that moves over the thumb with no button down ends the drag it thought it had', async ({ page, browserName }) => {
+  test.skip(browserName !== 'chromium', 'the move with no button is sent by the devtools protocol, which the WebKit test browser lacks');
+  const pane = readerPane(page);
+  const at = await hold(page, pane);
+  const cdp = await page.context().newCDPSession(page);
+  // the button went up where the page was not told; the pointer is still over the thumb
+  await cdp.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: at.x, y: at.y + 20, buttons: 0 });
+  await expect(pane.locator('.stage.dragging-thumb')).toHaveCount(0);
+});
+
+test('a tab that grew with no redraw has its thumb measured again when the pointer comes to the edge', async ({ page }) => {
+  const pane = readerPane(page);
+  const before = (await thumb(pane).boundingBox())!.height;
+  await front(pane).evaluate((el) => { const tall = document.createElement('div'); tall.style.height = '6000px'; el.append(tall); });
+  const stage = (await pane.locator('.stage').boundingBox())!;
+  await page.mouse.move(stage.x + stage.width - 5, stage.y + 40);
+  await expect(thumb(pane)).toHaveCSS('opacity', '1');
+  expect((await thumb(pane).boundingBox())!.height).toBeLessThan(before);
 });

@@ -468,6 +468,7 @@ export function mountWindow(root: HTMLElement, apps: App[], workspace: Workspace
     for (const [id, drawn] of paneEls) {
       if (livePanes.has(id)) continue;
       crowd.unwatch(drawn);
+      drawn.thumbs.dispose();
       drawn.pane.remove();
       paneEls.delete(id);
     }

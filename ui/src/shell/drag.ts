@@ -263,7 +263,11 @@ export function mountDrag(grid: HTMLElement, workspace: Workspace, view: DragVie
     e.preventDefault();
     const side = view.strip.side();
     carry = { pointer: e.pointerId, x: e.clientX, y: e.clientY, from: side, at: side, moved: false };
+    try { view.strip.element.setPointerCapture(e.pointerId); } catch { /* the pointer is already gone: the carry ends with it */ }
   });
+  // the browser took the pointer away, or the window lost the focus mid-carry: the strip goes back, as with Esc, never left half-way
+  view.strip.element.addEventListener('lostpointercapture', (e) => { if (carry && e.pointerId === carry.pointer) endStrip(false); });
+  window.addEventListener('blur', () => endStrip(false));
 
   grid.addEventListener('pointerdown', (e) => {
     justDragged = false;

@@ -8,7 +8,7 @@ import { standIn, wbDo } from './frame-bridge';
 type Edge = 'left' | 'right' | 'top' | 'bottom';
 
 declare global {
-  interface Window { resized?: string[] }
+  interface Window { resized?: string[]; heldBy?: number }
 }
 
 const VIEW = { width: 1440, height: 900 };
@@ -119,6 +119,28 @@ test('away from every edge it shows where it was, and Esc puts it back (F26)', a
   await page.mouse.up();
   await onEdge(page, 'left');
   expect((await kept(page))[0] ?? 'left').toBe('left');
+});
+
+test('a carry the browser takes the pointer from puts the strip back, and letting go later moves nothing (F26)', async ({ page }) => {
+  await page.evaluate(() => document.querySelector('.strip')!.addEventListener('pointerdown', (e) => { window.heldBy = (e as PointerEvent).pointerId; }));
+  await carry(page, 'left', near.top);
+  await onEdge(page, 'top');
+  await page.evaluate(() => document.querySelector('.strip')!.releasePointerCapture(window.heldBy!));
+  // the browser tells the page the pointer is lost with the next move
+  await page.mouse.move(near.top.x + 5, near.top.y);
+  await onEdge(page, 'left');
+  await page.mouse.up();
+  await onEdge(page, 'left');
+  expect((await kept(page))[0] ?? 'left').toBe('left');
+});
+
+test('a carry the window loses the focus in puts the strip back (F26)', async ({ page }) => {
+  await carry(page, 'left', near.top);
+  await onEdge(page, 'top');
+  await page.evaluate(() => window.dispatchEvent(new Event('blur')));
+  await onEdge(page, 'left');
+  await page.mouse.up();
+  await onEdge(page, 'left');
 });
 
 test('while the strip is dragged the frame\'s keys do nothing, and the Esc that takes it back does not also end full screen (F26)', async ({ page }) => {

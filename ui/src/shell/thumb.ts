@@ -10,6 +10,8 @@ const LINGER_MS = 700;
 export interface Thumbs {
   /** Reads the front tab again; called when the window drew, since a pane or its text may have changed size. */
   refresh(): void;
+  /** The pane is going: nothing is left to hide later. */
+  dispose(): void;
 }
 
 export function attachThumb(stage: HTMLElement): Thumbs {
@@ -39,34 +41,42 @@ export function attachThumb(stage: HTMLElement): Thumbs {
     lingering = setTimeout(() => stage.classList.remove('scrolling'), LINGER_MS);
   }, { capture: true, passive: true });
 
-  const near = (on: boolean) => { if (stage.classList.contains('near') !== on) stage.classList.toggle('near', on); };
+  // a tab can grow without the window drawing (its text loading), so the thumb is measured again when it is about to be wanted
+  const near = (on: boolean) => {
+    if (stage.classList.contains('near') === on) return;
+    if (on) refresh();
+    stage.classList.toggle('near', on);
+  };
   stage.addEventListener('pointermove', (e) => {
     if (e.pointerType === 'touch') return;
     near(atEdge({ x: e.clientX, y: e.clientY }, stage.getBoundingClientRect()));
   });
   stage.addEventListener('pointerleave', () => near(false));
+  stage.addEventListener('pointerdown', refresh, { capture: true, passive: true });
 
   let drag: { id: number; from: number; top: number } | null = null;
   thumb.addEventListener('pointerdown', (e) => {
     const content = front();
-    if (!content || e.button !== 0) return;
+    // a second finger is not the drag: the first keeps it
+    if (!content || e.button !== 0 || !e.isPrimary) return;
     // no text selection or scroll gesture while the thumb is held
     e.preventDefault();
-    thumb.setPointerCapture(e.pointerId);
+    try { thumb.setPointerCapture(e.pointerId); } catch { /* the pointer is already gone: the drag ends with it */ }
     drag = { id: e.pointerId, from: e.clientY, top: content.scrollTop };
     stage.classList.add('dragging-thumb');
   });
   thumb.addEventListener('pointermove', (e) => {
     const content = front();
     if (!drag || !content || e.pointerId !== drag.id) return;
+    // a mouse that moves with no button down let go where the page did not see it
+    if (e.pointerType === 'mouse' && e.buttons === 0) { stop(); return; }
     content.scrollTop = draggedTo({ ...sizes(content), top: drag.top }, e.clientY - drag.from);
   });
-  const end = (e: PointerEvent) => {
-    if (!drag || e.pointerId !== drag.id) return;
-    drag = null;
-    stage.classList.remove('dragging-thumb');
-  };
+  const stop = () => { drag = null; stage.classList.remove('dragging-thumb'); };
+  const end = (e: PointerEvent) => { if (drag && e.pointerId === drag.id) stop(); };
   thumb.addEventListener('pointerup', end);
   thumb.addEventListener('pointercancel', end);
-  return { refresh };
+  // the browser took the pointer away (the thumb was removed or hidden): the drag ends with it, or it would stay held
+  thumb.addEventListener('lostpointercapture', end);
+  return { refresh, dispose: () => clearTimeout(lingering) };
 }

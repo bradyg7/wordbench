@@ -55,9 +55,9 @@ button { font: inherit; color: inherit; }
 /* The scroll thumb (S10, F21): ours, over the pane's right padding, with no track. Only a tab that overflows has one; it shows while
    the tab scrolls (a moment after the last scroll) or while the pointer is at the right edge, and is wider there. It inherits
    visibility, so a lifted pane or one behind a full-screen pane hides it too. Colour is the text colour, faint, so every theme has it. */
-.thumb { position: absolute; right: 2px; width: 5px; min-height: 30px; border-radius: 3px; background: color-mix(in srgb, var(--fg) 32%, transparent); opacity: 0; transition: opacity .25s, width .15s; z-index: 2; touch-action: none; }
+.thumb { pointer-events: none; position: absolute; right: 2px; width: 5px; min-height: 30px; border-radius: 3px; background: color-mix(in srgb, var(--fg) 32%, transparent); opacity: 0; transition: opacity .25s, width .15s; z-index: 2; touch-action: none; }
 .thumb[hidden] { display: none; }
-.stage.scrolling .thumb, .stage.near .thumb, .stage.dragging-thumb .thumb { opacity: 1; }
+.stage.scrolling .thumb, .stage.near .thumb, .stage.dragging-thumb .thumb { opacity: 1; pointer-events: auto; }
 .stage.near .thumb, .stage.dragging-thumb .thumb { width: 7px; }
 @media (prefers-reduced-motion: reduce) { .thumb { transition: none; } }
 :root[data-theme="eink"] .thumb { transition: none; }
