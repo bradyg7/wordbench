@@ -11,6 +11,8 @@ import { refreshInks } from './hlink';
 import { section as layoutsSection } from './layouts';
 import { form, kept, loadKept, remove as removeKept, run as runKept, save as saveKept, topUsed, type Kept } from './mycommands';
 import { perf } from './perf';
+import { flushPageWriters } from './pagewriters';
+import { toNewWindow } from './apps/switching';
 import { updateStatus, updatesRows } from './updates';
 
 /** What main.ts lends: the text size and the version live there. */
@@ -22,6 +24,7 @@ export const bridge = {
   openKeys: () => {},
   inputMode: () => 'auto',
   setInputMode: (_m: string) => {},
+  savePlace: () => {},
 };
 
 type Json = unknown;
@@ -348,6 +351,12 @@ async function section(name: Section, redraw: () => void): Promise<HTMLElement[]
     return b;
   };
   if (name === 'Reading') {
+    const tryNew = toggle(false, on => {
+      if (!on) return;
+      bridge.savePlace();
+      void flushPageWriters().then(toNewWindow).catch(e => { tryNew.checked = false; toast(String(e)); });
+    });
+    out.push(row('Try the new window', 'The window being built: the reader, in one column. This same switch there brings this window back.', tryNew, 'new window shell'));
     let pct = bridge.size();
     const label = h('span', 'size-pct', `${pct}%`);
     const step = (n: number) => { bridge.setSize(n === 100 ? 100 : pct + n); pct = bridge.size(); label.textContent = `${pct}%`; void save('reading', 'size', pct); };

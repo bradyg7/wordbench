@@ -139,7 +139,7 @@ async function measureAt(browser, size) {
 
   // The first click after the browser starts waits for the page's first frame (seconds, once); that is the browser's
   // start, not the shell, so one throw-away click settles it before anything is timed.
-  await page.goto(`${base}/shell.html`);
+  await page.goto(`${base}/shell.html?test`);
   await page.locator('.reading .w').nth(3).click();
   await page.waitForFunction(() => document.querySelectorAll('.tab-content').length === 2);
   await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
@@ -154,7 +154,7 @@ async function measureAt(browser, size) {
     const touched = [];
     // the first pass of an action on a freshly loaded page also compiles the code it reaches, once; the app is long-lived, so that pass is not timed
     for (let run = -1; run < RUNS; run++) {
-      await page.goto(`${base}/shell.html`);
+      await page.goto(`${base}/shell.html?test`);
       await page.locator('.tab-content.front').first().waitFor();
       await scenario.prepare(page);
       await page.evaluate(watch, await page.evaluate(scenario.acted));

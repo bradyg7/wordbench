@@ -73,7 +73,7 @@ async function three(page: Page) {
 }
 
 test.beforeEach(async ({ page }) => {
-  await page.goto('/shell.html');
+  await page.goto('/shell.html?test');
   await expect(panes(page)).toHaveCount(1);
 });
 

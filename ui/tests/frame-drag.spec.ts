@@ -82,7 +82,7 @@ const afterNextFrame = (page: Page) => page.evaluate(() => new Promise<void>((do
 const liftedCount = (page: Page) => page.locator('.lifted').count();
 
 test.beforeEach(async ({ page }) => {
-  await page.goto('/shell.html');
+  await page.goto('/shell.html?test');
   await expect(panes(page)).toHaveCount(1);
 });
 

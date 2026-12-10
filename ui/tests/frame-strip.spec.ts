@@ -59,7 +59,7 @@ async function onEdge(page: Page, edge: Edge): Promise<void> {
 test.beforeEach(async ({ page }) => {
   await page.setViewportSize(VIEW);
   await standIn(page);
-  await page.goto('/shell.html');
+  await page.goto('/shell.html?test');
   await expect(reader(page)).toBeVisible();
 });
 

@@ -1,0 +1,25 @@
+/* The new window's apps. The reader's column is the accepted prototype's (design/features/reader/prototype): one centred
+   column, no wider than a line reads well, one verse to a line. */
+.tab-content.bible { overflow-anchor: none; padding-top: 0; }
+.bible-column { max-width: 34em; margin: 0 auto; font: var(--type-read-desk); line-height: 1.65; -webkit-user-select: text; user-select: text; }
+/* room under the last chapter, so any verse can stand at the top */
+.bible-column::after { content: ''; display: block; height: 90vh; }
+.bible-chapter { padding-top: var(--space-3); display: flow-root; }
+.bible-column .bible-title { margin: 0 0 var(--space-2); font: var(--type-chapter); }
+.bible-column .bible-sub { margin: 0 0 var(--space-3); font: var(--type-read-desk); line-height: 1.65; font-style: italic; color: var(--muted); }
+.bible-column .bible-verse { margin: 0; padding: 1px 0 3px; font: inherit; }
+.bible-num { margin-right: 5px; font: 600 12px/1 var(--font-ui); color: var(--accent); }
+.bible-column .w { cursor: text; }
+.bible-column .w:hover { background: none; }
+.bible-column .w.it { font-style: italic; font-weight: 500; color: color-mix(in srgb, var(--fg) 60%, var(--accent)); }
+.bible-column .w.nd { font-variant-caps: small-caps; }
+.bible-column .w.wj { color: var(--jesus); }
+
+.bible-settings .bible-row { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); max-width: 34em; min-height: 36px; cursor: pointer; }
+.bible-row-text { display: flex; flex-direction: column; font: var(--type-body-strong); }
+.bible-row-text .meta { margin: 0; }
+.bible-switch { appearance: none; -webkit-appearance: none; flex: none; position: relative; width: 40px; height: 24px; margin: 0; border: 1px solid var(--line); border-radius: 12px; background: var(--sunken); cursor: pointer; }
+.bible-switch::after { content: ''; position: absolute; top: 2px; left: 2px; width: 18px; height: 18px; border-radius: 50%; background: var(--muted); }
+.bible-switch:checked { background: var(--accent); border-color: var(--accent); }
+.bible-switch:checked::after { left: 18px; background: var(--on-accent); }
+.bible-switch:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }

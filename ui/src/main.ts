@@ -1524,6 +1524,7 @@ bridge.size = () => sizePct;
 bridge.setSize = setSize;
 bridge.version = () => version;
 bridge.setVersion = setVersion;
+bridge.savePlace = savePlace;
 bridge.openKeys = () => void openKeys();
 bridge.inputMode = () => selector.mode;
 bridge.setInputMode = m => { selector.mode = m as InputMode; document.documentElement.dataset.input = m; };

@@ -58,7 +58,7 @@ async function openWords(page: Page, n: number): Promise<void> {
 }
 
 test.beforeEach(async ({ page }) => {
-  await page.goto('/shell.html');
+  await page.goto('/shell.html?test');
   await expect(panes(page)).toHaveCount(1);
 });
 
