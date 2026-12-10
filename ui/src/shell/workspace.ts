@@ -6,7 +6,7 @@ export type TabId = number;
 export type Side = 'left' | 'right' | 'top' | 'bottom';
 
 /** The apps: what the strip opens, what a link or a dragged list item may ask for. The trail is not one (see `TRAIL`). */
-export const APP_IDS = ['reader', 'notes', 'entry'] as const;
+export const APP_IDS = ['reader', 'notes', 'entry', 'legend', 'settings'] as const;
 /** The shell's own tab: the trail of closed tabs (F19). It has no places, is not in the strip, and no link or drag may open one. */
 export const TRAIL = 'trail';
 export type AppId = (typeof APP_IDS)[number] | typeof TRAIL;
@@ -124,6 +124,8 @@ export interface Workspace {
    * there.
    */
   go(tab: TabId, place: string): boolean;
+  /** The tab's app moved on by itself (content.ts, `moved`): the place changes and no step is added. */
+  moved(tab: TabId, place: string): boolean;
   /** ← to the step before, at its exact spot; false when there is none. */
   back(tab: TabId): boolean;
   /** → to the step after, at its exact spot; false when there is none. */
@@ -791,6 +793,13 @@ export function createWorkspace(first: Spec, kept?: Arrangement): Workspace {
       t.after = [];
       t.place = place;
       t.spot = 0;
+      emit();
+      return true;
+    },
+    moved(tab, place) {
+      const t = tabs.get(tab);
+      if (!t || !paneOf(tab) || t.place === place) return false;
+      t.place = place;
       emit();
       return true;
     },

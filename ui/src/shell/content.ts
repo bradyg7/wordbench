@@ -23,6 +23,11 @@ export interface TabHost {
    * where it opens as a new tab. A click on it is still the app's own (a list's "Go to" goes in place).
    */
   draggable(item: HTMLElement, opens: Openable): void;
+  /**
+   * The app saying its tab is now at another place of its own, without having been sent there (a reader scrolled into
+   * another chapter): only the tab's name, the kept place and the trail follow. The element stays and no step is added.
+   */
+  moved(place: string): void;
 }
 
 export interface App {

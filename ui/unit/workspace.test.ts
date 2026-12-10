@@ -1729,3 +1729,12 @@ test('the trail tab opens right after the front tab, wherever that is among seve
   ws.openTrail();
   assert.deepEqual(places(panes(ws)[0]), ['r1', 'baro', '', 'tesi', 'lumi']);
 });
+
+test('a place a tab moved to by itself is its place, with no step to go back over (reader items 1 and 2)', () => {
+  const { ws, first } = start();
+  assert.equal(ws.moved(first, 'r2'), true);
+  assert.deepEqual(places(panes(ws)[0]), ['r2']);
+  assert.equal(ws.back(first), false, 'moving by itself left nothing to go back to');
+  assert.equal(ws.moved(first, 'r2'), false, 'the same place again changes nothing');
+  assert.equal(ws.moved(99, 'r3'), false, 'a tab that is not open has no place');
+});

@@ -358,7 +358,16 @@ export function mountWindow(root: HTMLElement, apps: App[], workspace: Workspace
 
   const makeContent = (tab: TabView, inPane: PaneEls): ContentEls => {
     const content = make('div', 'tab-content', { 'data-tab': String(tab.id), 'data-app': tab.app, 'data-place': tab.place, tabindex: '-1' });
+    const drawn: ContentEls = { content, place: tab.place, front: false };
     appById.get(tab.app)?.draw(tab.place, content, {
+      moved: (place) => {
+        // an element already replaced by a newer one has nothing to say about the tab
+        const now = contentEls.get(tab.id);
+        if (now && now !== drawn) return;
+        drawn.place = place;
+        content.dataset.place = place;
+        workspace.moved(tab.id, place);
+      },
       open: (request) => openFrom(tab.id, tab.app, request),
       draggable: (item, opens) => {
         // a link would start the browser's own drag, which the pointer drag (drag.ts) replaces
@@ -368,11 +377,11 @@ export function mountWindow(root: HTMLElement, apps: App[], workspace: Workspace
       },
     });
     content.addEventListener('scroll', () => {
-      if (!heldByFull(tab.id, tab.place)) workspace.setSpot(tab.id, content.scrollTop);
+      if (!heldByFull(tab.id, drawn.place)) workspace.setSpot(tab.id, content.scrollTop);
     }, { passive: true });
     inPane.stage.append(content);
     if (tab.spot) content.scrollTop = tab.spot;
-    return { content, place: tab.place, front: false };
+    return drawn;
   };
 
   const drawChips = (inPane: PaneEls, view: PaneView, labels: Map<TabId, string>) => {
