@@ -60,6 +60,12 @@ fn serve_do(handle: tauri::AppHandle, study: std::path::PathBuf) {
     });
 }
 
+/// The page the window opens with: the new window when the person chose it in Settings.
+fn window_url() -> WebviewUrl {
+    let choice = wb_core::setup::setting("window");
+    WebviewUrl::App(wb_core::setup::window_page(choice.as_deref()).into())
+}
+
 /// The window's answer to a `wb do` line: `{ok, said}` or `{ok: false, error}`.
 #[tauri::command]
 fn do_done(app: State<App>, id: u64, reply: Value) {
@@ -733,7 +739,7 @@ fn main() {
             }
             let preset = std::env::var("WB_WINDOW").unwrap_or_else(|_| "laptop".into());
             let &(_, w, h) = PRESETS.iter().find(|p| p.0 == preset).unwrap_or(&PRESETS[4]);
-            let b = WebviewWindowBuilder::new(app, "main", WebviewUrl::default())
+            let b = WebviewWindowBuilder::new(app, "main", window_url())
                 .title("Bible Workbench")
                 .inner_size(w, h)
                 .min_inner_size(320.0, 320.0)

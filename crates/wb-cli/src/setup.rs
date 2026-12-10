@@ -18,6 +18,24 @@ pub fn commands() -> Vec<Command> {
     )]
 }
 
+/// `wb settings window [new|old]`: prints or sets which window the app opens ("Try the new window"). Kept beside the
+/// app, not in the study folder; the old window is the default, so choosing it removes the setting.
+pub fn window(a: &Args) -> Res {
+    match a.s("key").as_str() {
+        "" => {}
+        "new" => wb_core::setup::set_setting("window", "new").map_err(|x| x.0)?,
+        "old" => wb_core::setup::set_setting("window", "").map_err(|x| x.0)?,
+        _ => return Err("Say new or old: wb settings window new|old".into()),
+    }
+    let chosen = wb_core::setup::setting("window");
+    let word = if chosen.as_deref() == Some("new") {
+        "new"
+    } else {
+        "old"
+    };
+    Ok(Out::Json(json!({ "window": word })))
+}
+
 fn run(_: &Ctx<'_>, a: &Args) -> Res {
     let args = a.list("what");
     match args.first().map(String::as_str).unwrap_or("") {
