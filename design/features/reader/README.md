@@ -63,6 +63,45 @@ parked), Add to…, Save, the top bar, today's reading strip (to reading plans),
 - Margins or icons, one chapter, font and theme sit in a Settings tab beside.
 - Listen is in the right-click menu.
 
+## Kept from today's reader
+
+The person, 2026-12-09: keep every current feature unless a decision above says otherwise. The prototype showed only
+what changes; what it left out is not removed. Read from the app's code (`ui/src`) at `main` 6cd2fe2.
+
+- **The text:** paragraphs, poetry lines, italics, small capitals for the divine name, words of Jesus, psalm titles. A
+  long chapter appears at once where it is opened.
+- **Place and moving:** reopens at the same verse; back (Alt + Left); Left and Right turn the chapter in whichever
+  reader has the keyboard; the book and chapter picker; a typed reference goes there; a resize or new text size keeps
+  the verse; scrollbars show while scrolling.
+- **A second reader:** a verse opens in a new tab or pane, with the asked verses marked, its own picker and chapter
+  turning, its own selection and annotations, and Send to the reader.
+- **Selecting:** drag over words; a verse number takes the whole verse; Shift + click takes a span, also across chapters
+  of one book. Touch: press and hold, two handles, drag to extend.
+- **Annotations:** highlight, underline, circle, box, arrow, margin note; keys H U C B A N and 1 to 6; quick and recent
+  styles, any color, naming a new one in the Legend.
+- **Signs on the text:** folder colors by verse numbers, the sign for a verse or chapter written on in a page, the `?`
+  for an open question, names on pointing.
+- **Right-click:** on a selection, the annotation actions; on a verse, Open in a new tab, Go to in the reader (second
+  reader), Select the verse, Mark read to here, Mark the chapter read, Copy.
+- **Copy:** with its reference, in the layout chosen in Settings, also across chapters.
+- **Find:** Ctrl + F in the chapter, Enter and Shift + Enter step, Esc closes.
+- **Listen:** from the verse at the top; pause, resume, stop, voice, speed; offers Mark read when the plan asks.
+- **Reading log and plans:** times read and when, Mark unread, the line beside verses read, the plan's card at the end
+  of a reading.
+- **The rest:** text size keys (Ctrl + plus, minus, 0), light and dark and themes, full screen (F11), the chapter PDF,
+  margin as notes or signs, show or hide annotations, every action also a `wb` command.
+
+**Goes because of a decision above:** the word card and the mark card, the "A click on a word opens" setting,
+Alt + click for the Interlinear pane, the KJV and YLT switch.
+
+**Not yet decided** (recommended answer in brackets):
+1. The colors-only choice leaves underline, circle, box and arrow where? [right-click and their keys]
+2. The verse card on pointing at a verse number, when cards on hover is on? [keep, off by default as today]
+3. Ctrl + J quick capture and the pen write on a verse outside the margin note. [keep, as Notebook writing]
+4. The `?` sign for open questions on verses. [keep; only marking a margin note as a question was dropped]
+5. Reading mode (text only) next to full screen. [keep]
+6. Find in a continuous Bible. [the chapter on screen, as today]
+
 ## What the person said at play
 
 **2026-12-09, round 1.** Wanted smooth scroll; zoom lagged; liked notes in the margin and the small signs; no box or
