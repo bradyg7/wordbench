@@ -71,7 +71,8 @@ The person, 2026-12-09: keep every current feature unless a decision above says 
 what changes; what it left out is not removed. Read from the app's code (`ui/src`) at `main` 6cd2fe2.
 
 - **The text:** italics, small capitals for the divine name, words of Jesus, psalm titles. A long chapter appears at
-  once where it is opened. Paragraphs go, because every verse is its own line.
+  once where it is opened. Paragraphs and the line breaks inside poetry verses go: one verse
+  is one line.
 - **Place and moving:** reopens at the same verse; back (Alt + Left); Left and Right (and a swipe) land at the top of the
   chapter, in whichever reader has the keyboard; the book and chapter picker; a typed reference goes there; a resize or new text size keeps
   the verse; scrollbars show while scrolling.
@@ -104,8 +105,6 @@ and reader "Cards on hover" settings, the KJV and YLT switch, quick capture and 
 - Open questions: the idea is kept, for a later phase with annotations or margin notes.
 - "Reading mode" (today a switch that hides all highlights and annotations) is not yet defined.
 - Find's command.
-
-**Not yet answered:** do the line breaks inside poetry verses go too? (Recommended: yes, one verse is one line.)
 
 ## What the person said at play
 
