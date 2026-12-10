@@ -1,6 +1,7 @@
 <!doctype html>
-<!-- PROTOTYPE (reader), throwaway. Two reading layouts, switched from the bar at the bottom or ?layout=columns|scroll,
-     on the frame. Scripture comes from data.js (made by data.mjs from wb); notes and marks are made-up samples. -->
+<!-- PROTOTYPE (reader), throwaway. The one-column reader with the choices decided in the 2026-12-09 grilling, on the
+     frame. Scripture comes from bible.js (made by data.mjs from wb); notes and marks are made-up samples.
+     Nothing is saved: closing the window forgets everything. -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -12,557 +13,710 @@
 <link rel="stylesheet" href="../../../../../Main/node_modules/@fontsource/literata/700.css">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=EB+Garamond:ital,wght@0,400;0,700;1,400&family=Tinos:ital,wght@0,400;0,700;1,400&display=swap">
 <style>
-  :root { --size: 19px; --read: "Literata", Palatino, serif; }
-  * { box-sizing: border-box; margin: 0; padding: 0; }
+  :root { --read: "Literata", Palatino, serif; --thumb: #111; --track: transparent; }
+  :root[data-theme="dark"] { --thumb: #000; --track: #2c2c2c; }
+  * { box-sizing: border-box; margin: 0; padding: 0; scrollbar-width: thin; scrollbar-color: var(--thumb) var(--track); }
   body { height: 100vh; overflow: hidden; display: flex; background: var(--sunken); color: var(--fg); font: var(--type-body); }
-  button { font: var(--type-small-strong); color: var(--fg); background: none; border: 0; cursor: pointer; border-radius: var(--radius-control); padding: 5px 9px; }
+  button, input { font: var(--type-small); color: var(--fg); background: none; border: 0; border-radius: var(--radius-control); }
+  button { cursor: pointer; padding: 4px 9px; }
   button:hover { background: var(--accent-soft); }
-  button.on { background: var(--accent); color: var(--on-accent); }
-  #strip { width: 44px; display: flex; flex-direction: column; align-items: center; gap: 6px; padding-top: 8px; color: var(--muted); }
-  #strip span { width: 30px; height: 30px; border-radius: var(--radius-control); display: grid; place-items: center; font: var(--type-caption); }
-  #strip span.on { background: var(--accent-soft); color: var(--accent); }
-  #grid { flex: 1; display: flex; gap: 6px; padding: 6px 6px 46px 0; min-width: 0; }
+  button:disabled { opacity: .35; cursor: default; background: none; }
+  svg { display: block; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
+
+  #strip { width: 44px; display: flex; flex-direction: column; align-items: center; gap: 4px; padding-top: 8px; flex: none; }
+  #strip button { width: 32px; height: 32px; padding: 0; display: grid; place-items: center; color: var(--muted); }
+  #strip button.on { background: var(--accent-soft); color: var(--accent); }
+  #strip .low { margin-top: auto; }
+  #strip button:last-child { margin-bottom: 8px; }
+  #grid { flex: 1; display: flex; padding: 6px 6px 6px 0; gap: 5px; min-width: 0; }
   .pane { background: var(--bg); border: 1px solid var(--line); border-radius: var(--radius-card); display: flex; flex-direction: column; min-width: 0; overflow: hidden; }
-  .tabs { display: flex; align-items: center; gap: 6px; padding: 4px 6px; background: var(--sunken); border-bottom: 1px solid var(--line); }
-  .tab { font: var(--type-small-strong); background: var(--bg); padding: 3px 10px; border-radius: var(--radius-control); }
-  #reader { flex: 1 1 0; }
-  #side { flex: 0 0 340px; }
+  .tabs { display: flex; align-items: center; gap: 4px; padding: 3px 6px; background: var(--sunken); border-bottom: 1px solid var(--line); flex: none; }
+  .tabs button { padding: 2px 7px; }
+  .grip { color: var(--muted); cursor: grab; padding: 0 4px; user-select: none; }
+  .tab, .tabs input { font: var(--type-small-strong); background: var(--bg); padding: 2px 9px; border-radius: var(--radius-control); }
+  .tabs input { width: 170px; outline: none; }
+  .gap { flex: 1; }
+  #reader { flex: 1 1 0; --size: 19px; }
+  #side { flex: 0 0 320px; }
   #side[hidden] { display: none; }
-  #sidebody { padding: var(--space-4); overflow: auto; display: flex; flex-direction: column; gap: var(--space-3); }
-  #view { flex: 1; position: relative; overflow: hidden; touch-action: pan-y; }
-  #flow { position: absolute; inset: 0; }
-  .scrolling #flow { overflow-y: auto; }
-  .columns #flow { overflow-x: auto; overflow-y: hidden; display: flex; align-items: stretch; gap: 36px; padding: 14px 24px 4px; cursor: grab; }
-  .columns #flow.dragging { cursor: grabbing; user-select: none; }
-  .columns .col { overflow-y: auto; overflow-x: hidden; scrollbar-width: thin; scrollbar-color: #222 transparent; height: 100%; }
-  .page { display: flex; justify-content: center; padding: 14px 24px 60vh; }
-  .col { position: relative; width: var(--colw); flex: 0 0 var(--colw); }
-  .seg { display: flex; align-items: stretch; }
-  .txt { width: var(--textw); flex: 0 0 var(--textw); }
+  #splitter { width: 5px; margin: 0 -5px; cursor: col-resize; flex: none; z-index: 2; }
+  #grid:has(#side[hidden]) #splitter { display: none; }
+
+  #flow { flex: 1; overflow-y: auto; overflow-x: hidden; outline: none; touch-action: pan-y; padding: 0 12px; }
+  #flow::after { content: ""; display: block; height: 50vh; }
+  .row { display: grid; grid-template-columns: var(--textw) var(--mw); justify-content: center; }
   .verse, .title, .end { font: 400 var(--size)/1.65 var(--read); }
   .verse { padding: 1px 0 3px; }
-  .verse.sel { background: var(--accent-soft); border-radius: 4px; }
-  .num { font: 600 11px var(--font-ui); color: var(--accent); margin-right: 5px; vertical-align: .35em; cursor: pointer; }
+  .title { font-weight: 700; font-size: calc(var(--size) * 1.37); padding: 28px 0 8px; }
+  .end { display: flex; align-items: center; gap: 12px; padding: 14px 0 0; }
+  .end::before, .end::after { content: ""; flex: 1; border-top: 1px solid var(--line); }
+  .end button { color: var(--muted); font: var(--type-caption); }
+  .num { font: 600 max(10px, calc(var(--size) * .58)) var(--font-ui); color: var(--accent); margin-right: 5px; vertical-align: .35em; cursor: pointer; user-select: none; }
   .w { cursor: pointer; }
   .w.it { font-style: italic; }
   .w.wj { color: var(--jesus); }
   .w.yellow { background: var(--hl-yellow); } .w.green { background: var(--hl-green); } .w.blue { background: var(--hl-blue); }
-  .w.line { text-decoration: underline; text-decoration-color: var(--thread-a); text-decoration-thickness: 2px; text-underline-offset: 4px; }
-  .title { font-weight: 700; font-size: calc(var(--size) * 1.37); padding: 12px 0 8px; }
-  .end { display: flex; align-items: center; gap: 10px; padding: 8px 0 4px; color: var(--muted); }
-  .end::before, .end::after { content: ""; flex: 1; border-top: 1px solid var(--line); }
-  .end button { color: var(--muted); font: var(--type-caption); }
-  .mcell { flex: 1; min-width: 0; overflow-wrap: anywhere; position: relative; min-height: 1.65em; cursor: text; }
-  .minner { position: absolute; inset: 0 0 4px 14px; overflow: hidden; pointer-events: none; }
-  .n { font: 400 calc(var(--size) * .7)/1.45 var(--read); color: var(--muted); overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; margin-bottom: 4px; pointer-events: auto; cursor: text; }
-  .n:hover { color: var(--fg); }
-  .sign { display: inline-flex; align-items: center; gap: 3px; font: var(--type-caption); color: var(--accent); background: var(--bg); cursor: pointer; padding: 0 3px; border-radius: 4px; pointer-events: auto; }
-  .minner > .sign { position: absolute; right: 0; bottom: 0; }
-  .mcell > .sign { margin: 6px 0 0 8px; }
-  .open { border-left: 2px solid var(--accent); padding: 0 0 4px 10px; margin: 2px 0 8px 12px; cursor: text; }
-  .txt > .open { margin: 2px 0 10px; }
-  .note { padding: 0 0 7px; }
-  .note p, .new { font: 400 calc(var(--size) * .75)/1.5 var(--read); outline: none; min-height: 1.5em; white-space: pre-wrap; overflow-wrap: anywhere; }
-  .new:empty::before { content: "Write…"; color: var(--muted); opacity: .6; }
-  .note small { font: 400 max(9px, calc(var(--size) * .55))/1.4 var(--font-ui); color: var(--muted); }
-  .arrow { position: absolute; top: 50%; translate: 0 -50%; z-index: 3; width: 28px; height: 56px; opacity: 0; font-size: 22px; color: var(--muted); transition: opacity .15s; }
-  .arrow.show { opacity: .85; }
-  #prev { left: 2px; } #next { right: 2px; }
-  #side textarea { display: none; }
-  .pop { position: fixed; z-index: 10; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-control); box-shadow: 0 6px 24px var(--scrim); padding: 4px; min-width: 190px; }
-  .pop button { display: flex; justify-content: space-between; gap: 18px; width: 100%; font: var(--type-small); text-align: left; }
-  .pop button i { font-style: normal; color: var(--muted); }
-  .pop .row { display: flex; align-items: center; gap: 8px; padding: 4px 8px; font: var(--type-small); }
-  .swatch { width: 22px; height: 12px; border-radius: 3px; }
-  #toast { position: fixed; left: 50%; bottom: 64px; translate: -50% 0; z-index: 20; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-pill); padding: 6px 14px; font: var(--type-small); box-shadow: 0 6px 24px var(--scrim); }
+  .w.pink { background: var(--hl-pink); } .w.orange { background: var(--hl-orange); }
+
+  /* margin notes: no box, no line, only the words and a cursor */
+  .m { position: relative; cursor: text; min-width: 0; padding-left: 16px; overflow-wrap: anywhere; }
+  .chn { margin: 0 0 8px; cursor: text; overflow-wrap: anywhere; }
+  .mn { font: 400 calc(var(--size) * .72)/1.45 var(--read); color: var(--muted); white-space: pre-wrap; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; }
+  .m > .mn { position: absolute; left: 16px; right: 0; top: 4px; }
+  .m:hover > .mn { color: var(--fg); }
+  .ed p { font: 400 calc(var(--size) * .75)/1.5 var(--read); outline: none; min-height: 1.5em; white-space: pre-wrap; overflow-wrap: anywhere; margin-bottom: 6px; cursor: text; }
+  .m > .ed { padding-top: 3px; }
+  .ed .below { height: calc(var(--size) * 1.2); cursor: text; }
+  .sign { color: var(--accent); cursor: pointer; padding: 6px 0 0; width: max-content; }
+  .narrow .m { padding-left: 6px; }
+
+  #sidebody { padding: var(--space-4); overflow: auto; display: flex; flex-direction: column; gap: var(--space-3); flex: 1; }
+  #sidebody h3 { font: 700 20px/1.3 var(--read); }
+  .muted { color: var(--muted); font: var(--type-small); }
+  .choice { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+  .choice button { border: 1px solid var(--line); border-radius: var(--radius-pill); padding: 3px 12px; }
+  .choice button.on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+  .list button { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; padding: 6px 8px; }
+  .list button.off { opacity: .4; }
+
+  .pop { position: fixed; z-index: 10; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-control); box-shadow: 0 6px 24px var(--scrim); padding: 4px; }
+  .menu { min-width: 220px; }
+  .menu > button { display: flex; justify-content: space-between; gap: 18px; width: 100%; text-align: left; }
+  .menu button i { font-style: normal; color: var(--muted); }
+  .menu hr { border: 0; border-top: 1px solid var(--line); margin: 4px 0; }
+  .label { display: flex; align-items: center; gap: 8px; padding: 3px 8px; font: var(--type-small); white-space: nowrap; }
+  .menu .label { color: var(--muted); }
+  .colors { display: flex; gap: 3px; }
+  .colors button { padding: 4px 3px; }
+  .swatch { display: block; width: 22px; height: 18px; border-radius: 4px; border: 1px solid var(--line); flex: none; }
+  #toast { position: fixed; left: 50%; bottom: 18px; translate: -50% 0; z-index: 20; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-pill); padding: 6px 14px; font: var(--type-small); box-shadow: 0 6px 24px var(--scrim); }
   #toast:empty { display: none; }
-  #bar { position: fixed; left: 50%; bottom: 6px; translate: -50% 0; z-index: 15; display: flex; flex-wrap: wrap; justify-content: center; gap: 3px 12px; background: #111; color: #eee; border-radius: 18px; padding: 5px 14px; box-shadow: 0 4px 20px #0006; width: max-content; max-width: calc(100vw - 16px); opacity: .94; }
-  #bar span { display: flex; align-items: center; gap: 2px; }
-  #bar em { font: 600 10px var(--font-ui); color: #9a9a9a; font-style: normal; text-transform: uppercase; margin-right: 3px; }
-  #bar button { color: #eee; padding: 3px 8px; }
-  #bar button:hover { background: #333; }
-  #bar button.on { background: #ff5fa2; color: #111; }
-  #measure { position: absolute; visibility: hidden; left: 0; top: 0; width: var(--textw); }
-  body.fs #strip, body.fs #side, body.fs .tabs, body.fs #bar { display: none; }
-  body.fs #grid { padding: 0 !important; }
+
+  body.fs #strip, body.fs #side, body.fs #splitter, body.fs #reader .tabs { display: none; }
+  body.fs #grid { padding: 0; }
   body.fs .pane { border: 0; border-radius: 0; }
-  body.fs.peek #strip { display: flex; }
-  body.fs.peek .tabs, body.fs.peek #bar { display: flex; }
+  body.fs.peek #strip, body.fs.peek #reader .tabs { display: flex; }
+  .slide-next { animation: next .22s ease-out; } .slide-prev { animation: prev .22s ease-out; }
+  @keyframes next { from { transform: translateX(60px); opacity: .2; } }
+  @keyframes prev { from { transform: translateX(-60px); opacity: .2; } }
 </style>
 </head>
 <body>
-<nav id="strip"><span class="on" title="Reader">Aa</span><span title="Notebook">Nb</span><span title="Concordance">Co</span><span title="Legend">Lg</span></nav>
+<nav id="strip"></nav>
 <div id="grid">
   <section class="pane" id="reader">
-    <div class="tabs"><span class="tab" id="tab"></span><span style="flex:1"></span><button id="full">Full screen (F)</button></div>
-    <div id="view"><div id="flow"></div><button class="arrow" id="prev">‹</button><button class="arrow" id="next">›</button></div>
+    <div class="tabs">
+      <span class="grip" title="Drag to move this pane">⠿</span>
+      <button class="tab" id="tab"></button>
+      <input id="goto" hidden placeholder="Book and chapter" aria-label="Book and chapter">
+      <button id="back" title="Back">←</button><button id="fwd" title="Forward">→</button>
+      <span class="gap"></span>
+      <button id="full" title="Full screen (F)">⛶</button><button title="A reader always stays open" disabled>✕</button>
+    </div>
+    <div id="flow" tabindex="-1"></div>
   </section>
+  <div id="splitter"></div>
   <section class="pane" id="side" hidden>
-    <div class="tabs"><span class="tab" id="sidetab"></span><span style="flex:1"></span><button id="sideclose">✕</button></div>
+    <div class="tabs"><span class="grip">⠿</span><span class="tab" id="sidetab"></span><span class="gap"></span><button id="sideclose" title="Close">✕</button></div>
     <div id="sidebody"></div>
   </section>
 </div>
-<div id="measure"></div>
 <div id="toast"></div>
-<div id="bar"></div>
-<script src="data.js"></script>
+<script src="bible.js"></script>
 <script>
 const CH = window.DATA;
 const $ = s => document.querySelector(s);
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
-const view = $('#view'), flow = $('#flow'), measure = $('#measure');
-
-const KNOBS = {
-  layout: ['Layout', { columns: 'Columns', scroll: 'One scroll' }],
-  notes: ['Notes', { margin: 'In margin', signs: 'Signs only' }],
-  reading: ['Reading', { flow: 'Continuous', one: 'One chapter' }],
-  arrows: ['Side arrows', { edge: 'Show near edge', none: 'Never' }],
-  font: ['Font', { literata: 'Literata', times: 'Times', garamond: 'Garamond' }],
-  width: ['Pane', { full: 'Full', half: 'Half', narrow: 'Narrow' }],
-  small: ['Small pane notes', { under: 'Under verse', beside: 'Beside' }],
-  theme: ['Theme', { light: 'Light', dark: 'Dark' }],
-};
-const FONTS = { literata: '"Literata", Palatino, serif', times: '"Tinos", "Times New Roman", serif', garamond: '"EB Garamond", Garamond, serif' };
-const q = new URLSearchParams(location.search);
-const S = {};
-for (const [k, [, vals]] of Object.entries(KNOBS)) S[k] = vals[q.get(k)] ? q.get(k) : Object.keys(vals)[0];
-if (!q.get('theme') && matchMedia('(prefers-color-scheme: dark)').matches) S.theme = 'dark';
-let size = +q.get('size') || 19, chapter = 1, anchor = '1.1', opened = null, selected = null, lastRender = 0;
-const NODES = new Map();   // each verse is built once and reused, so zooming only re-measures
-
-// Sample notes and marks, keyed "chapterIndex.verse". Made up for the prototype.
-const note = (text, date) => ({ text: 'Sample note. ' + text, date });
-const NOTES = {
-  '1.1': [note('Read this chapter again slowly and write down every repeated word.', '3 Nov 2026'),
-          note('Ask about this at the next study.', '19 Nov 2026'),
-          note('Compare with the first chapter of Genesis.', '2 Dec 2026')],
-  '1.2': [note('Short one.', '2 Dec 2026')],
-  '1.6': [note('A long one, to see what happens when a note has far more to say than its verse has room for. It keeps going: list the people named in this chapter, in order, with the verse each one first appears in, then look for the same names in the other books, then write what was found on a page of its own and link it back here. Also check the words that are in italics.', '8 Dec 2026')],
-  '1.14': [note('Come back to this one.', '1 Dec 2026')],
-  '1.29': [note('First of two.', '4 Dec 2026'), note('Second of two.', '9 Dec 2026')],
-  '0.32': [note('Mark this for Sunday.', '30 Nov 2026')],
-  '3.16': [note('Memorize.', '5 Dec 2026')],
-};
-// [first word, last word, color or line, name, date]
-const MARKS = {
-  '1.1': [[0, 2, 'yellow', 'My yellow', '3 Nov 2026']],
-  '1.4': [[0, 3, 'green', 'My green', '19 Nov 2026'], [2, 5, 'line', 'My orange line', '1 Dec 2026']],
-  '1.14': [[0, 4, 'blue', 'My blue', '1 Dec 2026']],
-  '3.16': [[0, 8, 'yellow', 'My yellow', '5 Dec 2026']],
-};
-
-// ---------- building blocks ----------
-function blocks() {
-  const list = [];
-  CH.forEach((c, ci) => {
-    if (S.reading === 'one' && ci !== chapter) return;
-    list.push({ type: 'title', ci, key: ci + '.title' });
-    for (const v of c.verses) list.push({ type: 'verse', ci, v, key: ci + '.' + v.v });
-    list.push({ type: 'end', ci, key: ci + '.end' });
-  });
-  return list;
+if (!CH) {
+  document.body.textContent = 'bible.js is missing. Run: node design/features/reader/prototype/data.mjs (with WB_STUDY_DIR set to an empty folder).';
+  throw new Error('no data');
 }
-function draw(b) {
-  const c = CH[b.ci];
-  if (b.type === 'title') { const t = el('div', 'title', c.book + ' ' + c.c); t.dataset.title = b.ci; return t; }
-  if (b.type === 'end') {
-    const d = el('div', 'end'), btn = el('button', '', 'Mark ' + c.book + ' ' + c.c + ' read');
-    btn.onclick = () => { btn.textContent = '✓ Read'; };
-    d.append(btn); return d;
-  }
-  const d = el('div', 'verse' + (selected === b.key ? ' sel' : ''));
-  d.dataset.key = b.key;
-  d.append(el('span', 'num', b.v.v));
-  b.v.words.forEach(([t, s, it, wj], i) => {
+const flow = $('#flow'), reader = $('#reader');
+const TODAY = '9 Dec 2026';
+const COLORS = ['yellow', 'green', 'blue', 'pink', 'orange'];
+const FONTS = { Literata: '"Literata", Palatino, serif', Times: '"Tinos", "Times New Roman", serif', Garamond: '"EB Garamond", Garamond, serif' };
+const S = { font: 'Literata', theme: new URLSearchParams(location.search).get('theme') || 'System', notes: 'In the margin', reading: 'Continuous' };
+let size = 19, current = 0, opened = null, selectedKey = null, sideKind = '';
+const hidden = new Set();               // mark colors switched off in the Legend
+
+const chapterIndex = (book, c) => CH.findIndex(x => x.book === book && x.c === c);
+const refOf = i => CH[i].book + ' ' + CH[i].c;
+const parseKey = key => { const at = key.lastIndexOf(':'), ref = key.slice(0, at), sp = ref.lastIndexOf(' '); return { ci: chapterIndex(ref.slice(0, sp), +ref.slice(sp + 1)), v: +key.slice(at + 1) }; };
+
+// ---------- sample notes and marks (made up for the prototype) ----------
+const para = (text, date) => ({ text: 'Sample note. ' + text, date });
+const NOTES = {
+  'John 1:1': [para('Read this chapter again slowly and write down every repeated word.', '3 Nov 2026'),
+               para('Ask about this at the next study.', '19 Nov 2026'),
+               para('Compare with the first chapter of Genesis.', '2 Dec 2026')],
+  'John 1:6': [para('A long one, to see what happens when a note has far more to say than its verse has room for. It keeps going: list the people named in this chapter, in order, with the verse each one first appears in, then look for the same names in the other books, then write what was found on a page of its own and link it back here. Also check the words that are in italics.', '8 Dec 2026')],
+  'John 1:14': [para('Come back to this one.', '1 Dec 2026')],
+  'John 1:29': [para('First paragraph.', '4 Dec 2026'), para('Second paragraph.', '9 Dec 2026')],
+  'Luke 24:32': [para('Mark this for Sunday.', '30 Nov 2026')],
+  'John 3:16': [para('Memorize.', '5 Dec 2026')],
+};
+const CHNOTES = { 'John 1': [para('A note on the whole chapter sits here, under its title.', '28 Nov 2026')] };
+// [first word, last word, color]
+const MARKS = { 'John 1:1': [[0, 2, 'yellow']], 'John 1:4': [[0, 3, 'green']], 'John 1:14': [[0, 4, 'blue']], 'John 3:16': [[0, 8, 'yellow']] };
+
+// ---------- drawing the text ----------
+const SIGN = '<svg width="12" height="13" viewBox="0 0 11 12"><path d="M1 1h6l3 3v7H1z"/><path d="M3 6h5M3 8.5h5"/></svg>';
+
+function drawVerse(key, v) {
+  const d = el('div', 'verse'); d.dataset.key = key;
+  d.append(el('span', 'num', v.v));
+  const marks = (MARKS[key] || []).filter(m => !hidden.has(m[2]));
+  v.words.forEach(([t, s, it, wj], i) => {
     const text = t.replace('¶', '').replace(/^\s+/, ''), space = /\s$/.test(text);
     const w = el('span', 'w' + (it ? ' it' : '') + (wj ? ' wj' : ''), text.replace(/\s+$/, ''));
     w.dataset.s = s || ''; w.dataset.i = i;
-    for (const [a, z, color] of MARKS[b.key] || []) if (i >= a && i <= z) w.classList.add(color);
-    const joins = (MARKS[b.key] || []).some(([a, z]) => i >= a && i < z);
+    for (const [a, z, color] of marks) if (i >= a && i <= z) w.classList.add(color);
+    const joins = marks.some(([a, z]) => i >= a && i < z);
     d.append(w); if (space) { if (joins) w.append(' '); else d.append(' '); }
   });
   return d;
 }
 
-const noteIcon = n => {
-  const s = el('span', 'sign');
-  s.innerHTML = '<svg width="11" height="12" viewBox="0 0 11 12" fill="none" stroke="currentColor"><path d="M1 1h6l3 3v7H1z"/><path d="M3 6h5M3 8.5h5"/></svg>' + n;
-  return s;
-};
-
-// ---------- layout ----------
-let G;  // geometry
-const node = b => {
-  let n = NODES.get(b.key);
-  if (!n) { n = draw(b); n.dataset.block = b.key; NODES.set(b.key, n); }
-  if (b.type === 'verse') n.classList.toggle('sel', selected === b.key);
-  return n;
-};
-function geometry() {
-  const W = view.clientWidth, H = view.clientHeight;
-  const wantMargin = size * 9.5;
-  const roomy = W - 48 >= size * 17 + wantMargin;
-  const margin = roomy ? wantMargin : 34;
-  const room = Math.floor(W - 48 - margin);
-  const textW = S.layout === 'columns' ? Math.floor(Math.min(size * 20, room)) : Math.floor(Math.min(size * 29, room));
-  return { W, H: H - 26, textW, margin: Math.floor(margin), narrow: !roomy };
-}
-
-const keyBlock = key => { const [ci, v] = key.split('.').map(Number); return CH[ci].verses.find(x => x.v === v); };
-function column(items) { const col = el('div', 'col'); col.items = items; fillColumn(col); return col; }
-
-// A noted verse starts a stretch of margin that runs to the next noted verse. The opened verse gets a stretch of
-// its own that grows to fit its notes, so the text below moves down and no other note is covered.
-function fillColumn(col) {
-  col.replaceChildren();
-  let seg, txt, prev;
-  for (const b of col.items) {
-    const verse = b.type === 'verse';
-    const list = verse && NOTES[b.key]?.length ? NOTES[b.key] : null;
-    const isOpen = verse && opened === b.key;
-    if (!seg || list || isOpen || prev === opened || b.type === 'title') {
-      seg = el('div', 'seg'); txt = el('div', 'txt'); const cell = el('div', 'mcell');
-      seg.append(txt, cell); col.append(seg);
-      if (isOpen && !G.narrow) cell.append(editor(b.key));
-      else if (list) margin(cell, b.key, list);
-    }
-    txt.append(node(b));
-    if (isOpen && G.narrow && S.small === 'under') txt.append(editor(b.key));
-    prev = b.key;
+function drawChapter(sec) {
+  if (sec.firstChild) return;
+  const ci = +sec.dataset.c, ref = refOf(ci);
+  const head = el('div', 'row'), cell = el('div'), title = el('div', 'title', ref);
+  title.dataset.ref = ref; cell.append(title);
+  if (CHNOTES[ref]?.length || opened === ref) { const n = el('div', 'chn'); n.dataset.key = ref; fillNote(n, ref); cell.append(n); }
+  head.append(cell, el('div'));
+  sec.append(head);
+  for (const v of CH[ci].verses) {
+    const key = ref + ':' + v.v, row = el('div', 'row'), m = el('div', 'm');
+    m.dataset.key = key; row.append(drawVerse(key, v), m); sec.append(row);
+    fillNote(m, key);
   }
-}
-function margin(cell, key, list) {
-  if (G.narrow || S.notes === 'signs') {
-    const sign = noteIcon(list.length); sign.dataset.key = key; cell.append(sign); return;
-  }
-  const inner = el('div', 'minner'); inner.dataset.key = key;
-  for (const x of list) { const n = el('div', 'n', x.text); n.dataset.key = key; inner.append(n); }
-  cell.append(inner);
+  const foot = el('div', 'row'), end = el('div', 'end'), btn = el('button', '', 'Mark ' + ref + ' read');
+  btn.onclick = () => { btn.textContent = '✓ Read'; };
+  end.append(btn); foot.append(end, el('div')); sec.append(foot);
+  sec.style.height = '';
+  clamp(sec);
 }
 
-// Show as much of each note as its space holds; the sign says how many there are when something is cut.
-function fit(root = flow) {
-  for (const inner of root.querySelectorAll('.minner')) {
-    if (inner.scrollHeight <= inner.clientHeight + 1) continue;
-    const notes = [...inner.querySelectorAll('.n')];
-    const lh = parseFloat(getComputedStyle(notes[0]).lineHeight);
-    let room = inner.clientHeight - 16;
-    notes.forEach((n, i) => {
-      const lines = Math.max(i === 0 ? 1 : 0, Math.floor(room / lh));
-      if (!lines) { n.style.display = 'none'; return; }
-      n.style.webkitLineClamp = lines; room -= n.offsetHeight + 4;
-    });
-    const sign = noteIcon(NOTES[inner.dataset.key].length); sign.dataset.key = inner.dataset.key; inner.append(sign);
-  }
+// What a margin cell (or the chapter's note) shows: nothing, the note, a small icon, or the note being written.
+const icons = () => S.notes === 'Icons' || reader.classList.contains('narrow');
+function fillNote(box, key) {
+  box.replaceChildren();
+  const chapterNote = box.classList.contains('chn');
+  const list = (chapterNote ? CHNOTES[key] : NOTES[key]) || [];
+  if (opened === key && (chapterNote || !icons())) { box.append(editor(key)); return; }
+  if (!list.length) return;
+  if (icons() && !chapterNote) { const s = el('div', 'sign'); s.innerHTML = SIGN; box.append(s); return; }
+  box.append(el('div', 'mn', list.map(x => x.text).join('\n')));
+}
+// A closed note is cut to the height of its verse; the chapter note to two lines.
+function clamp(root) {
+  const notes = [...root.querySelectorAll('.mn')];
+  if (!notes.length) return;
+  const lh = parseFloat(getComputedStyle(notes[0]).lineHeight);
+  const lines = notes.map(n => n.parentElement.classList.contains('chn') ? 2 : Math.max(1, Math.floor((n.parentElement.clientHeight - 4) / lh)));
+  notes.forEach((n, i) => { n.style.webkitLineClamp = lines[i]; });
 }
 
-function render() {
-  const t0 = performance.now();
-  document.documentElement.dataset.theme = S.theme;
-  const root = document.documentElement.style;
-  root.setProperty('--size', size + 'px');
-  root.setProperty('--read', FONTS[S.font]);
-  $('#grid').style.paddingBottom = $('#bar').offsetHeight ? $('#bar').offsetHeight + 12 + 'px' : '46px';
-  $('#reader').style.flex = S.width === 'full' ? '1 1 0' : S.width === 'half' ? '0 0 50%' : '0 0 400px';
-  if (S.width !== 'full' && $('#side').hidden) side('Another tab', [el('p', '', 'Stands for whatever else is open.')]);
-  $('#side').style.flex = S.width === 'full' ? '0 0 340px' : '1 1 0';
-  view.classList.toggle('scrolling', S.layout === 'scroll');
-  view.classList.toggle('columns', S.layout === 'columns');
-  G = geometry();
-  root.setProperty('--textw', G.textW + 'px');
-  root.setProperty('--colw', G.textW + G.margin + 'px');
-  const list = blocks();
-  flow.replaceChildren();
-  flow.scrollTop = 0; flow.scrollLeft = 0;
-  if (S.layout === 'scroll') {
-    const p = el('div', 'page'); p.append(column(list)); flow.append(p);
-  } else {
-    measure.replaceChildren(...list.map(node));
-    const heights = [...measure.children].map(n => n.offsetHeight);
-    let extra = 0;   // room the opened notes need beyond their verse
-    const oi = list.findIndex(b => b.key === opened);
-    if (oi >= 0 && (!G.narrow || S.small === 'under')) {
-      const box = editor(opened); box.style.width = (G.narrow ? G.textW : G.margin - 12) + 'px'; measure.append(box);
-      extra = G.narrow ? box.offsetHeight : Math.max(0, box.offsetHeight - heights[oi]);
-    }
-    measure.replaceChildren();
-    const cols = [[]]; let h = 0;
-    list.forEach((b, i) => {
-      const need = heights[i] + (b.type === 'title' ? (heights[i + 1] || 0) : 0);
-      if (h + need > G.H && cols.at(-1).length) { cols.push([]); h = 0; }
-      cols.at(-1).push(b); h += heights[i] + (i === oi ? extra : 0);
-    });
-    flow.append(...cols.map(column));
-  }
-  fit();
-  goTo(anchor);
-  title(); bar();
-  history.replaceState(null, '', '?' + new URLSearchParams({ ...S, size }));
-  lastRender = Math.round(performance.now() - t0);
+// ---------- the whole Bible in one scroll ----------
+// Every chapter has a place of about the right height from the start; its words are drawn when it comes near.
+const near = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting && e.target.isConnected) drawChapter(e.target); }), { root: flow, rootMargin: '1800px 0px' });
+const section = ci => flow.querySelector(`.ch[data-c="${ci}"]`);
+function widths() {
+  const W = flow.clientWidth - 24, noteW = size * 11;
+  reader.classList.toggle('narrow', W < size * 17 + noteW);
+  const mw = Math.floor(icons() ? 28 : noteW), textW = Math.floor(Math.min(size * 29, W - mw));
+  flow.style.setProperty('--textw', textW + 'px');
+  flow.style.setProperty('--mw', mw + 'px');
+  return textW;
 }
-function goTo(key) {
-  const at = flow.querySelector(`[data-block="${key}"]`); if (!at) return;
+function guess(ci, textW) {
+  const perLine = textW / (size * .5);
+  const lines = CH[ci].verses.reduce((n, v) => n + Math.max(1, Math.ceil(v.words.length * 5.2 / perLine)), 0);
+  return Math.round(lines * size * 1.65 + CH[ci].verses.length * 4 + 150);
+}
+function build() {
+  near.disconnect();
+  const textW = widths();
+  const one = S.reading === 'One chapter';
+  const frag = document.createDocumentFragment();
+  for (const ci of one ? [current] : CH.keys()) {
+    const sec = el('section', 'ch'); sec.dataset.c = ci;
+    if (!one) sec.style.height = guess(ci, textW) + 'px';
+    frag.append(sec);
+  }
+  flow.replaceChildren(frag);
+  if (one) drawChapter(flow.firstChild);
+  else for (const sec of flow.children) near.observe(sec);
+}
+
+// The first verse on screen, and how far from the top it is, so that nothing moves under the reader's eyes.
+function here() {
   const f = flow.getBoundingClientRect();
-  if (S.layout === 'scroll') flow.scrollTop += at.getBoundingClientRect().top - f.top - 14;
-  else flow.scrollLeft += at.closest('.col').getBoundingClientRect().left - f.left - 24;
+  const x = Math.min(f.right - 20, Math.max(f.left + 20, f.left + f.width / 2 - 80));
+  for (let y = f.top + 4; y < f.bottom; y += 14) {
+    const hit = document.elementFromPoint(x, y)?.closest('#flow .row');
+    const key = hit?.querySelector('.verse')?.dataset.key;
+    if (key) return { key, dy: hit.getBoundingClientRect().top - f.top };
+  }
+  return { key: refOf(current) + ':1', dy: 14 };
 }
-function firstVisible() {
-  const f = flow.getBoundingClientRect();
-  if (S.layout === 'columns') return [...flow.children].find(c => c.getBoundingClientRect().right > f.left + 80)?.querySelector('[data-block]');
-  return [...flow.querySelectorAll('[data-block]')].find(n => n.getBoundingClientRect().bottom > f.top + 20);
+const verseEl = key => flow.querySelector(`.verse[data-key="${CSS.escape(key)}"]`);
+function restore({ key, dy }) {
+  const sec = section(parseKey(key).ci); if (!sec) return;
+  drawChapter(sec);
+  const v = verseEl(key); if (!v) return;
+  flow.scrollTop += v.parentElement.getBoundingClientRect().top - flow.getBoundingClientRect().top - dy;
 }
-function title() {
-  const f = firstVisible(); if (!f) return;
-  anchor = f.dataset.block; chapter = +anchor.split('.')[0];
-  $('#tab').textContent = CH[chapter].book + ' ' + CH[chapter].c;
+// Lay everything out again (zoom, pane width, a setting), keeping the reader's place.
+function relayout(at = here()) {
+  const { ci } = parseKey(at.key);
+  current = ci;
+  build();
+  for (const i of [ci - 1, ci, ci + 1]) if (section(i)) drawChapter(section(i));
+  restore(at);
+  label();
 }
-const colStep = () => G.textW + G.margin + 36;
-const atEdge = d => S.layout === 'scroll' || (d > 0 ? flow.scrollLeft + flow.clientWidth >= flow.scrollWidth - 4 : flow.scrollLeft <= 4);
-function turn(d, whole) {
-  if (atEdge(d)) { if (S.reading === 'one') jump(chapter + d, d < 0); return; }
-  const by = whole ? Math.max(1, Math.floor(flow.clientWidth / colStep())) * colStep() : colStep();
-  flow.scrollBy({ left: d * by, behavior: 'smooth' });
-}
-function jump(ci, atEnd) {
+
+function goTo(ci, { v, from } = {}) {
   if (!CH[ci]) return;
-  closeNotes();
-  chapter = ci; anchor = ci + (atEnd && S.layout === 'columns' ? '.end' : '.title'); render();
+  finish();
+  current = ci;
+  if (S.reading === 'One chapter') {
+    build(); flow.scrollTop = 0;
+    if (from) flow.firstChild.classList.add(from > 0 ? 'slide-next' : 'slide-prev');
+  } else {
+    for (const i of [ci - 1, ci, ci + 1]) if (section(i)) drawChapter(section(i));
+    flow.scrollTop += section(ci).getBoundingClientRect().top - flow.getBoundingClientRect().top;
+  }
+  if (v) restore({ key: refOf(ci) + ':' + v, dy: 40 });
+  label();
 }
 
-// ---------- notes written in the margin ----------
+// ---------- where the reader is, and the trail ----------
+let trail = [], step = -1, dwell;
+function label() {
+  const top = flow.getBoundingClientRect().top + 60;
+  const sec = [...flow.children].find(s => s.getBoundingClientRect().bottom > top);
+  if (!sec) return;
+  current = +sec.dataset.c;
+  if ($('#tab').textContent === refOf(current)) return;
+  $('#tab').textContent = refOf(current);
+  // a place counts once it has stayed on screen for 3 seconds, so flicking past adds nothing
+  clearTimeout(dwell);
+  const ci = current;
+  dwell = setTimeout(() => {
+    if (current !== ci || trail[step] === ci) return;
+    trail = trail.slice(0, step + 1); trail.push(ci); step = trail.length - 1;
+    trailButtons(); if (sideKind === 'Trail') openTrail();
+  }, 3000);
+}
+function trailButtons() { $('#back').disabled = step <= 0; $('#fwd').disabled = step >= trail.length - 1; }
+function walk(d) { if (trail[step + d] == null) return; step += d; trailButtons(); goTo(trail[step]); }
+$('#back').onclick = () => walk(-1);
+$('#fwd').onclick = () => walk(1);
+let ticking = false;
+flow.addEventListener('scroll', () => {
+  unpop();
+  if (!ticking) { ticking = true; requestAnimationFrame(() => { ticking = false; label(); }); }
+}, { passive: true });
+
+// A stand-in for the book picker, which is designed in its own feature.
+const go = $('#goto');
+$('#tab').onclick = () => { $('#tab').hidden = true; go.hidden = false; go.value = ''; go.focus(); };
+const endGo = () => { go.hidden = true; $('#tab').hidden = false; };
+go.onblur = endGo;
+go.onkeydown = e => {
+  e.stopPropagation();
+  if (e.key === 'Escape') return endGo();
+  if (e.key !== 'Enter') return;
+  const m = go.value.trim().toLowerCase().match(/^(\d?\s*[a-z ]+?)\.?\s*(\d+)?(?::(\d+))?$/);
+  if (!m) return toast('Type a book and a chapter, such as gen 1');
+  const first = CH.find(c => c.book.toLowerCase().replace(/\s/g, '').startsWith(m[1].replace(/\s/g, '')));
+  const ci = first ? chapterIndex(first.book, +(m[2] || 1)) : -1;
+  if (ci < 0) return toast('No such place');
+  endGo(); goTo(ci, { v: m[3] && +m[3] });
+};
+
+// ---------- margin notes ----------
+const listFor = key => key.includes(':') ? NOTES[key] : CHNOTES[key];
+const boxFor = key => flow.querySelector(`.m[data-key="${CSS.escape(key)}"], .chn[data-key="${CSS.escape(key)}"]`);
 function editor(key) {
-  const box = el('div', 'open'); box.dataset.key = key;
-  for (const x of NOTES[key] || []) {
-    const d = el('div', 'note'), p = el('p', '', x.text);
-    p.contentEditable = 'plaintext-only'; p.oninput = () => { x.text = p.innerText; };
-    d.append(p, el('small', '', x.date)); box.append(d);
+  const ed = el('div', 'ed'); ed.dataset.key = key;
+  const below = el('div', 'below'); ed.append(below);
+  const add = (note, text) => { const p = el('p', '', text); p.contentEditable = 'plaintext-only'; p.note = note; ed.insertBefore(p, below); return p; };
+  for (const x of listFor(key) || []) add(x, x.text);
+  if (!ed.querySelector('p')) add(null, '');
+  ed.addNew = () => { const last = [...ed.querySelectorAll('p')].at(-1); return last && !last.innerText.trim() ? last : add(null, ''); };
+  return ed;
+}
+const caretEnd = p => { p.focus({ preventScroll: true }); getSelection().selectAllChildren(p); getSelection().collapseToEnd(); };
+// Keeps what was typed. Each paragraph keeps its own dates; an emptied one goes away.
+function keep(ed) {
+  const key = ed.dataset.key, store = key.includes(':') ? NOTES : CHNOTES;
+  const list = [];
+  for (const p of ed.querySelectorAll('p')) {
+    const text = p.innerText.replace(/\n+$/, '').trim(); if (!text) continue;
+    if (!p.note) list.push({ text, date: TODAY });
+    else list.push(text === p.note.text ? p.note : { ...p.note, text, edited: TODAY });
   }
-  const fresh = el('div', 'new'); fresh.contentEditable = 'plaintext-only';
-  box.append(fresh);
-  return box;
+  if (list.length) store[key] = list; else delete store[key];
 }
-// Keeps what was typed: a new line becomes a note, an emptied note goes away.
-function keep(key, root) {
-  const typed = root.querySelector('.new')?.innerText.trim();
-  const list = (NOTES[key] || []).filter(x => x.text.trim());
-  if (typed) list.push({ text: typed, date: '9 Dec 2026' });
-  NOTES[key] = list;
+function refill(key) {
+  const box = boxFor(key); if (!box) return;
+  if (box.classList.contains('chn') && !CHNOTES[key] && opened !== key) return box.remove();
+  const sec = box.closest('.ch');
+  fillNote(box, key); clamp(sec);
 }
-// One scroll only needs the one column filled again. Columns are laid out again so that nothing drops off the bottom.
-function redo(key) {
-  if (S.layout === 'columns') { const left = flow.scrollLeft; render(); flow.scrollLeft = left; return; }
-  const col = flow.querySelector(`[data-block="${key}"]`)?.closest('.col'); if (!col) return;
-  const top = flow.scrollTop; fillColumn(col); fit(col); flow.scrollTop = top;
+// Changes something while one element stays where it is on screen.
+function holding(node, change) {
+  const top = node?.getBoundingClientRect().top;
+  change();
+  if (node?.isConnected) flow.scrollTop += node.getBoundingClientRect().top - top;
 }
-function closeNotes() {
+function finish() {
   if (!opened) return;
-  const key = opened, box = document.querySelector('.open'); if (box) keep(key, box);
-  opened = null; redo(key);
-  if (!$('#side').hidden && $('#sidetab').textContent === 'Margin notes') { $('#side').hidden = true; render(); }
+  const key = opened, ed = document.querySelector('.ed'); if (ed) keep(ed);
+  opened = null;
+  if (sideKind === 'Margin note') closeSide();
+  refill(key);
 }
-function openNotes(key, at) {
+function openNote(key, { at, fresh } = {}) {
+  const chapterNote = !key.includes(':');
   if (opened !== key) {
-    closeNotes();
+    finish();
+    const stay = chapterNote ? flow.querySelector(`.title[data-ref="${CSS.escape(key)}"]`) : verseEl(key);
     opened = key;
-    if (G.narrow && S.small === 'beside') return beside(key);
-    redo(key);
+    if (chapterNote) {
+      holding(stay, () => { if (!boxFor(key)) { const n = el('div', 'chn'); n.dataset.key = key; stay.after(n); } refill(key); });
+    } else if (icons()) openSide('Margin note', [el('h3', '', key), editor(key)]);
+    else holding(stay, () => refill(key));
   }
-  const box = flow.querySelector('.open'); if (!box) return;
-  const target = at != null ? box.querySelectorAll('.note p')[at] : box.querySelector('.new');
-  target?.focus({ preventScroll: true });
-  if (target) getSelection().selectAllChildren(target), getSelection().collapseToEnd();
-  box.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  const ed = document.querySelector('.ed'); if (!ed) return;
+  if (fresh) return caretEnd(ed.addNew());
+  // put the cursor where the click was, when it was on a paragraph
+  const spot = at && document.caretRangeFromPoint(at.x, at.y);
+  const p = spot && spot.startContainer.parentElement?.closest('.ed p');
+  if (p) { p.focus({ preventScroll: true }); getSelection().removeAllRanges(); getSelection().addRange(spot); }
+  else caretEnd([...ed.querySelectorAll('p')].at(-1));
+  ed.scrollIntoView({ block: 'nearest' });
+}
+function noteClick(e) {
+  const ed = e.target.closest('.ed');
+  if (ed) { if (e.target.closest('.below') || e.target === ed) caretEnd(ed.addNew()); return true; }
+  const box = e.target.closest('.m, .chn'); if (!box) return false;
+  const key = box.dataset.key, mn = box.querySelector('.mn')?.getBoundingClientRect();
+  if (!mn) openNote(key);
+  else openNote(key, e.clientY > mn.bottom + 2 ? { fresh: true } : { at: { x: e.clientX, y: e.clientY } });
+  return true;
 }
 
 // ---------- the pane beside ----------
-function side(name, nodes) { $('#sidetab').textContent = name; $('#sidebody').replaceChildren(...nodes); $('#side').hidden = false; }
-function openSide(name, nodes) { const was = $('#side').hidden; side(name, nodes); if (was) render(); }
-function beside(key) {
-  anchor = key;
-  const [ci, v] = key.split('.');
-  openSide('Margin notes', [el('h4', '', `${CH[ci].book} ${CH[ci].c}:${v}`), editor(key)]);
-  $('#side .new')?.focus();
+function openSide(kind, nodes, title = kind) {
+  const was = $('#side').hidden, at = was ? here() : null;
+  sideKind = kind; $('#sidetab').textContent = title; $('#side').hidden = false;
+  if (was) { const keepOpen = opened; opened = null; relayout(at); opened = keepOpen; }
+  $('#sidebody').replaceChildren(...nodes);
+  strip();
 }
-$('#sideclose').onclick = () => { closeNotes(); $('#side').hidden = true; S.width = 'full'; render(); };
-
-// ---------- hover label, right-click menu ----------
-let pop = null;
-const unpop = () => { pop?.remove(); pop = null; };
-function popup(x, y, nodes) {
-  unpop(); pop = el('div', 'pop'); pop.append(...nodes); document.body.append(pop);
-  pop.style.left = Math.min(x, innerWidth - pop.offsetWidth - 8) + 'px';
-  pop.style.top = Math.min(y, innerHeight - pop.offsetHeight - 8) + 'px';
+function closeSide() {
+  if ($('#side').hidden) return;
+  const at = here(); sideKind = ''; $('#side').hidden = true; $('#sidebody').replaceChildren(); relayout(at); strip();
 }
-const marksOn = w => (MARKS[w.closest('.verse').dataset.key] || []).filter(([a, z]) => +w.dataset.i >= a && +w.dataset.i <= z);
-const row = ([, , color, name, date]) => {
-  const r = el('div', 'row'), s = el('span', 'swatch');
-  s.style.background = color === 'line' ? 'var(--thread-a)' : `var(--hl-${color})`;
-  if (color === 'line') s.style.height = '2px';
-  r.append(s, el('span', '', name + (date ? ' · ' + date : '')));
-  return r;
+$('#sideclose').onclick = () => { if (sideKind === 'Margin note') finish(); else closeSide(); };
+$('#splitter').onpointerdown = e => {
+  e.preventDefault();
+  const move = ev => { $('#side').style.flexBasis = Math.max(220, Math.min(innerWidth - 300, innerWidth - ev.clientX - 6)) + 'px'; };
+  const up = () => { removeEventListener('pointermove', move); removeEventListener('pointerup', up); };
+  addEventListener('pointermove', move); addEventListener('pointerup', up);
 };
-let hover;
-flow.addEventListener('mouseover', e => {
-  const w = e.target.closest('.w'); clearTimeout(hover);
-  if (pop?.dataset.hover) unpop();
-  if (!w || drag || (pop && !pop.dataset.hover)) return;
-  const m = marksOn(w); if (!m.length) return;
-  hover = setTimeout(() => { popup(e.clientX + 8, e.clientY + 16, m.map(x => row([...x.slice(0, 4), '']))); pop.dataset.hover = 1; }, 350);
+
+function choice(label, key, values) {
+  const d = el('div'); d.append(el('div', 'muted', label));
+  const row = el('div', 'choice');
+  for (const v of values) {
+    const b = el('button', S[key] === v ? 'on' : '', v);
+    b.onclick = () => { finish(); const at = here(); S[key] = v; look(); relayout(at); openSettings(); };
+    row.append(b);
+  }
+  d.append(row); return d;
+}
+const openSettings = () => openSide('Settings', [
+  choice('Reading font', 'font', Object.keys(FONTS)),
+  choice('Theme', 'theme', ['System', 'Light', 'Dark']),
+  choice('Reading', 'reading', ['Continuous', 'One chapter']),
+  choice('Margin notes', 'notes', ['In the margin', 'Icons']),
+]);
+function openLegend() {
+  const list = el('div', 'list');
+  for (const c of COLORS) {
+    const b = el('button', hidden.has(c) ? 'off' : '');
+    b.append(swatch(c), el('span', '', 'My ' + c)); b.title = 'Show or hide on the text';
+    b.onclick = () => { const at = here(); hidden.has(c) ? hidden.delete(c) : hidden.add(c); relayout(at); openLegend(); };
+    list.append(b);
+  }
+  openSide('Legend', [list]);
+}
+function openTrail() {
+  const list = el('div', 'list');
+  trail.map((ci, i) => [ci, i]).reverse().forEach(([ci, i]) => {
+    const b = el('button', '', refOf(ci)); b.onclick = () => { step = i; trailButtons(); goTo(ci); };
+    list.append(b);
+  });
+  openSide('Trail', trail.length ? [list] : [el('p', 'muted', 'A place appears here after 3 seconds on screen.')]);
+}
+
+const ICONS = {
+  Bible: '<path d="M3 3.5c2-.8 4-.8 6 .8 2-1.6 4-1.6 6-.8v11c-2-.8-4-.8-6 .8-2-1.6-4-1.6-6-.8z"/><path d="M9 4.5v10.5"/>',
+  Notebook: '<rect x="4" y="2.5" width="11" height="13" rx="1.5"/><path d="M7 2.5v13"/>',
+  Words: '<path d="M3 15 7.5 3.5 12 15M4.8 11h5.4"/><path d="M13 9.5c2-1 3 0 3 1.5v4M16 12c-4 0-4 3-2 3 1 0 2-.7 2-1.5"/>',
+  Legend: '<circle cx="4.5" cy="5" r="1.5"/><circle cx="4.5" cy="9" r="1.5"/><circle cx="4.5" cy="13" r="1.5"/><path d="M8 5h7M8 9h7M8 13h7"/>',
+  'Reading plans': '<rect x="3" y="3.5" width="12" height="12" rx="1.5"/><path d="M3 7h12M6.5 2v3M11.5 2v3M6.5 11l1.5 1.5 3-3"/>',
+  Trail: '<circle cx="9" cy="9" r="6.5"/><path d="M9 5.5V9l2.5 1.5"/>',
+  Settings: '<circle cx="9" cy="9" r="2.5"/><path d="M9 2v2.5M9 13.5V16M2 9h2.5M13.5 9H16M4 4l1.8 1.8M12.2 12.2 14 14M14 4l-1.8 1.8M5.8 12.2 4 14"/>',
+};
+function strip() {
+  $('#strip').replaceChildren(...Object.entries(ICONS).map(([name, path]) => {
+    const b = el('button', (name === 'Bible' || sideKind === name ? 'on' : '') + (name === 'Trail' ? ' low' : ''));
+    b.innerHTML = `<svg width="18" height="18" viewBox="0 0 18 18">${path}</svg>`; b.title = name;
+    b.onclick = () => {
+      finish();
+      if (sideKind === name) return closeSide();
+      if (name === 'Settings') openSettings(); else if (name === 'Legend') openLegend(); else if (name === 'Trail') openTrail();
+      else if (name !== 'Bible') toast(name + ' is not part of this prototype');
+    };
+    return b;
+  }));
+}
+
+// ---------- popups: mark names, colors, the right-click menu ----------
+let pop = null, hover;
+const unpop = () => { clearTimeout(hover); pop?.remove(); pop = null; };
+function popup(x, y, cls, nodes) {
+  unpop(); pop = el('div', 'pop ' + cls); pop.append(...nodes); document.body.append(pop);
+  pop.style.left = Math.max(8, Math.min(x, innerWidth - pop.offsetWidth - 8)) + 'px';
+  pop.style.top = Math.max(8, Math.min(y, innerHeight - pop.offsetHeight - 8)) + 'px';
+}
+const marksOn = w => (MARKS[w.closest('.verse').dataset.key] || []).filter(([a, z, c]) => !hidden.has(c) && +w.dataset.i >= a && +w.dataset.i <= z);
+function swatch(c) { const s = el('span', 'swatch'); s.style.background = `var(--hl-${c})`; return s; }
+const nameRow = c => { const r = el('div', 'label'); r.append(swatch(c), el('span', '', 'My ' + c)); return r; };
+function redrawVerses(keys) {
+  holding(verseEl(keys[0]), () => {
+    for (const key of keys) {
+      const old = verseEl(key); if (!old) continue;
+      const { ci, v } = parseKey(key);
+      const fresh = drawVerse(key, CH[ci].verses.find(x => x.v === v));
+      old.replaceWith(fresh);
+      clamp(fresh.parentElement);
+    }
+  });
+}
+function colorRow(pick) {
+  const row = el('div', 'colors');
+  for (const c of COLORS) { const b = el('button'); b.append(swatch(c)); b.title = 'My ' + c; b.onclick = () => { unpop(); pick(c); }; row.append(b); }
+  return row;
+}
+function paint(ranges, color) {
+  for (const [key, a, z] of ranges) (MARKS[key] ||= []).push([a, z, color]);
+  getSelection().removeAllRanges();
+  redrawVerses(ranges.map(r => r[0]));
+}
+function selectionRanges() {
+  const sel = getSelection(); if (sel.isCollapsed || !sel.rangeCount) return [];
+  const r = sel.getRangeAt(0);
+  const out = new Map();
+  for (const w of flow.querySelectorAll('.w')) {
+    const t = w.firstChild;
+    if (!r.intersectsNode(t)) continue;
+    // a word only touched at its very edge is not part of the drag
+    if (r.endContainer === t && r.endOffset === 0) continue;
+    if (r.startContainer === t && r.startOffset >= t.length) continue;
+    const key = w.closest('.verse').dataset.key, i = +w.dataset.i;
+    const got = out.get(key); if (got) got[2] = i; else out.set(key, [key, i, i]);
+  }
+  return [...out.values()];
+}
+flow.addEventListener('mouseup', e => {
+  if (e.button !== 0 || e.target.closest('.m, .chn')) return;
+  setTimeout(() => {
+    const ranges = selectionRanges(); if (!ranges.length) return;
+    popup(e.clientX - 80, e.clientY + 16, '', [colorRow(c => paint(ranges, c))]);
+  });
 });
-flow.addEventListener('mouseleave', () => { clearTimeout(hover); if (pop?.dataset.hover) unpop(); });
+flow.addEventListener('mouseover', e => {
+  if (pop && !pop.dataset.hover) return;
+  unpop();
+  if (e.buttons) return;
+  const w = e.target.closest('.w'), p = e.target.closest('.ed p'), closed = e.target.closest('.mn');
+  let nodes = null;
+  if (w) { const m = marksOn(w); if (m.length) nodes = m.map(x => nameRow(x[2])); }
+  else if (p?.note) nodes = [el('div', 'label', p.note.date + (p.note.edited ? ' · edited ' + p.note.edited : ''))];
+  else if (closed) { const l = listFor(closed.parentElement.dataset.key) || []; nodes = [el('div', 'label', [...new Set(l.map(x => x.edited || x.date))].join(' · '))]; }
+  if (!nodes) return;
+  hover = setTimeout(() => { popup(e.clientX + 8, e.clientY + 18, '', nodes); pop.dataset.hover = 1; }, 450);
+});
+flow.addEventListener('mouseleave', () => { if (!pop || pop.dataset.hover) unpop(); });
 
 function toast(t) { $('#toast').textContent = t; clearTimeout(toast.t); toast.t = setTimeout(() => $('#toast').textContent = '', 2200); }
-const item = (label, key, run) => { const b = el('button', ''); b.append(el('span', '', label), el('i', '', key)); b.onclick = () => { unpop(); run(); }; return b; };
-view.addEventListener('contextmenu', e => {
-  e.preventDefault(); clearTimeout(hover);
-  const nodes = [], w = e.target.closest('.w'), v = e.target.closest('.verse'), t = e.target.closest('.title');
-  if (w) for (const m of marksOn(w)) nodes.push(row(m), item('Change ' + m[3], '', () => toast('Change the mark')), item('Delete ' + m[3], '', () => { const l = MARKS[v.dataset.key]; l.splice(l.indexOf(m), 1); NODES.delete(v.dataset.key); render(); }));
-  if (v) nodes.push(item('Margin note', 'N', () => openNotes(v.dataset.key)), item('Mark read to here', '', () => toast('Marked read to here')), item('Copy', 'Ctrl+C', () => toast('Copied')));
-  if (t) nodes.push(item('Make a PDF of this chapter', '', () => toast('A PDF of the chapter would be made')));
-  nodes.push(item('Bigger text', 'Ctrl +', () => zoom(1)), item('Smaller text', 'Ctrl −', () => zoom(-1)));
-  popup(e.clientX, e.clientY, nodes);
+const item = (label, key, run) => { const b = el('button'); b.append(el('span', '', label), el('i', '', key)); b.onclick = () => { unpop(); run(); }; return b; };
+const plain = key => [...verseEl(key).querySelectorAll('.w')].map(w => w.textContent.trim()).join(' ');
+flow.addEventListener('contextmenu', e => {
+  if (e.target.closest('.ed')) return;          // writing keeps the system's own menu (spelling, paste)
+  e.preventDefault();
+  const ranges = selectionRanges();
+  const verse = e.target.closest('.row')?.querySelector('.verse'), key = verse?.dataset.key;
+  const title = e.target.closest('.title, .chn');
+  const w = e.target.closest('.w');
+  const nodes = [];
+  if (w) for (const m of marksOn(w)) {
+    const l = MARKS[key];
+    nodes.push(nameRow(m[2]), colorRow(c => { m[2] = c; redrawVerses([key]); }),
+      item('Delete My ' + m[2], '', () => { l.splice(l.indexOf(m), 1); redrawVerses([key]); }), el('hr'));
+  }
+  if (ranges.length) nodes.push(colorRow(c => paint(ranges, c)), el('hr'));
+  if (verse) nodes.push(
+    item('Margin note', 'N', () => openNote(key)),
+    item('Mark read to here', '', () => toast('Marked read to ' + key)),
+    item('Listen', '', () => toast('It would read aloud from ' + key)),
+    item('Copy', 'Ctrl+C', () => {
+      const text = ranges.length ? getSelection().toString() : plain(key) + ' (' + key + ', KJV)';
+      navigator.clipboard?.writeText(text).catch(() => {}); toast('Copied');
+    }));
+  if (title) { const ref = refOf(+title.closest('.ch').dataset.c); nodes.push(item('Margin note on this chapter', '', () => openNote(ref)), item('Listen', '', () => toast('It would read ' + ref + ' aloud'))); }
+  if (nodes.length) nodes.push(el('hr'));
+  nodes.push(item('Make a PDF of this chapter', '', () => toast('A PDF of the chapter would be made')),
+    item('Bigger text', 'Ctrl +', () => zoom(1)), item('Smaller text', 'Ctrl −', () => zoom(-1)));
+  popup(e.clientX, e.clientY, 'menu', nodes);
 });
 
-// ---------- clicks, keys, drag ----------
+// ---------- clicks and keys ----------
 flow.addEventListener('click', e => {
-  if (dragged || e.target.closest('.open')) return;
-  const note = e.target.closest('.n, .sign');
-  if (note) { const i = note.classList.contains('n') ? [...note.parentElement.querySelectorAll('.n')].indexOf(note) : null; return openNotes(note.dataset.key, i); }
-  const num = e.target.closest('.num'), w = e.target.closest('.w'), end = e.target.closest('.end'), v = e.target.closest('.verse');
-  if (end) return;
-  if (num) { selected = selected === v.dataset.key ? null : v.dataset.key; flow.querySelectorAll('.sel').forEach(n => n.classList.remove('sel')); if (selected) v.classList.add('sel'); return; }
+  if (noteClick(e)) return;
+  if (!getSelection().isCollapsed) return;
+  const num = e.target.closest('.num'), w = e.target.closest('.w');
+  if (e.target.closest('.end')) return;
+  if (num) {
+    const verse = num.closest('.verse'), key = verse.dataset.key, last = verse.querySelectorAll('.w').length - 1;
+    holding(verse, finish);
+    selectedKey = key;
+    const r = verseEl(key).querySelector('.num').getBoundingClientRect();
+    return popup(r.left, r.bottom + 6, '', [colorRow(c => paint([[key, 0, last]], c))]);
+  }
   if (w && w.dataset.s) {
-    closeNotes();
-    anchor = v.dataset.key;   // keep the clicked verse in view when the pane narrows
+    const key = w.closest('.verse').dataset.key, s = w.dataset.s;
+    selectedKey = key;
+    holding(verseEl(key), finish);
     const word = w.textContent.trim().replace(/[.,;:?!]+$/, '');
-    openSide(w.dataset.s, [el('h3', '', word), el('p', '', 'Strong’s ' + w.dataset.s + '. The word’s entry opens here, definition first.')]);
+    openSide('Words', [el('h3', '', word), el('p', 'muted', 'Strong’s ' + s + ' · ' + key),
+      el('p', 'muted', 'The word’s entry opens here, definition first.')], word);
     return;
   }
-  // empty margin: write beside whichever verse is at that height
-  const cell = e.target.closest('.mcell');
-  if (cell && !G.narrow) {
-    const hit = [...cell.closest('.col').querySelectorAll('.verse')].find(n => { const r = n.getBoundingClientRect(); return e.clientY >= r.top - 3 && e.clientY < r.bottom + 3; });
-    if (hit) return openNotes(hit.dataset.key);
-  }
-  closeNotes();
+  finish();
 });
 document.addEventListener('pointerdown', e => {
   if (pop && !pop.contains(e.target)) unpop();
-  if (opened && !e.target.closest('.open, #flow, #bar, .pop')) closeNotes();
+  // a press in the text starts a drag, so there an open note closes when the click lands, not before
+  if (opened && !e.target.closest('#flow, .ed, .pop, #splitter')) finish();
 });
-// Zooming stretches what is on screen at once, and lays the text out again when the zooming stops.
-let wanted = null, zoomTimer;
+
+let wanted = 0, zoomSum = 0;
 function zoom(d) {
-  wanted = Math.max(8, Math.min(40, (wanted ?? size) + d));
-  const k = wanted / size;
-  Object.assign(flow.style, { transformOrigin: '0 0', transform: `scale(${k})`, right: 'auto', bottom: 'auto', width: 100 / k + '%', height: 100 / k + '%' });
-  clearTimeout(zoomTimer);
-  zoomTimer = setTimeout(() => {
-    const n = wanted; wanted = null; flow.removeAttribute('style');
-    if (n !== size) { closeNotes(); size = n; render(); }
-  }, 180);
+  const waiting = wanted !== 0;
+  wanted += d;
+  if (waiting) return;
+  requestAnimationFrame(() => {
+    const next = Math.max(10, Math.min(40, size + wanted)); wanted = 0;
+    if (next === size) return;
+    unpop(); finish();
+    const at = here();
+    size = next; reader.style.setProperty('--size', size + 'px');
+    relayout(at);
+  });
 }
+flow.addEventListener('wheel', e => {
+  const px = e.deltaMode === 1 ? 40 : 1, dx = e.deltaX * px, dy = e.deltaY * px;
+  if (e.ctrlKey) {
+    e.preventDefault(); zoomSum += dy;
+    const steps = Math.trunc(zoomSum / 30);
+    if (steps) { zoomSum = 0; zoom(-Math.max(-2, Math.min(2, steps))); }
+    return;
+  }
+  if (S.reading === 'One chapter' && Math.abs(dx) > Math.abs(dy)) { e.preventDefault(); swipe(dx); }
+}, { passive: false });
+// One chapter at a time: a swipe turns one chapter, however long the fingers keep moving.
+let swiped = 0, spent = false, quiet;
+function swipe(dx) {
+  clearTimeout(quiet);
+  quiet = setTimeout(() => { swiped = 0; spent = false; }, 180);
+  if (spent) return;
+  swiped += dx;
+  if (Math.abs(swiped) < 70) return;
+  const d = Math.sign(swiped); spent = true;
+  goTo(current + d, { from: d });
+}
+let touch = null;
+flow.addEventListener('touchstart', e => { touch = { x: e.touches[0].clientX, y: e.touches[0].clientY }; }, { passive: true });
+flow.addEventListener('touchend', e => {
+  if (!touch || S.reading !== 'One chapter') return;
+  const dx = e.changedTouches[0].clientX - touch.x, dy = e.changedTouches[0].clientY - touch.y; touch = null;
+  if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy)) goTo(current - Math.sign(dx), { from: -Math.sign(dx) });
+});
+
 function fullscreen(on) {
+  const at = here();
   document.body.classList.toggle('fs', on); document.body.classList.remove('peek');
   if (on) document.documentElement.requestFullscreen?.().catch(() => {});
   else if (document.fullscreenElement) document.exitFullscreen();
-  setTimeout(render, 120);
+  setTimeout(() => relayout(at), 150);
 }
 $('#full').onclick = () => fullscreen(!document.body.classList.contains('fs'));
 document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && document.body.classList.contains('fs')) fullscreen(false); });
 addEventListener('mousemove', e => {
-  if (document.body.classList.contains('fs')) {
-    if (e.clientY < 6) document.body.classList.add('peek'); else if (e.clientY > 90) document.body.classList.remove('peek');
-  }
-  const r = view.getBoundingClientRect(), inside = e.clientY > r.top && e.clientY < r.bottom && e.clientX >= r.left && e.clientX <= r.right;
-  const on = S.arrows === 'edge' && (S.layout === 'columns' || S.reading === 'one') && inside;
-  $('#prev').classList.toggle('show', on && e.clientX - r.left < 70);
-  $('#next').classList.toggle('show', on && r.right - e.clientX < 70);
+  if (!document.body.classList.contains('fs')) return;
+  if (e.clientY < 6) document.body.classList.add('peek'); else if (e.clientY > 80) document.body.classList.remove('peek');
 });
-$('#prev').onclick = () => turn(-1, true);
-$('#next').onclick = () => turn(1, true);
 addEventListener('keydown', e => {
   if (e.ctrlKey && (e.key === '+' || e.key === '=')) { e.preventDefault(); return zoom(1); }
   if (e.ctrlKey && e.key === '-') { e.preventDefault(); return zoom(-1); }
   if (e.key === 'Escape') {
-    unpop();
-    if (opened) closeNotes(); else if (document.body.classList.contains('fs')) fullscreen(false);
+    if (pop) return unpop();
+    if (opened) return finish();
+    if (document.body.classList.contains('fs')) fullscreen(false);
     return;
   }
-  if (e.key === 'Enter' && !e.shiftKey && e.target.isContentEditable) { e.preventDefault(); closeNotes(); return; }
-  if (e.target.isContentEditable || e.ctrlKey) return;
-  if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { e.preventDefault(); turn(e.key === 'ArrowRight' ? 1 : -1); }
-  if (e.key === 'PageDown' || e.key === 'PageUp') {
-    if (S.layout === 'columns') { e.preventDefault(); turn(e.key === 'PageDown' ? 1 : -1, true); }
+  const writing = e.target.isContentEditable;
+  if (e.key === 'Enter' && !e.shiftKey && writing) { e.preventDefault(); return finish(); }
+  if (writing || e.ctrlKey || e.target.tagName === 'INPUT') return;
+  if (S.reading === 'One chapter' && (e.key === 'ArrowRight' || e.key === 'ArrowLeft')) {
+    e.preventDefault(); const d = e.key === 'ArrowRight' ? 1 : -1; return goTo(current + d, { from: d });
   }
-  if (e.key === 'f') fullscreen(!document.body.classList.contains('fs'));
-  if (e.key === 'n' && selected) { e.preventDefault(); openNotes(selected); }
-});
-let swipe = 0, swipedAt = 0, zoomSum = 0;
-view.addEventListener('wheel', e => {
-  const px = e.deltaMode === 1 ? 40 : 1, dx = e.deltaX * px, dy = e.deltaY * px;
-  if (e.ctrlKey) {
-    e.preventDefault(); zoomSum += dy;
-    const steps = Math.trunc(zoomSum / 40);
-    if (steps) { zoomSum = 0; zoom(-Math.max(-3, Math.min(3, steps))); }
-    return;
+  if (e.key === 'f') return fullscreen(!document.body.classList.contains('fs'));
+  if (e.key === 'n') {
+    // the verse under the pointer, else the one last clicked, else the first on screen
+    const under = flow.querySelector('.row:hover .verse')?.dataset.key;
+    const key = under || (selectedKey && verseEl(selectedKey) ? selectedKey : here().key);
+    e.preventDefault(); openNote(key);
   }
-  const across = Math.abs(dx) > Math.abs(dy);
-  if (S.layout === 'columns') {
-    const col = e.target.closest('.col');
-    if (!across && col && col.scrollHeight > col.clientHeight + 2 && (dy > 0 ? col.scrollTop + col.clientHeight < col.scrollHeight - 1 : col.scrollTop > 0)) return;
-    const d = across ? dx : dy;
-    if (S.reading === 'one' && atEdge(Math.sign(d))) return swiped(e, d);
-    e.preventDefault(); flow.scrollLeft += d;
-  } else if (S.reading === 'one' && across) swiped(e, dx);
-}, { passive: false });
-function swiped(e, d) {
-  e.preventDefault();
-  if (Date.now() - swipedAt < 600) return;
-  swipe += d;
-  if (Math.abs(swipe) > 80) { const way = Math.sign(swipe); swipe = 0; swipedAt = Date.now(); jump(chapter + way, way < 0); }
-}
-// Drag the page around, starting anywhere that is not a word (a drag over words is for marking them).
-let drag = null, dragged = false;
-view.addEventListener('pointerdown', e => {
-  dragged = false;
-  if (e.button !== 0 || e.target.closest('.open, .w, button, .n, .sign')) return;
-  drag = { x: e.clientX, left: flow.scrollLeft };
 });
-addEventListener('pointermove', e => {
-  if (!drag) return;
-  const d = e.clientX - drag.x;
-  if (Math.abs(d) < 6 && !dragged) return;
-  dragged = true; getSelection().removeAllRanges(); flow.classList.add('dragging');
-  if (S.layout === 'columns') flow.scrollLeft = drag.left - d;
-});
-addEventListener('pointerup', e => {
-  if (!drag) return;
-  const d = e.clientX - drag.x; drag = null; flow.classList.remove('dragging');
-  if (dragged && S.reading === 'one' && Math.abs(d) > 60 && atEdge(d < 0 ? 1 : -1)) jump(chapter + (d < 0 ? 1 : -1), d > 0);
-});
-flow.addEventListener('scroll', title);
 
-// ---------- the prototype's own bar ----------
-function bar() {
-  $('#bar').replaceChildren(...Object.entries(KNOBS).map(([k, [name, vals]]) => {
-    const s = el('span'); s.append(el('em', '', name));
-    for (const [v, label] of Object.entries(vals)) {
-      const b = el('button', S[k] === v ? 'on' : '', label);
-      b.onclick = () => {
-        closeNotes(); S[k] = v;
-        if (k === 'width' && v === 'full') $('#side').hidden = true;
-        render();
-      };
-      s.append(b);
-    }
-    return s;
-  }));
+// ---------- start ----------
+const dark = matchMedia('(prefers-color-scheme: dark)');
+function look() {
+  document.documentElement.dataset.theme = S.theme === 'System' ? (dark.matches ? 'dark' : 'light') : S.theme.toLowerCase();
+  document.documentElement.style.setProperty('--read', FONTS[S.font]);
 }
-let resizing;
-addEventListener('resize', () => { clearTimeout(resizing); resizing = setTimeout(render, 150); });
-document.fonts.ready.then(render);
-document.fonts.addEventListener?.('loadingdone', () => render());
+dark.onchange = look;
+look(); strip(); trailButtons();
+current = Math.max(0, chapterIndex('John', 1));
+document.fonts.ready.then(() => {
+  build(); goTo(current); flow.focus();
+  // a pane made wider or narrower is laid out again
+  let width = flow.clientWidth, resizing;
+  new ResizeObserver(() => {
+    if (Math.abs(flow.clientWidth - width) < 2) return;
+    width = flow.clientWidth; clearTimeout(resizing);
+    resizing = setTimeout(() => { if (sideKind !== 'Margin note') finish(); const keepOpen = opened; opened = null; relayout(); opened = keepOpen; }, 120);
+  }).observe(flow);
+});
 </script>
 </body>
 </html>

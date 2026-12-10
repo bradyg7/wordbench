@@ -2,15 +2,107 @@
 
 > **Read [the principles](../principles/README.md) first** (2026-11-22): it says which of this folder's decisions stand under the new frame (desks, bubbles, the dock) and lists any that conflict, for the person to settle.
 
-**State:** up for redesign (the person, 2026-11-24); was: exploring · **Sheets:** `python design/features/reader/reader.py` writes `reader.figcraft` and
-`reader.pdf` (the board, one vector page) · Nothing here is built yet.
+**State:** prototype (being played, from 2026-12-09) · **Prototype:** `prototype/index.html` · Nothing here is built yet.
+
+To open it: run `node design/features/reader/prototype/data.mjs` once (with `WB_STUDY_DIR` set to an empty folder) to
+make `bible.js` from the database, then double-click `prototype/index.html`. Notes and annotations in it are samples,
+and nothing is saved. `prototype/columns.html` is the sideways-columns test, kept for the later experiment.
 
 The reader is the app's centre: a chapter in Literata, verse numbers, the person's highlights, thread underlines and
 page marks on the words, a selection, KJV/YLT, and a second reader in a pane. It was built before `design/features/`
 existed; this folder designs it for the first time, inside the evolving app (the left rail and trail from
 [minimize](../minimize/README.md), the Library from [library](../library/README.md)).
 
-## Leading design (2026-11-12)
+## Decisions (the person, 2026-12-09)
+
+These replace anything older on this page that says otherwise. The margin now shows the note's own words, not names.
+
+**The text**
+- **One column, one verse to a line**, scrolling smoothly through the whole Bible. Rejected: rows running downward.
+- **One chapter at a time** is an option: swipe left and right (arrow keys and a command on the desktop), no big arrows.
+- **Sideways columns** are a later experiment, switched on in Settings, with margin notes as small icons. Not in the
+  first spec.
+- **A drag selects text.** Dragging never moves the page.
+- **Text size** is each reader pane's own (Ctrl + and −, Ctrl + wheel, the right-click menu). It changes at once, with
+  no stretched preview, and the reader's place stays. No size buttons in the pane's row.
+- **Fonts:** Literata (liked best), a Times-like face, a book serif. **Black scrollbars.** Light and dark.
+- **Full screen** shows only the text. The strip and pane row come back when the pointer touches the top; Esc leaves.
+
+**Margin notes**
+- A margin note is the only way to write on a verse or a chapter. **One note to a verse**; each paragraph is dated on
+  its own. A verse that has several notes today shows them as paragraphs.
+- Click in the margin and there is only a cursor: **no box, line, handle or date** while writing, and no "Write a note"
+  text. Click under a note to add a paragraph. Enter, Esc or a click away finishes; Shift + Enter is a new line.
+- A closed long note is cut with "…". Each verse owns its margin space, so opening one never hides another: the text
+  below moves down.
+- Dates show only on pointing, styled by the app.
+- Today's choice between notes in the margin and small icons stays; a narrow pane uses icons by itself.
+- A margin note on the chapter sits under its title. **N** opens a margin note.
+- Dropped: jots, marking a note as a question, a pane of margin notes. Margin notes must not feel like the Notebook.
+- Turning a margin note into a page waits for the Notebook; its sign is tiny.
+
+**Words and annotations**
+- A left click does the likely thing; a right click lists the others.
+- A click on a word opens its entry in the pane beside, definition first (highlighted words the same). No word card
+  and no definition card on pointing.
+- Pointing at a highlight shows only its name. Change and Delete are in the right-click menu.
+- A click on a verse number, or a drag, shows only the colors, small, beside the selection.
+- Show-on-text only turns annotation styles on and off. Annotations appear at once.
+
+**Also in the reader**
+- The Legend ships with the reader (it stays its own app).
+- Listen stays. Marking read is a quiet line at the chapter's end, and "Mark read to here".
+- The trail counts a place only after 3 seconds on screen.
+- "Make a PDF of this chapter" is in the right-click menu.
+
+**Out:** Notes & lookup, the old Interlinear pane, YLT (KJV only, issue 134), pop-up word cards (a movable one is
+parked), Add to…, Save, the top bar, today's reading strip (to reading plans), the highlights list.
+
+**Choices made in the prototype that the person has not yet answered**
+- In icons mode a margin note opens in the pane beside.
+- Margins or icons, one chapter, font and theme sit in a Settings tab beside.
+- Listen is in the right-click menu.
+
+## What the person said at play
+
+**2026-12-09, round 1.** Wanted smooth scroll; zoom lagged; liked notes in the margin and the small signs; no box or
+drag on a note ("I just kind of want to click in the margin"); one chapter at a time should swipe; liked the black
+scrollbars, fonts and continuous reading.
+
+**2026-12-09, round 2.** Continuous scroll much better; columns worth having later; a new note should not stack as a
+group; too much line, date and box around a note; Enter should close; zoom still lagged; no settings bar.
+
+## What must be true
+
+Drafted from the decisions; the person checks these at play.
+
+**1.**
+> **You see before:** `[one reader]` · **You do:** scroll past the end of a chapter or book · **You see after:** the
+> next one follows with no break or jump · **You feel:** smooth.
+
+**2.**
+> **You see before:** `[one reader]` · **You do:** make the text bigger or smaller · **You see after:** the new size at
+> once, the same verse where it was · **You feel:** instant.
+
+**3.**
+> **You see before:** `[one reader]` · **You do:** click in a verse's margin, type, press Enter · **You see after:** the
+> note in the margin, no box around it · **You feel:** like writing in a paper Bible.
+
+**4.**
+> **You see before:** `[one reader]` · **You do:** drag over words and click a color · **You see after:** the highlight,
+> at once · **You feel:** instant.
+
+**5.**
+> **You see before:** `[one reader]` · **You do:** click a word · **You see after:** `[reader and entry beside]`, the
+> same verse in place · **You feel:** never lost.
+
+**6.**
+> **You see before:** `[one reader]` · **You do:** go full screen · **You see after:** `[full screen]`, only text
+> · **You feel:** nothing in the way.
+
+## Earlier rounds (before the frame)
+
+### Leading design (2026-11-12)
 
 The board and its PDF hold only these windows. Superseded ones are left off the board by the script's `DROP` list (see [lead.py](../lead.py)); their drawings are in git history (commit `0d59600`).
 
@@ -21,7 +113,7 @@ The board and its PDF hold only these windows. Superseded ones are left off the 
 | The margin and one switch | R6, R7 (C, chosen; extended by [marks](../marks/README.md) M25-M28) |  |
 | A second reader; a verse alone | R8 (needs more design) | R9 (by [words](../words/README.md) W4, the person's option B, 2026-11-16) |
 
-## What exists today (in code, 2026-11-11)
+### What exists today (in code, 2026-11-11)
 
 - `ui/src/reader.ts` draws a chapter in parts (paragraphs, poetry lines, italics, words of Jesus), each word able to
   carry a highlight fill, stacked thread underlines (4px each) and a page's dotted underline; a `?` on a verse number
@@ -35,7 +127,7 @@ The board and its PDF hold only these windows. Superseded ones are left off the 
 - Second reader: `openSecondReader` opens a place as a tab in a pane.
 - `wb` side: `text`, `scripture`, `copy`, `chapter`, `reader`, `books`, `refs`, `parse`; marks through `hl`, `marks`.
 
-## The person's findings that touch it (read only, `bible-study-data/findings`)
+### The person's findings that touch it (read only, `bible-study-data/findings`)
 
 | Finding | In short |
 |---|---|
@@ -48,7 +140,7 @@ The board and its PDF hold only these windows. Superseded ones are left off the 
 | 605c | Phone/tablet: swipe sideways between chapters (deferred with the phone) |
 | 2c00 (2026-11-12) | Opening a verse in another tab from right-click should select that verse |
 
-## Directions (round 1)
+### Directions (round 1)
 
 - **R1** today, as built.
 - **A** (R2, R3): a click shows only the colors, small, beside the verse; the right click is one clean menu (colors on
@@ -62,7 +154,7 @@ The board and its PDF hold only these windows. Superseded ones are left off the 
 
 A and B are alternatives for click/selection; C can go with either.
 
-## Decisions (the person, 2026-11-11)
+### Decisions (the person, 2026-11-11)
 
 - **A click colors, a right click asks (A, R2-R3).** A click on a verse number (or a drag over words) shows only the
   colors, small, beside the selection; everything else is in one right-click menu. B (the selection's tools in the
@@ -72,7 +164,7 @@ A and B are alternatives for click/selection; C can go with either.
 - **R8 and R9 need more design.** The second reader and a verse opened alone are not accepted as drawn; a later
   round designs them out further.
 
-## Open questions
+### Open questions
 
 - ~~Should a plain click on a *word* still open its sheet?~~ Yes: the word card, or the Concordance by the Reading setting ([words](../words/README.md) W-2, decided by overseer from existing decisions, 2026-11-16); struck.
 - C: is a margin the "layer" 5a80 means, or should marks drawn by hand (circles, free underlines) be a later round?
@@ -82,13 +174,13 @@ A and B are alternatives for click/selection; C can go with either.
 - ~~R9: is a verse opened alone a tab of its own, or the verse sheet made larger?~~ Words W4 is that design (2026-11-16); struck. R8 stays for round 2.
 - Round 2: A in detail (the menu on a selection of words, the colors after a drag) with C's margin; R8 and R9 further.
 
-## Rounds
+### Rounds
 
 | Round | Date | Windows | What it tried | Review |
 |---|---|---|---|---|
 | 1 | 2026-11-11 | R1-R9 | Today; A click/right click; B top bar; C margin and one switch; second reader; a verse alone | A chosen over B, C goes with A; R8, R9 need more design (2026-11-11) |
 
-## Data the sheets show
+### Data the sheets show
 
 | File | Made by |
 |---|---|
@@ -97,11 +189,11 @@ A and B are alternatives for click/selection; C can go with either.
 Scripture and lookups are fetched from the database, never typed. The marks drawn are `build.NUM25_MARKS` (the scratch
 study's); the margin shows names of kinds of marks only, no note text.
 
-## What the build must satisfy
+### What the build must satisfy
 
 Written once the person accepts a direction.
 
-## Out of scope / later
+### Out of scope / later
 
 - Swiping between chapters on a phone (605c): with the phone.
 - Highlights by color as topics (b99f): [threads](../threads/README.md) direction C.
