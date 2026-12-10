@@ -15,8 +15,7 @@
   :root { --size: 19px; }
   * { box-sizing: border-box; margin: 0; padding: 0; }
   body { height: 100vh; overflow: hidden; background: var(--bg); color: var(--fg); }
-  #flow { height: calc(100vh - 52px); padding: 14px 0 0; overflow: hidden; cursor: grab; scrollbar-color: var(--fg) transparent; }
-  #flow.dragging { cursor: grabbing; user-select: none; }
+  #flow { height: calc(100vh - 52px); padding: 14px 0 0; overflow: hidden; scrollbar-color: var(--fg) transparent; }
   #page { font: 400 var(--size)/1.65 "Literata", Palatino, serif; padding: 0 28px; column-width: calc(var(--size) * 17); column-gap: calc(var(--size) * 2); column-fill: auto; }
   .sideways #flow { overflow-x: auto; }
   .sideways #page { height: 100%; }
@@ -91,11 +90,6 @@ flow.addEventListener('wheel', e => {
   place = null;
   if (document.body.className === 'sideways') { e.preventDefault(); flow.scrollLeft += e.deltaX + e.deltaY; }
 }, { passive: false });
-
-let drag = null;
-flow.addEventListener('pointerdown', e => { if (e.button === 0 && e.offsetY < flow.clientHeight) { drag = { x: e.clientX, y: e.clientY }; place = null; flow.setPointerCapture(e.pointerId); flow.classList.add('dragging'); } });
-flow.addEventListener('pointermove', e => { if (!drag) return; flow.scrollLeft -= e.clientX - drag.x; flow.scrollTop -= e.clientY - drag.y; drag = { x: e.clientX, y: e.clientY }; });
-for (const end of ['pointerup', 'pointercancel']) flow.addEventListener(end, () => { drag = null; flow.classList.remove('dragging'); });
 
 addEventListener('keydown', e => {
   if (e.ctrlKey && ['=', '+', '-'].includes(e.key)) { e.preventDefault(); zoom(e.key === '-' ? 1 / 1.1 : 1.1); return; }
