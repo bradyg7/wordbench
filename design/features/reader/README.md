@@ -271,7 +271,8 @@ Made to start the build; the person may change any of them.
 
 ## Tickets
 
-Open tickets are GitHub issues. One pull request on `feature/reader`. Done: none yet.
+Open tickets are GitHub issues: T1 (#135), T2 (#136), T3 (#137), T4 (#138), T5 (#139), T6 (#140), T7 (#141), T8 (#142),
+T9 (#143), T10 (#144), T11 (#145). One pull request on `feature/reader`. Done: none yet.
 
 ## Earlier rounds (before the frame)
 
