@@ -46,7 +46,8 @@ These replace anything older on this page that says otherwise. The margin now sh
 - A click on a word opens its entry in the pane beside, definition first (highlighted words the same). No word card
   and no definition card on pointing.
 - Pointing at a highlight shows only its name. Change and Delete are in the right-click menu.
-- A click on a verse number, or a drag, shows only the colors, small, beside the selection.
+- A click on a verse number, or a drag, shows all the annotation styles with their colors, small, beside the
+  selection. A later annotation redesign may change that view.
 - Show-on-text only turns annotation styles on and off. Annotations appear at once.
 
 **Also in the reader**
@@ -56,7 +57,8 @@ These replace anything older on this page that says otherwise. The margin now sh
 - "Make a PDF of this chapter" is in the right-click menu.
 
 **Out:** Notes & lookup, the old Interlinear pane, YLT (KJV only, issue 134), pop-up word cards (a movable one is
-parked), Add to…, Save, the top bar, today's reading strip (to reading plans), the highlights list.
+parked), Add to…, Save, quick capture
+(Ctrl + J), the pen, every card on pointing or clicking (the reader goes straight to the pane), the top bar, today's reading strip (to reading plans), the highlights list.
 
 **Choices made in the prototype that the person has not yet answered**
 - In icons mode a margin note opens in the pane beside.
@@ -68,11 +70,12 @@ parked), Add to…, Save, the top bar, today's reading strip (to reading plans),
 The person, 2026-12-09: keep every current feature unless a decision above says otherwise. The prototype showed only
 what changes; what it left out is not removed. Read from the app's code (`ui/src`) at `main` 6cd2fe2.
 
-- **The text:** paragraphs, poetry lines, italics, small capitals for the divine name, words of Jesus, psalm titles. A
-  long chapter appears at once where it is opened.
-- **Place and moving:** reopens at the same verse; back (Alt + Left); Left and Right turn the chapter in whichever
-  reader has the keyboard; the book and chapter picker; a typed reference goes there; a resize or new text size keeps
+- **The text:** italics, small capitals for the divine name, words of Jesus, psalm titles. A long chapter appears at
+  once where it is opened. Paragraphs go, because every verse is its own line.
+- **Place and moving:** reopens at the same verse; back (Alt + Left); Left and Right (and a swipe) land at the top of the
+  chapter, in whichever reader has the keyboard; the book and chapter picker; a typed reference goes there; a resize or new text size keeps
   the verse; scrollbars show while scrolling.
+- **More readers:** as many reader panes as wanted.
 - **A second reader:** a verse opens in a new tab or pane, with the asked verses marked, its own picker and chapter
   turning, its own selection and annotations, and Send to the reader.
 - **Selecting:** drag over words; a verse number takes the whole verse; Shift + click takes a span, also across chapters
@@ -81,26 +84,28 @@ what changes; what it left out is not removed. Read from the app's code (`ui/src
   styles, any color, naming a new one in the Legend.
 - **Signs on the text:** folder colors by verse numbers, the sign for a verse or chapter written on in a page, the `?`
   for an open question, names on pointing.
+  The `?` sign for open questions waits for a later phase.
 - **Right-click:** on a selection, the annotation actions; on a verse, Open in a new tab, Go to in the reader (second
   reader), Select the verse, Mark read to here, Mark the chapter read, Copy.
 - **Copy:** with its reference, in the layout chosen in Settings, also across chapters.
-- **Find:** Ctrl + F in the chapter, Enter and Shift + Enter step, Esc closes.
+- **Find:** Ctrl + F in the chapter, Enter and Shift + Enter step, Esc closes. Which command keeps this job is settled
+  with the commands.
 - **Listen:** from the verse at the top; pause, resume, stop, voice, speed; offers Mark read when the plan asks.
-- **Reading log and plans:** times read and when, Mark unread, the line beside verses read, the plan's card at the end
+- **Reading log and plans:** times each chapter was read and when, the verses read with "Mark read to here", Mark unread, the line beside verses read, the plan's card at the end
   of a reading.
 - **The rest:** text size keys (Ctrl + plus, minus, 0), light and dark and themes, full screen (F11), the chapter PDF,
   margin as notes or signs, show or hide annotations, every action also a `wb` command.
 
-**Goes because of a decision above:** the word card and the mark card, the "A click on a word opens" setting,
-Alt + click for the Interlinear pane, the KJV and YLT switch.
+**Goes because of a decision above:** the word card, the mark card and the verse card, the "A click on a word opens"
+and reader "Cards on hover" settings, the KJV and YLT switch, quick capture and the pen.
 
-**Not yet decided** (recommended answer in brackets):
-1. The colors-only choice leaves underline, circle, box and arrow where? [right-click and their keys]
-2. The verse card on pointing at a verse number, when cards on hover is on? [keep, off by default as today]
-3. Ctrl + J quick capture and the pen write on a verse outside the margin note. [keep, as Notebook writing]
-4. The `?` sign for open questions on verses. [keep; only marking a margin note as a question was dropped]
-5. Reading mode (text only) next to full screen. [keep]
-6. Find in a continuous Bible. [the chapter on screen, as today]
+**Settled later:**
+- Alt + click opens today's word-by-word Interlinear pane. The Concordance design decides its fate.
+- Open questions: the idea is kept, for a later phase with annotations or margin notes.
+- "Reading mode" (today a switch that hides all highlights and annotations) is not yet defined.
+- Find's command.
+
+**Not yet answered:** do the line breaks inside poetry verses go too? (Recommended: yes, one verse is one line.)
 
 ## What the person said at play
 
