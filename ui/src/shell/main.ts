@@ -1,8 +1,10 @@
 // The window's page (ui/shell.html): the new window, with the real apps (apps/index.ts). `?test` fills it with the test
 // app and its made-up words instead, which is what the frame's specs run on (reader spec, "Lead's calls").
 import './shell.css';
+import { toOldWindow } from '../apps/switching';
 import { defaultSettings } from './closeplan';
 import type { App } from './content';
+import { make } from './dom';
 import { readKept } from './keep';
 import { mountKeeping } from './keeping';
 import { localStore } from './store';
@@ -35,4 +37,19 @@ async function start(): Promise<void> {
   filling.ready();
 }
 
-void start();
+/** The window could not start: say so, and give the way back, which Settings would otherwise have been. */
+function failed(why: unknown) {
+  const box = make('div', 'failed', { role: 'alert' });
+  const back = make('button', '', { type: 'button' }, 'Go back to the old window');
+  const said = make('p', 'meta', {}, String(why));
+  back.addEventListener('click', () => { toOldWindow(null).catch((e: unknown) => { said.textContent = String(e); }); });
+  box.append(
+    make('h1', '', {}, 'The new window could not start.'),
+    make('p', '', {}, 'Go back to the old window with this button. If that does not work, run "wb settings window old" and open the app again.'),
+    back,
+    said,
+  );
+  document.body.replaceChildren(box);
+}
+
+start().catch(failed);

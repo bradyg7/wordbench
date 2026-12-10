@@ -1,18 +1,16 @@
 // Going from one window to the other (reader item 1): the choice is kept by the core (`wb settings window`), which the app
 // reads when it starts, and the place the person is at is handed over under the old window's own key.
 import { wb } from '../api';
-import { parsePlace, placeText } from './place';
-import type { Place } from './place';
+import { parsePlace, PLACE_STORE, placeText } from './place';
+import type { KeptPlace, Place } from './place';
 
-/** Where the old window keeps the place it opens at. */
-const OLD_PLACE = 'wb.place.v1';
 /** Left for the new window to find: it was just chosen, so its reader goes to the old window's place. */
 const SWITCHED = 'wb.switch';
 
 /** The old window's kept place; null when there is none, or it cannot be read. */
 export function oldPlace(): Place | null {
   try {
-    const kept = JSON.parse(localStorage.getItem(OLD_PLACE) ?? 'null') as Partial<Place> | null;
+    const kept = JSON.parse(localStorage.getItem(PLACE_STORE) ?? 'null') as Partial<Place> | null;
     return kept ? parsePlace(placeText(kept as Place)) : null;
   } catch {
     return null;
@@ -27,7 +25,7 @@ export async function toNewWindow(): Promise<void> {
 
 export async function toOldWindow(place: Place | null): Promise<void> {
   await wb(['settings', 'window', 'old']);
-  if (place) localStorage.setItem(OLD_PLACE, JSON.stringify({ ...place, offset: 0 }));
+  if (place) localStorage.setItem(PLACE_STORE, JSON.stringify({ ...place, offset: 0 } satisfies KeptPlace));
   location.assign('index.html');
 }
 

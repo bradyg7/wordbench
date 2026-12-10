@@ -21,3 +21,9 @@ test('a chapter is its heading, its title and one line to a verse, with no break
 test('a chapter with no title has none', () => {
   assert.ok(!chapterHtml({ ...chapter, title: undefined }).includes('bible-sub'));
 });
+
+test('a paragraph sign before a word is not drawn, and the rest of what leads the word is', () => {
+  const html = chapterHtml({ ...chapter, verses: [{ v: 1, words: [{ i: 1, lead: '\u00b6 ', text: 'one' }, { i: 2, lead: '\u00b6 (', text: 'two', trail: ')' }] }] });
+  assert.ok(!html.includes('\u00b6'));
+  assert.ok(html.includes('<span class="w" data-i="1">one</span> <span class="w" data-i="2">(two)</span></p>'));
+});

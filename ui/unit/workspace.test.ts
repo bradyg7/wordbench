@@ -1738,3 +1738,18 @@ test('a place a tab moved to by itself is its place, with no step to go back ove
   assert.equal(ws.moved(first, 'r2'), false, 'the same place again changes nothing');
   assert.equal(ws.moved(99, 'r3'), false, 'a tab that is not open has no place');
 });
+
+test('moving by itself tells the window once, and says nothing for a closed tab, which comes back where it was', () => {
+  const { ws, first } = start();
+  const other = ws.openBeside(first, entry('baro'));
+  let told = 0;
+  ws.subscribe(() => { told++; });
+  ws.moved(other, 'lumi');
+  assert.equal(told, 1);
+  assert.equal(ws.close(other), true);
+  told = 0;
+  assert.equal(ws.moved(other, 'seld'), false);
+  assert.equal(told, 0);
+  ws.reopen();
+  assert.deepEqual(places(paneOf(ws, other)), ['lumi']);
+});

@@ -192,3 +192,9 @@ button:focus-visible, .tab-content:focus-visible, .tab-content[data-keyed]:focus
 /* seen by a screen reader only: the trail's tab already says Trail on its chip */
 .sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 .trail-tab .trail-entries { margin: 0 calc(var(--space-5) * -1); }
+
+/* the window could not start (main.ts) */
+.failed { margin: auto; max-width: 32em; padding: var(--space-3); }
+.failed h1 { font: var(--type-body-strong); }
+.failed button { min-height: 32px; padding: 0 var(--space-3); border: 1px solid var(--line); border-radius: var(--radius-control); background: var(--sunken); cursor: pointer; }
+.failed button:hover { background: var(--accent-soft); }

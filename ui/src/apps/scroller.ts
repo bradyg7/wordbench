@@ -9,6 +9,8 @@ import { chapterHtml } from './verses';
 
 /** How long after a scroll the place is told. */
 const TELL_MS = 150;
+/** The faces the column is set in. They are loaded before it is first drawn, so no line changes height under the reader. */
+const FACES = ['400', 'italic 400', 'italic 500', '700'].map((face) => `${face} 1em Literata`);
 
 interface Section { chap: Chap; el: HTMLElement }
 /** The verse held at the top of the view, and how far the view is scrolled past its start. */
@@ -40,9 +42,6 @@ export async function mountColumn(books: Book[], place: Place, into: HTMLElement
   let width = 0;
   let height = 0;
   let filling = false;
-  // the scroll position the anchor is known for: any other one is the person's own scrolling, not read yet
-  let known = -1;
-  const scrolled = () => Math.abs(into.scrollTop - known) >= 1;
   let timer: ReturnType<typeof setTimeout> | undefined;
 
   const top = (el: Element) => el.getBoundingClientRect().top - into.getBoundingClientRect().top + into.scrollTop;
@@ -53,8 +52,9 @@ export async function mountColumn(books: Book[], place: Place, into: HTMLElement
   const settle = () => {
     const section = sections.find((s) => same(s.chap, anchor.chap));
     if (!section || !into.clientHeight) return;
-    into.scrollTop = top(elementOf(section, anchor.verse)) + anchor.offset;
-    known = into.scrollTop;
+    const held = elementOf(section, anchor.verse);
+    // never past the held verse itself: a wider pane makes it shorter than it was when the offset into it was read
+    into.scrollTop = top(held) + Math.min(anchor.offset, held.getBoundingClientRect().height - 5);
   };
 
   const read = (): Anchor | null => {
@@ -70,13 +70,6 @@ export async function mountColumn(books: Book[], place: Place, into: HTMLElement
     return null;
   };
 
-  const keep = (read: Anchor) => {
-    anchor = read;
-    known = into.scrollTop;
-    clearTimeout(timer);
-    timer = setTimeout(() => tell({ code: anchor.chap.code, chapter: anchor.chap.chapter, verse: anchor.verse }), TELL_MS);
-  };
-
   /** Changes the column above the view without moving what is on screen. */
   const holding = (change: () => void) => {
     const held = read();
@@ -85,7 +78,6 @@ export async function mountColumn(books: Book[], place: Place, into: HTMLElement
     const was = el?.getBoundingClientRect().top ?? 0;
     change();
     if (el) into.scrollTop += el.getBoundingClientRect().top - was;
-    if (held) keep(held);
   };
 
   const room = () => {
@@ -128,22 +120,21 @@ export async function mountColumn(books: Book[], place: Place, into: HTMLElement
   };
 
   // the chapter asked for is drawn whole and shown before any neighbour is read
+  await Promise.all(FACES.map((face) => document.fonts.load(face))).catch(() => {});
   const start = await load(anchor.chap).catch(() => null);
   if (!start) {
-    column.textContent = 'This chapter could not be read.';
+    column.textContent = 'This chapter could not be read. Close and reopen the app to try again, or turn off "Try the new window" in Settings.';
     return;
   }
   column.append(start.el);
   sections.push(start);
 
-  // The pane changing size, and the text changing height (the type arriving), both put the held verse back. A scroll of
-  // the person's that has not been read yet is left to the scroll event, so it is never undone.
-  const observer = new ResizeObserver(() => { if (!sized()) resized(); else if (!scrolled()) settle(); });
-  observer.observe(into);
-  observer.observe(column);
+  new ResizeObserver(() => { if (!sized()) resized(); }).observe(into);
   into.addEventListener('scroll', () => {
     if (!sized()) return;
-    if (scrolled()) keep(read() ?? anchor);
+    anchor = read() ?? anchor;
+    clearTimeout(timer);
+    timer = setTimeout(() => tell({ code: anchor.chap.code, chapter: anchor.chap.chapter, verse: anchor.verse }), TELL_MS);
     void fill();
   }, { passive: true });
   resized();

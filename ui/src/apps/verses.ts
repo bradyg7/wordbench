@@ -6,7 +6,8 @@ import { esc, wordClass, wordParts } from '../words.ts';
 export function chapterHtml(chapter: Chapter): string {
   const verses = chapter.verses.map((verse) => {
     const words = verse.words.map((w, n) => {
-      const drawn = wordParts(w);
+      // the paragraph sign sits before a paragraph's first word, and a column of one verse to a line has no paragraphs
+      const drawn = wordParts(w.lead ? { ...w, lead: w.lead.replace('\u00b6', '').trimStart() } : w);
       return `<span class="${wordClass(w)}" data-i="${w.i}">${esc(drawn.text)}</span>${n === verse.words.length - 1 ? '' : esc(drawn.gap)}`;
     });
     return `<p class="bible-verse" data-v="${verse.v}"><span class="bible-num">${verse.v}</span> ${words.join('')}</p>`;
