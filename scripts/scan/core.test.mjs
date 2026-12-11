@@ -207,7 +207,7 @@ const SAMPLE = [
   'A page. *Avoid:* note (a **margin note** is its own thing), highlight (that is an annotation), entry. *Decided:* x.',
   '',
   '### Toast',
-  'A toast. *Avoid:* pop-up, snackbar, which here means a bar; float or floating window; a saved arrangement is a word. *Decided:* x.',
+  'A toast. *Avoid:* pop-up, float or floating window, snackbar, which here means a bar; a saved arrangement is a word. *Decided:* x.',
   '',
 ].join('\n');
 
