@@ -6847,6 +6847,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "wb-core-next"
+version = "0.3.2"
+dependencies = [
+ "serde_json",
+]
+
+[[package]]
 name = "wb-license"
 version = "0.3.2"
 dependencies = [

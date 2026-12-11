@@ -1,0 +1,17 @@
+[package]
+name = "wb-core-next"
+description = "The rebuilt core of Bible Workbench, built beside wb-core one module at a time (issue #147); renamed wb-core when the old one is gone"
+edition.workspace = true
+version.workspace = true
+publish.workspace = true
+
+[dependencies]
+
+[dev-dependencies]
+serde_json.workspace = true
+
+[lib]
+doctest = false
+
+[lints]
+workspace = true
