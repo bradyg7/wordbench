@@ -54,6 +54,11 @@ An **annotation**: a line drawn from one place in the text to another in the sam
 personal cross-reference feature still to be designed, is settled in the annotations grilling. *In code:* `wb mark add …
 --kind arrow --to PLACE`. *Decided:* the person, 2026-11-18 (marks MK7-1).
 
+### Atomic save
+A save that finishes completely or not at all, so a crash or a power cut leaves the old file whole: the new text is
+written to a temporary file of its own, forced to disk, then put in the old file's place in one step. Every study file
+is saved this way. *Avoid:* safe write. *In code:* `StudyFolder::save`. *Decided:* the person, 2026-12-10.
+
 ## B
 
 ### Baseline
