@@ -1,7 +1,12 @@
-use super::{from_stored, read_book_file, save_book_file, span, Annotation, Stored, FOLDER};
+use crate::annotation::{
+    in_text, read_book_file, same_words, save_book_file, words_under, Annotation, Old, FOLDER,
+};
 use crate::bible::Bible;
 use crate::study_folder::StudyFolder;
 use crate::{Error, Result};
+#[cfg(test)]
+mod tests;
+
 use serde::Deserialize;
 use std::collections::{BTreeMap, BTreeSet};
 use std::time::SystemTime;
@@ -32,41 +37,11 @@ pub struct Moved {
 }
 
 #[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct Old {
-    id: String,
-    #[serde(default)]
-    kind: Option<String>,
-    color: String,
-    #[serde(default)]
-    lines: Option<u8>,
-    #[serde(alias = "anchor")]
-    at: String,
-    #[serde(default)]
-    to: Option<String>,
-    created: String,
-    #[serde(default)]
-    changed: Option<String>,
-    #[serde(default, alias = "quote")]
-    words: Option<String>,
-}
-
-#[derive(Deserialize)]
 struct OldFile {
     #[serde(default)]
     marks: Vec<Old>,
     #[serde(default)]
     highlights: Vec<Old>,
-}
-
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct OldTrash {
-    #[serde(rename = "book")]
-    _book: String,
-    #[serde(rename = "old_highlight", default)]
-    _old_highlight: bool,
-    mark: Old,
 }
 
 struct Found {
@@ -92,8 +67,8 @@ pub fn move_old(
     let mut seen = BTreeSet::new();
     for rel in folder.list(FOLDER, ".json", false)? {
         for a in read_book_file(folder, &rel)? {
-            seen.insert(a.id.clone());
-            books.entry(a.book().code).or_default().push(a);
+            seen.insert(a.id().to_string());
+            books.entry(a.book()?.code).or_default().push(a);
         }
     }
     for (found, from_other) in mine
@@ -101,16 +76,17 @@ pub fn move_old(
         .map(|f| (f, false))
         .chain(there.into_iter().map(|f| (f, true)))
     {
-        let id = found.old.id.clone();
-        let words = found.old.words.clone();
         let file = found.file.clone();
-        let made = into_annotation(found.old).map_err(|e| Error::new(format!("{file}: {e}")))?;
-        if let Some(m) = mismatch(bible, &file, &made, words) {
+        let made = found
+            .old
+            .into_annotation(bible)
+            .map_err(|e| Error::new(format!("{file}: {e}")))?;
+        if let Some(m) = mismatch(bible, &file, &made) {
             moved.mismatches.push(m);
             continue;
         }
-        if !seen.insert(id.clone()) {
-            moved.already.push(id);
+        if !seen.insert(made.id().to_string()) {
+            moved.already.push(made.id().to_string());
             continue;
         }
         if from_other {
@@ -118,7 +94,7 @@ pub fn move_old(
         } else {
             moved.from_here += 1;
         }
-        books.entry(made.book().code).or_default().push(made);
+        books.entry(made.book()?.code).or_default().push(made);
     }
     moved.books = books.len();
     if step == Step::Check {
@@ -128,8 +104,12 @@ pub fn move_old(
         return Err(refusal(&moved.mismatches));
     }
     for all in books.values_mut() {
-        all.sort_by(|a, b| a.created.cmp(&b.created).then_with(|| a.id.cmp(&b.id)));
-        if let Some(book) = all.first().map(Annotation::book) {
+        all.sort_by(|a, b| {
+            a.created()
+                .cmp(b.created())
+                .then_with(|| a.id().cmp(b.id()))
+        });
+        if let Some(book) = all.first().map(Annotation::book).transpose()? {
             save_book_file(folder, book, all)?;
         }
     }
@@ -138,11 +118,6 @@ pub fn move_old(
         moved.trash = Some(folder.trash(&rels, now)?);
     }
     Ok(moved)
-}
-
-pub(super) fn old_trash(text: &str) -> Option<Annotation> {
-    let record: OldTrash = serde_json::from_str(text).ok()?;
-    into_annotation(record.mark).ok()
 }
 
 fn old_files(folder: &StudyFolder) -> Result<Vec<String>> {
@@ -173,41 +148,22 @@ fn read_all(folder: &StudyFolder, rels: &[String]) -> Result<Vec<Found>> {
     Ok(out)
 }
 
-fn into_annotation(old: Old) -> Result<Annotation> {
-    from_stored(Stored {
-        id: old.id,
-        kind: old.kind.unwrap_or_else(|| "highlight".to_string()),
-        color: old.color,
-        lines: old.lines,
-        at: old.at,
-        to: old.to,
-        created: old.created,
-        changed: old.changed,
-    })
-}
-
-fn mismatch(
-    bible: &Bible,
-    file: &str,
-    made: &Annotation,
-    words: Option<String>,
-) -> Option<Mismatch> {
-    let wrong = |copied: String, there: Option<String>| Mismatch {
+fn mismatch(bible: &Bible, file: &str, made: &Annotation) -> Option<Mismatch> {
+    let wrong = |there: Option<String>| Mismatch {
         file: file.to_string(),
-        id: made.id.clone(),
-        at: made.at.to_string(),
-        copied,
+        id: made.id().to_string(),
+        at: made.at().to_string(),
+        copied: made.words().to_string(),
         bible: there,
     };
-    let ends = std::iter::once(&made.at).chain(made.to.as_ref());
-    if ends.into_iter().any(|p| span::check(bible, p).is_err()) {
-        return Some(wrong(words.unwrap_or_default(), None));
+    let ends = std::iter::once(made.at()).chain(made.to());
+    if ends.into_iter().any(|p| in_text(bible, p).is_err()) {
+        return Some(wrong(None));
     }
-    let copied = words?;
-    match span::words_under(bible, &made.at) {
-        Ok(there) if span::same_words(&copied, &there) => None,
-        Ok(there) => Some(wrong(copied, Some(there))),
-        Err(_) => Some(wrong(copied, None)),
+    match words_under(bible, made.at()) {
+        Ok(there) if same_words(made.words(), &there) => None,
+        Ok(there) => Some(wrong(Some(there))),
+        Err(_) => Some(wrong(None)),
     }
 }
 

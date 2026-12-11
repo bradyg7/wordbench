@@ -1,43 +1,85 @@
-use super::{to_json, Annotations, Filter, Kind, Style};
+use crate::annotation::{to_json, Annotation, Annotations, Filter, Style};
 use crate::{Error, Result};
 use serde::{Deserialize, Serialize};
-use std::collections::BTreeMap;
 use std::time::SystemTime;
 
-pub const QUICK_MAX: usize = 5;
+#[cfg(test)]
+mod tests;
+
+const QUICK_MAX: usize = 5;
 const FILE: &str = "settings/legend.json";
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Entry {
-    pub style: Style,
-    pub name: Option<String>,
-    pub meaning: Option<String>,
-    pub quick: bool,
-    pub key: Option<String>,
+    style: Style,
+    name: Option<String>,
+    meaning: Option<String>,
+    quick: bool,
+    key: Option<String>,
 }
 
 impl Entry {
+    pub fn style(&self) -> &Style {
+        &self.style
+    }
+
+    pub fn name(&self) -> Option<&str> {
+        self.name.as_deref()
+    }
+
+    pub fn meaning(&self) -> Option<&str> {
+        self.meaning.as_deref()
+    }
+
+    pub fn quick(&self) -> bool {
+        self.quick
+    }
+
+    pub fn key(&self) -> Option<&str> {
+        self.key.as_deref()
+    }
+
     pub fn label(&self) -> String {
-        self.name.clone().unwrap_or_else(|| self.style.unnamed())
+        self.name.clone().unwrap_or_else(|| self.style.label())
     }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct LegendRow {
-    pub position: Option<usize>,
-    pub entry: Entry,
-    pub count: usize,
+pub struct Row {
+    position: Option<usize>,
+    entry: Entry,
+    count: usize,
+}
+
+impl Row {
+    pub fn position(&self) -> Option<usize> {
+        self.position
+    }
+
+    pub fn entry(&self) -> &Entry {
+        &self.entry
+    }
+
+    pub fn count(&self) -> usize {
+        self.count
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Recolor {
+    Everything,
+    EntryOnly,
 }
 
 #[derive(Debug, Default, Clone)]
-pub struct EntryChange {
+pub struct Change {
     pub name: Option<String>,
     pub meaning: Option<String>,
     pub color: Option<String>,
-    pub restyle: Option<bool>,
+    pub recolor: Option<Recolor>,
     pub quick: Option<bool>,
     pub key: Option<String>,
-    pub move_key: bool,
+    pub take_key: bool,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -71,39 +113,21 @@ enum AnyForm {
 }
 
 pub struct Legend<'a> {
-    notes: &'a Annotations<'a>,
+    annotations: &'a Annotations<'a>,
 }
 
-impl<'a> Annotations<'a> {
-    pub fn legend(&'a self) -> Legend<'a> {
-        Legend { notes: self }
-    }
-}
-
-impl Legend<'_> {
-    pub fn entries(&self) -> Result<Vec<Entry>> {
-        let Some(text) = self.notes.folder.read(FILE)? else {
-            return Ok(vec![]);
-        };
-        let list = match serde_json::from_str::<AnyForm>(&text) {
-            Ok(AnyForm::File(f)) => f.entries,
-            Ok(AnyForm::List(l)) => l,
-            Err(e) => {
-                return Err(Error::new(format!(
-                    "{FILE} is not a legend this app can read ({e}), so nothing was changed."
-                )))
-            }
-        };
-        list.into_iter().map(from_stored).collect()
+impl<'a> Legend<'a> {
+    pub fn new(annotations: &'a Annotations<'a>) -> Legend<'a> {
+        Legend { annotations }
     }
 
-    pub fn rows(&self) -> Result<Vec<LegendRow>> {
-        let mut counts = self.counts()?;
-        let mut rows: Vec<LegendRow> = self
+    pub fn rows(&self) -> Result<Vec<Row>> {
+        let mut counts = self.annotations.counts()?;
+        let mut rows: Vec<Row> = self
             .entries()?
             .into_iter()
             .enumerate()
-            .map(|(i, entry)| LegendRow {
+            .map(|(i, entry)| Row {
                 position: Some(i + 1),
                 count: counts.remove(&entry.style).unwrap_or(0),
                 entry,
@@ -111,7 +135,7 @@ impl Legend<'_> {
             .collect();
         let mut rest: Vec<(Style, usize)> = counts.into_iter().collect();
         rest.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
-        rows.extend(rest.into_iter().map(|(style, count)| LegendRow {
+        rows.extend(rest.into_iter().map(|(style, count)| Row {
             position: None,
             count,
             entry: unnamed(style),
@@ -127,8 +151,8 @@ impl Legend<'_> {
         }
     }
 
-    pub fn uses(&self, target: &str) -> Result<Vec<super::Annotation>> {
-        self.notes.find(&Filter {
+    pub fn uses(&self, target: &str) -> Result<Vec<Annotation>> {
+        self.annotations.find(&Filter {
             style: Some(self.style_of(target)?),
             ..Filter::default()
         })
@@ -155,12 +179,7 @@ impl Legend<'_> {
         Ok(entry)
     }
 
-    pub fn set(
-        &self,
-        target: &str,
-        change: &EntryChange,
-        now: SystemTime,
-    ) -> Result<(Entry, usize)> {
+    pub fn change(&self, target: &str, change: &Change, now: SystemTime) -> Result<(Entry, usize)> {
         let mut entries = self.entries()?;
         let i = find(&entries, target).ok_or_else(|| no_entry(target))?;
         let nothing = change.name.is_none()
@@ -173,8 +192,8 @@ impl Legend<'_> {
                 "Say what to change: the name, meaning, color, quick or key.",
             ));
         }
-        if change.restyle.is_some() && change.color.is_none() {
-            return Err(Error::new("Restyling goes with a new color."));
+        if change.recolor.is_some() && change.color.is_none() {
+            return Err(Error::new("Recoloring goes with a new color."));
         }
         let old = entries[i].style.clone();
         let mut entry = entries[i].clone();
@@ -186,7 +205,8 @@ impl Legend<'_> {
             entry.meaning = clean(m);
         }
         if let Some(c) = &change.color {
-            entry.style = old.with_color(c)?;
+            let (kind, _, lines) = old.parts();
+            entry.style = Style::from_parts(kind, c, lines)?;
             if let Some(o) = entries
                 .iter()
                 .position(|x| x.style == entry.style)
@@ -198,9 +218,12 @@ impl Legend<'_> {
                     entries[o].label()
                 )));
             }
-            if entry.style != old && change.restyle.is_none() && self.count(&old)? > 0 {
+            if entry.style != old
+                && change.recolor.is_none()
+                && self.annotations.counts()?.contains_key(&old)
+            {
                 return Err(Error::new(
-                    "Annotations use this style. Say whether to restyle them too, or change the entry only.",
+                    "Annotations use this style. Say whether to recolor them too, or change the entry only.",
                 ));
             }
         }
@@ -218,15 +241,17 @@ impl Legend<'_> {
             entry.quick = q;
         }
         if let Some(k) = &change.key {
-            entry.key = self.take_key(&mut entries, i, k, change.move_key)?;
+            entry.key = take_key(&mut entries, i, k, change.take_key)?;
         }
-        let restyled = match change.restyle {
-            Some(true) if entry.style != old => self.notes.restyle_all(&old, &entry.style, now)?,
+        let recolored = match change.recolor {
+            Some(Recolor::Everything) if entry.style != old => {
+                self.annotations.restyle_all(&old, &entry.style, now)?
+            }
             _ => 0,
         };
         entries[i] = entry.clone();
         self.save(&entries)?;
-        Ok((entry, restyled))
+        Ok((entry, recolored))
     }
 
     pub fn move_to(&self, target: &str, to: usize) -> Result<Vec<Entry>> {
@@ -234,7 +259,7 @@ impl Legend<'_> {
         let i = find(&entries, target).ok_or_else(|| no_entry(target))?;
         if to < 1 || to > entries.len() {
             return Err(Error::new(format!(
-                "The legend has {n} entries, so a place is 1 to {n}.",
+                "The legend has {n} entries, so a position is 1 to {n}.",
                 n = entries.len()
             )));
         }
@@ -248,56 +273,54 @@ impl Legend<'_> {
         let mut entries = self.entries()?;
         let i = find(&entries, target).ok_or_else(|| no_entry(target))?;
         let entry = entries.remove(i);
-        let kept = self.count(&entry.style)?;
+        let kept = self.annotations.counts()?.remove(&entry.style).unwrap_or(0);
         self.save(&entries)?;
         Ok((entry, kept))
     }
 
-    fn take_key(
-        &self,
-        entries: &mut [Entry],
-        i: usize,
-        typed: &str,
-        move_key: bool,
-    ) -> Result<Option<String>> {
-        if matches!(typed.trim().to_lowercase().as_str(), "" | "none") {
-            return Ok(None);
-        }
-        let key = check_key(typed)?;
-        let holder = entries
-            .iter()
-            .position(|x| x.key.as_deref() == Some(key.as_str()))
-            .filter(|o| *o != i);
-        if let Some(o) = holder {
-            if !move_key {
+    fn entries(&self) -> Result<Vec<Entry>> {
+        let Some(text) = self.annotations.folder().read(FILE)? else {
+            return Ok(vec![]);
+        };
+        let list = match serde_json::from_str::<AnyForm>(&text) {
+            Ok(AnyForm::File(f)) => f.entries,
+            Ok(AnyForm::List(l)) => l,
+            Err(e) => {
                 return Err(Error::new(format!(
-                    "{key} is already used by “{}”. Say to move it here.",
-                    entries[o].label()
-                )));
+                    "{FILE} is not a legend this app can read ({e}), so nothing was changed."
+                )))
             }
-            entries[o].key = None;
-        }
-        Ok(Some(key))
-    }
-
-    fn counts(&self) -> Result<BTreeMap<Style, usize>> {
-        let mut counts = BTreeMap::new();
-        for a in self.notes.all()? {
-            *counts.entry(a.style).or_insert(0) += 1;
-        }
-        Ok(counts)
-    }
-
-    fn count(&self, style: &Style) -> Result<usize> {
-        Ok(self.counts()?.remove(style).unwrap_or(0))
+        };
+        list.into_iter().map(from_stored).collect()
     }
 
     fn save(&self, entries: &[Entry]) -> Result<()> {
         let file = LegendFile {
             entries: entries.iter().map(stored).collect(),
         };
-        self.notes.folder.save(FILE, &to_json(&file)?)
+        self.annotations.folder().save(FILE, &to_json(&file)?)
     }
+}
+
+fn take_key(entries: &mut [Entry], i: usize, typed: &str, take: bool) -> Result<Option<String>> {
+    if matches!(typed.trim().to_lowercase().as_str(), "" | "none") {
+        return Ok(None);
+    }
+    let key = check_key(typed)?;
+    let holder = entries
+        .iter()
+        .position(|x| x.key.as_deref() == Some(key.as_str()))
+        .filter(|o| *o != i);
+    if let Some(o) = holder {
+        if !take {
+            return Err(Error::new(format!(
+                "{key} is already used by “{}”. Say to take it for this entry.",
+                entries[o].label()
+            )));
+        }
+        entries[o].key = None;
+    }
+    Ok(Some(key))
 }
 
 fn unnamed(style: Style) -> Entry {
@@ -362,10 +385,11 @@ fn clean(text: &str) -> Option<String> {
 }
 
 fn stored(e: &Entry) -> Stored {
+    let (kind, color, lines) = e.style.parts();
     Stored {
-        kind: e.style.kind().name().to_string(),
-        color: e.style.color().to_string(),
-        lines: e.style.lines(),
+        kind: kind.to_string(),
+        color: color.to_string(),
+        lines,
         name: e.name.clone(),
         meaning: e.meaning.clone(),
         quick: e.quick,
@@ -374,7 +398,7 @@ fn stored(e: &Entry) -> Stored {
 }
 
 fn from_stored(s: Stored) -> Result<Entry> {
-    let style = Style::new(Kind::parse(&s.kind)?, &s.color, s.lines)
+    let style = Style::from_parts(&s.kind, &s.color, s.lines)
         .map_err(|e| Error::new(format!("A legend entry cannot be read: {e}")))?;
     let key = s.key.as_deref().map(check_key).transpose()?;
     Ok(Entry {

@@ -28,6 +28,8 @@ pub enum AnchorKind {
     Lemma,
 }
 
+type Bounds = (&'static Book, (u32, u32, u32), (u32, u32, u32));
+
 impl Anchor {
     pub fn parse(text: &str) -> Result<Anchor> {
         let a = text.trim();
@@ -84,7 +86,7 @@ impl Anchor {
         })
     }
 
-    fn bounds(&self) -> Option<(&'static Book, (u32, u32, u32), (u32, u32, u32))> {
+    fn bounds(&self) -> Option<Bounds> {
         match self {
             Anchor::Lemma(_) => None,
             Anchor::Text { book, start, end } => {

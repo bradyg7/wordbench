@@ -1,10 +1,10 @@
 use super::*;
 use crate::reference::book_by_code;
 use crate::study_folder::tests::scratch::Scratch;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::time::{Duration, UNIX_EPOCH};
 
-fn bible() -> Option<Bible> {
+pub(crate) fn bible() -> Option<Bible> {
     let path = std::env::var_os("WB_BIBLE_DB").map(PathBuf::from)?;
     if path.is_file() {
         return Some(Bible::open(&path).unwrap());
@@ -18,16 +18,38 @@ fn bible() -> Option<Bible> {
     None
 }
 
-fn at(text: &str) -> Anchor {
+pub(crate) fn at(text: &str) -> Anchor {
     Anchor::parse(text).unwrap()
 }
 
-fn minute(n: u64) -> SystemTime {
+pub(crate) fn minute(n: u64) -> SystemTime {
     UNIX_EPOCH + Duration::from_secs(1_800_000_000 + n * 60)
 }
 
-fn style(text: &str) -> Style {
+pub(crate) fn style(text: &str) -> Style {
     Style::parse(text).unwrap()
+}
+
+pub(crate) fn words(
+    bible: &Bible,
+    code: &str,
+    chapter: u32,
+    verse: u32,
+    from: u32,
+    to: u32,
+) -> String {
+    let book = book_by_code(code).unwrap();
+    let joined: String = (from..=to)
+        .map(|i| bible.word(book, chapter, verse, i).unwrap())
+        .map(|w| format!("{}{}{}", w.lead, w.text, w.trail))
+        .collect();
+    joined.trim().to_string()
+}
+
+pub(crate) fn verse_text(bible: &Bible, code: &str, chapter: u32, verse: u32) -> String {
+    let book = book_by_code(code).unwrap();
+    let all = bible.chapter(book, chapter).unwrap().verses;
+    all[verse as usize - 1].text()
 }
 
 fn gen() -> &'static Book {
@@ -47,15 +69,28 @@ fn a_style_keeps_the_rules_of_its_kind() {
     assert!(Style::parse("circle:mauve").is_err());
     assert!(Style::parse("circle:#12345").is_err());
     assert!(Style::parse("scribble:blue").is_err());
+    assert_eq!(style("underline:pink").label(), "Unnamed pink underline");
     assert_eq!(
-        style("underline:pink:2").unnamed(),
+        style("underline:pink:2").label(),
         "Unnamed pink double underline"
     );
-    assert_eq!(style("box:green").unnamed(), "Unnamed green box");
-    assert!(Kind::Arrow.layer() < Kind::Underline.layer());
-    assert!(Kind::Underline.layer() < Kind::Circle.layer());
-    assert_eq!(Kind::Circle.layer(), Kind::Box.layer());
-    assert!(Kind::Box.layer() < Kind::Highlight.layer());
+    assert_eq!(
+        style("underline:pink:3").label(),
+        "Unnamed pink triple underline"
+    );
+    assert_eq!(style("box:green").label(), "Unnamed green box");
+}
+
+#[test]
+fn a_day_is_year_month_day_and_nothing_else() {
+    assert!(Day::parse("2026-12-01").is_ok());
+    assert!(Day::parse(" 2026-12-31 ").is_ok());
+    assert!(Day::parse("2026-13-01").is_err());
+    assert!(Day::parse("2026-12-00").is_err());
+    assert!(Day::parse("2026-1-01").is_err());
+    assert!(Day::parse("12/01/2026").is_err());
+    assert!(Day::parse("").is_err());
+    assert!(Day::parse("2026-12-01").unwrap() < Day::parse("2026-12-02").unwrap());
 }
 
 #[test]
@@ -81,32 +116,72 @@ fn an_annotation_saves_reads_back_and_is_found_where_it_sits() {
     let late = notes
         .add(style("highlight:pink"), &at("GEN.1:1.3"), None, minute(4))
         .unwrap();
-    notes
-        .add(style("box:orange"), &at("GEN.2:1"), None, minute(5))
+    let arrow = notes
+        .add(
+            style("arrow:blue"),
+            &at("GEN.1:1.3"),
+            Some(&at("GEN.1:2.1")),
+            minute(5),
+        )
         .unwrap();
-    assert_eq!(notes.get(&under.id).unwrap(), under);
-    assert_eq!(under.created, stamp(minute(2)));
-    let order: Vec<String> = notes
-        .at(&at("GEN.1:1.3"))
-        .unwrap()
-        .into_iter()
-        .map(|a| a.id)
-        .collect();
+    notes
+        .add(style("box:orange"), &at("GEN.2:1"), None, minute(6))
+        .unwrap();
+    assert_eq!(notes.get(under.id()).unwrap(), under);
+    assert_eq!(under.created(), stamp(minute(2)));
+    assert_eq!(under.book().unwrap().code, "GEN");
+    let ids = |list: Vec<Annotation>| -> Vec<String> {
+        list.iter().map(|a| a.id().to_string()).collect()
+    };
     assert_eq!(
-        order,
+        ids(notes.at(&at("GEN.1:1.3")).unwrap()),
         [
-            under.id.clone(),
-            ring.id.clone(),
-            late.id.clone(),
-            low.id.clone()
+            arrow.id().to_string(),
+            under.id().to_string(),
+            ring.id().to_string(),
+            late.id().to_string(),
+            low.id().to_string()
         ]
     );
     assert_eq!(notes.at(&at("GEN.1:1.9")).unwrap().len(), 1);
-    assert_eq!(notes.in_chapter(gen(), 1).unwrap().len(), 4);
-    assert_eq!(notes.in_chapter(gen(), 2).unwrap().len(), 1);
+    assert!(notes.at(&at("H430")).is_err());
     let saved = folder.read("annotations/GEN.json").unwrap().unwrap();
-    assert!(!saved.contains("words"));
     assert!(saved.contains("\"at\": \"GEN.1:1.2-1:1.4\""));
+}
+
+#[test]
+fn an_annotation_keeps_the_words_it_covers_as_the_bible_has_them() {
+    let Some(bible) = bible() else { return };
+    let scratch = Scratch::new();
+    let folder = scratch.folder();
+    let notes = Annotations::new(&folder, &bible);
+    let phrase = notes
+        .add(
+            style("underline:blue:2"),
+            &at("GEN.1:1.2-1:1.4"),
+            None,
+            minute(1),
+        )
+        .unwrap();
+    let verse = notes
+        .add(style("highlight:yellow"), &at("GEN.1:2"), None, minute(2))
+        .unwrap();
+    let two_verses = notes
+        .add(style("box:pink"), &at("GEN.1:1-1:2"), None, minute(3))
+        .unwrap();
+    assert_eq!(phrase.words(), words(&bible, "GEN", 1, 1, 2, 4));
+    assert_eq!(verse.words(), verse_text(&bible, "GEN", 1, 2));
+    assert_eq!(
+        two_verses.words(),
+        format!(
+            "{} {}",
+            verse_text(&bible, "GEN", 1, 1),
+            verse_text(&bible, "GEN", 1, 2)
+        )
+    );
+    let saved = folder.read("annotations/GEN.json").unwrap().unwrap();
+    assert!(saved.contains(&format!("\"words\": \"{}\"", phrase.words())));
+    assert_eq!(notes.get(phrase.id()).unwrap().words(), phrase.words());
 }
 
 #[test]
@@ -121,6 +196,20 @@ fn an_anchor_must_be_in_the_text_and_never_on_a_lemma() {
     assert!(add("highlight:blue", "GEN.1:99").is_err());
     assert!(add("highlight:blue", "GEN.1:1.999").is_err());
     assert!(folder.read("annotations/GEN.json").unwrap().is_none());
+}
+
+#[test]
+fn a_stored_annotation_on_a_number_is_refused_not_moved_to_genesis() {
+    let Some(bible) = bible() else { return };
+    let scratch = Scratch::new();
+    scratch.put(
+        "annotations/GEN.json",
+        r#"{"annotations":[{"id":"a_1","kind":"highlight","color":"blue","at":"H430","words":"","created":"2027-01-15T08:00:00Z"}]}"#,
+    );
+    let folder = scratch.folder();
+    let notes = Annotations::new(&folder, &bible);
+    assert!(notes.get("a_1").unwrap_err().message().contains("a_1"));
+    assert!(notes.find(&Filter::default()).is_err());
 }
 
 #[test]
@@ -152,19 +241,20 @@ fn an_arrow_points_within_one_chapter_and_nothing_else_points() {
     let made = notes
         .add(arrow, &at("GEN.1:1.1"), Some(&at("GEN.1:3.2")), minute(1))
         .unwrap();
-    assert_eq!(made.to, Some(at("GEN.1:3.2")));
+    assert_eq!(made.to(), Some(&at("GEN.1:3.2")));
     let ring = notes
         .add(style("circle:pink"), &at("GEN.1:2"), None, minute(2))
         .unwrap();
     assert!(notes
-        .restyle(&ring.id, style("arrow:pink"), minute(3))
+        .restyle(ring.id(), style("arrow:pink"), minute(3))
         .is_err());
     let plain = notes
-        .restyle(&made.id, style("box:pink"), minute(3))
+        .restyle(made.id(), style("box:pink"), minute(3))
         .unwrap();
-    assert_eq!(plain.to, None);
-    assert_eq!(plain.changed, Some(stamp(minute(3))));
-    assert_eq!(notes.get(&made.id).unwrap(), plain);
+    assert_eq!(plain.to(), None);
+    assert_eq!(plain.changed(), Some(stamp(minute(3)).as_str()));
+    assert_eq!(plain.created(), made.created());
+    assert_eq!(notes.get(made.id()).unwrap(), plain);
 }
 
 #[test]
@@ -179,13 +269,14 @@ fn a_deleted_annotation_waits_in_the_trash_and_comes_back() {
     let gone = notes
         .add(style("box:pink"), &at("GEN.1:2"), None, minute(2))
         .unwrap();
-    let trash = notes.delete(&gone.id, minute(3)).unwrap();
-    assert!(notes.get(&gone.id).is_err());
+    let trash = notes.delete(gone.id(), minute(3)).unwrap();
+    assert!(notes.get(gone.id()).is_err());
     assert_eq!(folder.trashed().unwrap().len(), 1);
     assert_eq!(notes.put_back(&trash).unwrap(), gone);
     assert!(folder.trashed().unwrap().is_empty());
-    let ids: Vec<String> = notes.all().unwrap().into_iter().map(|a| a.id).collect();
-    assert_eq!(ids, [keep.id, gone.id]);
+    let all = notes.find(&Filter::default()).unwrap();
+    let ids: Vec<&str> = all.iter().map(Annotation::id).collect();
+    assert_eq!(ids, [keep.id(), gone.id()]);
     assert!(notes.put_back(&trash).is_err());
 }
 
@@ -204,13 +295,19 @@ fn find_filters_by_style_kind_color_book_and_day_in_bible_order() {
     notes
         .add(style("underline:blue"), &at("GEN.1:1"), None, minute(2))
         .unwrap();
-    let ids =
-        |f: Filter| -> Vec<String> { notes.find(&f).unwrap().into_iter().map(|a| a.id).collect() };
+    let ids = |f: Filter| -> Vec<String> {
+        notes
+            .find(&f)
+            .unwrap()
+            .iter()
+            .map(|a| a.id().to_string())
+            .collect()
+    };
     let blue_highlights = Filter {
         style: Some(style("highlight:blue")),
         ..Filter::default()
     };
-    assert_eq!(ids(blue_highlights), [first.id.clone(), late.id.clone()]);
+    assert_eq!(ids(blue_highlights), [first.id(), late.id()]);
     let by_kind = Filter {
         kind: Some(Kind::Underline),
         ..Filter::default()
@@ -223,224 +320,78 @@ fn find_filters_by_style_kind_color_book_and_day_in_bible_order() {
     };
     assert_eq!(ids(in_gen).len(), 2);
     let since = Filter {
-        since: Some(stamp(minute(2000))[..10].to_string()),
+        since: Some(Day::parse("2027-01-16").unwrap()),
         ..Filter::default()
     };
-    assert_eq!(ids(since), [late.id]);
-    let passage = notes
-        .in_passage(&Reference::parse("Gen 1-2").unwrap())
-        .unwrap();
-    assert_eq!(passage.len(), 1);
+    assert_eq!(ids(since), [late.id()]);
+    let until = Filter {
+        until: Some(Day::parse("2027-01-15").unwrap()),
+        ..Filter::default()
+    };
+    assert_eq!(ids(until).len(), 2);
+    assert!(!ids(Filter {
+        until: Some(Day::parse("2027-01-15").unwrap()),
+        ..Filter::default()
+    })
+    .contains(&late.id().to_string()));
 }
 
 #[test]
-fn the_legend_names_styles_and_keeps_its_rules() {
+fn a_passage_lists_what_overlaps_it_in_bible_order() {
     let Some(bible) = bible() else { return };
     let scratch = Scratch::new();
     let folder = scratch.folder();
     let notes = Annotations::new(&folder, &bible);
-    let legend = notes.legend();
-    let made = notes
-        .add(style("highlight:yellow"), &at("GEN.1:1"), None, minute(1))
-        .unwrap();
-    notes
-        .add(style("box:pink"), &at("GEN.1:2"), None, minute(2))
-        .unwrap();
-    legend
-        .add(
-            style("highlight:yellow"),
-            Some(" Promise "),
-            Some("a promise"),
-        )
-        .unwrap();
-    assert!(legend.add(style("highlight:yellow"), None, None).is_err());
-    assert!(legend
-        .add(style("circle:blue"), Some("promise"), None)
-        .is_err());
-    legend.add(style("underline:pink:2"), None, None).unwrap();
-    let rows = legend.rows().unwrap();
-    let labels: Vec<(Option<usize>, String, usize)> = rows
-        .iter()
-        .map(|r| (r.position, r.entry.label(), r.count))
-        .collect();
-    assert_eq!(
-        labels,
-        [
-            (Some(1), "Promise".to_string(), 1),
-            (Some(2), "Unnamed pink double underline".to_string(), 0),
-            (None, "Unnamed pink box".to_string(), 1),
-        ]
-    );
-    assert_eq!(
-        legend.style_of("promise").unwrap(),
-        style("highlight:yellow")
-    );
-    assert_eq!(
-        legend.style_of("Unnamed pink double underline").unwrap(),
-        style("underline:pink:2")
-    );
-    assert_eq!(legend.uses("PROMISE").unwrap().len(), 1);
-    let recolor = EntryChange {
-        color: Some("green".into()),
-        ..EntryChange::default()
-    };
-    assert!(legend.set("promise", &recolor, minute(5)).is_err());
-    let restyle = EntryChange {
-        restyle: Some(true),
-        ..recolor
-    };
-    let (entry, restyled) = legend.set("promise", &restyle, minute(5)).unwrap();
-    assert_eq!(
-        (entry.style.to_string(), restyled),
-        ("highlight:green".to_string(), 1)
-    );
-    assert_eq!(notes.get(&made.id).unwrap().changed, Some(stamp(minute(5))));
-    assert!(legend
-        .set("promise", &EntryChange::default(), minute(5))
-        .is_err());
-    legend.move_to("Unnamed pink double underline", 1).unwrap();
-    assert!(legend.move_to("promise", 3).is_err());
-    assert_eq!(legend.entries().unwrap()[1].label(), "Promise");
-    let (gone, kept) = legend.remove("promise").unwrap();
-    assert_eq!((gone.label(), kept), ("Promise".to_string(), 1));
-    assert!(legend
-        .rows()
-        .unwrap()
-        .iter()
-        .any(|r| r.entry.label() == "Unnamed green highlight"));
-}
-
-#[test]
-fn the_legend_holds_five_quick_styles_and_one_entry_per_key() {
-    let Some(bible) = bible() else { return };
-    let scratch = Scratch::new();
-    let folder = scratch.folder();
-    let notes = Annotations::new(&folder, &bible);
-    let legend = notes.legend();
-    let quick = EntryChange {
-        quick: Some(true),
-        ..EntryChange::default()
-    };
-    for color in NAMED_COLORS {
-        legend
-            .add(style(&format!("circle:{color}")), None, None)
-            .unwrap();
-        legend
-            .set(&format!("circle:{color}"), &quick, minute(1))
-            .unwrap();
-    }
-    legend.add(style("box:blue"), Some("sixth"), None).unwrap();
-    assert!(legend.set("sixth", &quick, minute(1)).is_err());
-    let key = |k: &str, move_key: bool| EntryChange {
-        key: Some(k.into()),
-        move_key,
-        ..EntryChange::default()
-    };
-    assert!(legend
-        .set("sixth", &key("Ctrl+0", false), minute(1))
-        .is_err());
-    legend
-        .set("circle:blue", &key("ctrl+3", false), minute(1))
-        .unwrap();
-    assert!(legend
-        .set("sixth", &key("Ctrl+3", false), minute(1))
-        .is_err());
-    let (entry, _) = legend
-        .set("sixth", &key("Ctrl+3", true), minute(1))
-        .unwrap();
-    assert_eq!(entry.key.as_deref(), Some("Ctrl+3"));
-    assert_eq!(
-        legend
-            .entries()
+    let add = |s: &str, a: &str, n: u64| notes.add(style(s), &at(a), None, minute(n)).unwrap();
+    let third = add("box:pink", "GEN.1:3", 1);
+    let first = add("highlight:blue", "GEN.1:1", 2);
+    let word = add("circle:green", "GEN.1:1.4", 3);
+    let next = add("box:orange", "GEN.2:1", 4);
+    let list = |passage: &str| -> Vec<String> {
+        notes
+            .in_passage(&Reference::parse(passage).unwrap())
             .unwrap()
             .iter()
-            .filter(|e| e.key.is_some())
-            .count(),
-        1
-    );
-}
-
-fn old_files(folder: &StudyFolder, bible: &Bible) -> String {
-    let words = span::words_under(bible, &at("GEN.1:1.2-1:1.4")).unwrap();
-    folder
-        .save(
-            "marks/GEN.json",
-            &format!(
-                r#"{{"marks":[{{"id":"m_1","kind":"underline","color":"blue","lines":2,"at":"GEN.1:1.2-1:1.4","created":"2026-12-01T00:00:00Z","words":"{words}"}},{{"id":"m_2","kind":"arrow","color":"pink","at":"GEN.1:2","to":"GEN.1:3","created":"2026-12-02T00:00:00Z"}}]}}"#
-            ),
-        )
-        .unwrap();
-    folder
-        .save(
-            "highlights/EXO.json",
-            r#"{"highlights":[{"id":"h_1","anchor":"EXO.1:1","color":"yellow","created":"2026-11-01T00:00:00Z"}]}"#,
-        )
-        .unwrap();
-    words
+            .map(|a| a.id().to_string())
+            .collect()
+    };
+    assert_eq!(list("Gen 1"), [first.id(), word.id(), third.id()]);
+    assert_eq!(list("Gen 2"), [next.id()]);
+    assert_eq!(list("Gen 1:3-2:1"), [third.id(), next.id()]);
+    assert_eq!(list("Gen 1-2").len(), 4);
+    assert!(list("Exo 1").is_empty());
 }
 
 #[test]
-fn the_move_brings_old_files_into_annotations_and_trashes_them() {
-    let Some(bible) = bible() else { return };
-    let (scratch, other) = (Scratch::new(), Scratch::new());
-    let (folder, old) = (scratch.folder(), other.folder());
-    old_files(&folder, &bible);
-    old.save(
-        "marks/GEN.json",
-        r#"{"marks":[{"id":"h_9","kind":"highlight","color":"green","at":"GEN.2:1","created":"2026-11-02T00:00:00Z"},{"id":"m_1","kind":"box","color":"pink","at":"GEN.2:2","created":"2026-11-02T00:00:00Z"}]}"#,
-    )
-    .unwrap();
-    let checked = move_old(&folder, &bible, Some(&old), Step::Check, minute(1)).unwrap();
-    assert!(folder.read("annotations/GEN.json").unwrap().is_none());
-    let moved = move_old(&folder, &bible, Some(&old), Step::Run, minute(1)).unwrap();
-    assert_eq!(
-        checked,
-        Moved {
-            trash: None,
-            ..moved.clone()
-        }
-    );
-    assert_eq!((moved.from_here, moved.from_other, moved.books), (3, 1, 2));
-    assert_eq!(moved.already, ["m_1"]);
-    let notes = Annotations::new(&folder, &bible);
-    let all: Vec<String> = notes.all().unwrap().into_iter().map(|a| a.id).collect();
-    assert_eq!(all, ["h_1", "h_9", "m_1", "m_2"]);
-    assert_eq!(notes.get("m_1").unwrap().style, style("underline:blue:2"));
-    assert_eq!(notes.get("m_2").unwrap().to, Some(at("GEN.1:3")));
-    assert!(folder.read("marks/GEN.json").unwrap().is_none());
-    assert!(folder.read("highlights/EXO.json").unwrap().is_none());
-    assert!(old.read("marks/GEN.json").unwrap().is_some());
-    assert!(!folder
-        .read("annotations/GEN.json")
-        .unwrap()
-        .unwrap()
-        .contains("words"));
-    let again = move_old(&folder, &bible, None, Step::Run, minute(2)).unwrap();
-    assert_eq!((again.from_here, again.trash), (0, None));
-}
-
-#[test]
-fn the_move_refuses_while_a_copy_differs_from_the_bible() {
+fn changed_words_lists_annotations_the_bible_no_longer_matches() {
     let Some(bible) = bible() else { return };
     let scratch = Scratch::new();
     let folder = scratch.folder();
-    let words = old_files(&folder, &bible);
-    let text = folder.read("marks/GEN.json").unwrap().unwrap();
-    folder
-        .save("marks/GEN.json", &text.replace(&words, "not these words"))
+    let notes = Annotations::new(&folder, &bible);
+    let kept = notes
+        .add(style("highlight:blue"), &at("GEN.1:1"), None, minute(1))
         .unwrap();
-    let checked = move_old(&folder, &bible, None, Step::Check, minute(1)).unwrap();
-    assert_eq!(checked.mismatches.len(), 1);
-    assert_eq!(checked.mismatches[0].bible.as_deref(), Some(words.as_str()));
-    let refused = move_old(&folder, &bible, None, Step::Run, minute(1)).unwrap_err();
-    assert!(refused.message().contains("not these words"));
-    assert!(folder.read("annotations/GEN.json").unwrap().is_none());
-    assert!(folder.read("marks/GEN.json").unwrap().is_some());
-    assert!(folder.trashed().unwrap().is_empty());
+    let edited = notes
+        .add(style("box:pink"), &at("GEN.1:2"), None, minute(2))
+        .unwrap();
+    assert!(notes.changed_words().unwrap().is_empty());
+    let saved = folder.read("annotations/GEN.json").unwrap().unwrap();
+    let verse = verse_text(&bible, "GEN", 1, 2);
+    folder
+        .save(
+            "annotations/GEN.json",
+            &saved.replace(&verse, "other words"),
+        )
+        .unwrap();
+    let changed = notes.changed_words().unwrap();
+    assert_eq!(changed.len(), 1);
+    assert_eq!(changed[0].id(), edited.id());
+    assert_eq!(changed[0].words(), "other words");
+    assert_ne!(changed[0].id(), kept.id());
 }
 
 #[test]
-fn an_old_trashed_annotation_comes_back() {
+fn an_old_trashed_annotation_comes_back_with_its_words() {
     let Some(bible) = bible() else { return };
     let scratch = Scratch::new();
     let folder = scratch.folder();
@@ -448,41 +399,7 @@ fn an_old_trashed_annotation_comes_back() {
     scratch.put(".trash/20261205-150833-m_7.json", record);
     let notes = Annotations::new(&folder, &bible);
     let back = notes.put_back("20261205-150833-m_7.json").unwrap();
-    assert_eq!(back.id, "m_7");
-    assert_eq!(notes.get("m_7").unwrap().at, at("GEN.1:1.2-1:1.3"));
-}
-
-#[test]
-#[ignore = "tries the move on the scratch copies that WB_MOVE_HERE and WB_MOVE_OTHER name"]
-fn try_the_move_on_scratch_copies() {
-    let bible = bible().unwrap();
-    let dir = |name: &str| std::env::var_os(name).map(PathBuf::from);
-    let here = StudyFolder::open(&dir("WB_MOVE_HERE").unwrap()).unwrap();
-    let other = dir("WB_MOVE_OTHER").map(|p: PathBuf| StudyFolder::open(Path::new(&p)).unwrap());
-    let checked = move_old(
-        &here,
-        &bible,
-        other.as_ref(),
-        Step::Check,
-        SystemTime::now(),
-    )
-    .unwrap();
-    println!("{checked:#?}");
-    if checked.mismatches.is_empty() {
-        let moved = move_old(&here, &bible, other.as_ref(), Step::Run, SystemTime::now()).unwrap();
-        let notes = Annotations::new(&here, &bible);
-        println!(
-            "moved {moved:#?}\nannotations now {}",
-            notes.all().unwrap().len()
-        );
-        for row in notes.legend().rows().unwrap() {
-            println!(
-                "{:?} {} {} {}",
-                row.position,
-                row.entry.label(),
-                row.entry.style,
-                row.count
-            );
-        }
-    }
+    assert_eq!(back.id(), "m_7");
+    assert_eq!(notes.get("m_7").unwrap().at(), &at("GEN.1:1.2-1:1.3"));
+    assert_eq!(back.words(), words(&bible, "GEN", 1, 1, 2, 3));
 }

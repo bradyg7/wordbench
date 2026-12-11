@@ -1,38 +1,66 @@
-mod legend;
-mod moving;
-mod span;
+mod day;
 mod style;
-
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;
+mod words;
 
-pub use legend::{Entry, EntryChange, Legend, LegendRow, QUICK_MAX};
-pub use moving::{move_old, Mismatch, Moved, Step};
-pub use style::{Kind, Style, NAMED_COLORS};
+pub use day::Day;
+pub use style::{Kind, Style};
+pub(crate) use words::{in_text, same_words, words_under};
 
 use crate::bible::Bible;
 use crate::reference::{Anchor, Book, Reference};
 use crate::study_folder::{new_id, stamp, StudyFolder};
 use crate::{Error, Result};
 use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
 use std::time::SystemTime;
 
-const FOLDER: &str = "annotations";
+pub(crate) const FOLDER: &str = "annotations";
 const DELETED: &str = "annotations/deleted";
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Annotation {
-    pub id: String,
-    pub style: Style,
-    pub at: Anchor,
-    pub to: Option<Anchor>,
-    pub created: String,
-    pub changed: Option<String>,
+    id: String,
+    style: Style,
+    at: Anchor,
+    to: Option<Anchor>,
+    words: String,
+    created: String,
+    changed: Option<String>,
 }
 
 impl Annotation {
-    pub fn book(&self) -> &'static Book {
-        span::span(&self.at).map_or(&crate::reference::books()[0], |(b, _, _)| b)
+    pub fn id(&self) -> &str {
+        &self.id
+    }
+
+    pub fn style(&self) -> &Style {
+        &self.style
+    }
+
+    pub fn at(&self) -> &Anchor {
+        &self.at
+    }
+
+    pub fn to(&self) -> Option<&Anchor> {
+        self.to.as_ref()
+    }
+
+    pub fn words(&self) -> &str {
+        &self.words
+    }
+
+    pub fn created(&self) -> &str {
+        &self.created
+    }
+
+    pub fn changed(&self) -> Option<&str> {
+        self.changed.as_deref()
+    }
+
+    pub fn book(&self) -> Result<&'static Book> {
+        self.at.ends().map(|(book, _, _)| book)
     }
 }
 
@@ -42,8 +70,8 @@ pub struct Filter {
     pub kind: Option<Kind>,
     pub color: Option<String>,
     pub book: Option<&'static Book>,
-    pub since: Option<String>,
-    pub until: Option<String>,
+    pub since: Option<Day>,
+    pub until: Option<Day>,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -63,6 +91,7 @@ struct Stored {
     at: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     to: Option<String>,
+    words: String,
     created: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     changed: Option<String>,
@@ -73,6 +102,57 @@ struct Stored {
 struct Deleted {
     book: String,
     annotation: Stored,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct Old {
+    id: String,
+    #[serde(default)]
+    kind: Option<String>,
+    color: String,
+    #[serde(default)]
+    lines: Option<u8>,
+    #[serde(alias = "anchor")]
+    at: String,
+    #[serde(default)]
+    to: Option<String>,
+    created: String,
+    #[serde(default)]
+    changed: Option<String>,
+    #[serde(default, alias = "quote")]
+    words: Option<String>,
+}
+
+impl Old {
+    pub(crate) fn into_annotation(self, bible: &Bible) -> Result<Annotation> {
+        let words = self.words.unwrap_or_else(|| {
+            Anchor::parse(&self.at)
+                .and_then(|at| words_under(bible, &at))
+                .unwrap_or_default()
+        });
+        from_stored(Stored {
+            id: self.id,
+            kind: self.kind.unwrap_or_else(|| "highlight".to_string()),
+            color: self.color,
+            lines: self.lines,
+            at: self.at,
+            to: self.to,
+            words,
+            created: self.created,
+            changed: self.changed,
+        })
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct OldTrash {
+    #[serde(rename = "book")]
+    _book: String,
+    #[serde(rename = "old_highlight", default)]
+    _old_highlight: bool,
+    mark: Old,
 }
 
 pub struct Annotations<'a> {
@@ -92,19 +172,20 @@ impl<'a> Annotations<'a> {
         to: Option<&Anchor>,
         now: SystemTime,
     ) -> Result<Annotation> {
+        self.check(&style, at, to)?;
         let made = Annotation {
             id: new_id("a"),
             style,
             at: at.clone(),
             to: to.cloned(),
+            words: words_under(self.bible, at)?,
             created: stamp(now),
             changed: None,
         };
-        self.check(&made)?;
-        let book = made.book();
-        let mut all = self.book(book)?;
+        let book = made.book()?;
+        let mut all = self.of_book(book)?;
         all.push(made.clone());
-        self.save_book(book, &all)?;
+        self.save(book, &all)?;
         Ok(made)
     }
 
@@ -112,32 +193,21 @@ impl<'a> Annotations<'a> {
         self.all()?
             .into_iter()
             .find(|a| a.id == id)
-            .ok_or_else(|| no_such(id))
+            .ok_or_else(|| Error::new(format!("There is no annotation {id}.")))
     }
 
-    pub fn in_chapter(&self, book: &'static Book, chapter: u32) -> Result<Vec<Annotation>> {
+    pub fn at(&self, anchor: &Anchor) -> Result<Vec<Annotation>> {
+        let (book, _, _) = anchor.ends()?;
         let mut out: Vec<Annotation> = self
-            .book(book)?
+            .of_book(book)?
             .into_iter()
-            .filter(|a| span::span(&a.at).is_some_and(|(_, s, e)| s.0 <= chapter && chapter <= e.0))
-            .collect();
-        out.sort_by(|a, b| a.created.cmp(&b.created));
-        Ok(out)
-    }
-
-    pub fn at(&self, spot: &Anchor) -> Result<Vec<Annotation>> {
-        let (book, _, _) = span::on_text(spot)?;
-        let mut out: Vec<Annotation> = self
-            .book(book)?
-            .into_iter()
-            .filter(|a| span::overlaps(&a.at, spot))
+            .filter(|a| a.at.overlaps(anchor))
             .collect();
         out.reverse();
         out.sort_by(|a, b| {
-            a.style
-                .kind()
-                .layer()
-                .cmp(&b.style.kind().layer())
+            let layer = |x: &Annotation| x.style.kind().layer();
+            layer(a)
+                .cmp(&layer(b))
                 .then_with(|| b.created.cmp(&a.created))
         });
         Ok(out)
@@ -156,16 +226,15 @@ impl<'a> Annotations<'a> {
             passage.to.chapter
         ))?;
         let mut out: Vec<Annotation> = self
-            .book(passage.book)?
+            .of_book(passage.book)?
             .into_iter()
-            .filter(|a| span::overlaps(&a.at, &whole))
+            .filter(|a| a.at.overlaps(&whole))
             .collect();
         in_bible_order(&mut out);
         Ok(out)
     }
 
     pub fn find(&self, filter: &Filter) -> Result<Vec<Annotation>> {
-        let day = |a: &Annotation| a.created.get(..10).unwrap_or("").to_string();
         let mut out: Vec<Annotation> = self
             .all()?
             .into_iter()
@@ -176,9 +245,17 @@ impl<'a> Annotations<'a> {
                         .color
                         .as_ref()
                         .is_none_or(|c| a.style.color() == c.trim().to_lowercase())
-                    && filter.book.is_none_or(|b| a.book().code == b.code)
-                    && filter.since.as_ref().is_none_or(|d| day(a) >= *d)
-                    && filter.until.as_ref().is_none_or(|d| day(a) <= *d)
+                    && filter
+                        .book
+                        .is_none_or(|b| a.book().is_ok_and(|x| x.code == b.code))
+                    && filter
+                        .since
+                        .as_ref()
+                        .is_none_or(|d| Day::of(&a.created) >= *d)
+                    && filter
+                        .until
+                        .as_ref()
+                        .is_none_or(|d| Day::of(&a.created) <= *d)
             })
             .collect();
         in_bible_order(&mut out);
@@ -187,35 +264,31 @@ impl<'a> Annotations<'a> {
 
     pub fn restyle(&self, id: &str, style: Style, now: SystemTime) -> Result<Annotation> {
         let old = self.get(id)?;
-        if style.kind() == Kind::Arrow && old.to.is_none() {
+        let arrow = style.kind() == Kind::Arrow;
+        if arrow && old.to.is_none() {
             return Err(Error::new(
                 "An arrow needs where it points, so draw a new arrow instead.",
             ));
         }
-        let to = if style.kind() == Kind::Arrow {
-            old.to.clone()
-        } else {
-            None
-        };
         let new = Annotation {
             style,
-            to,
+            to: old.to.clone().filter(|_| arrow),
             changed: Some(stamp(now)),
             ..old
         };
-        let book = new.book();
+        let book = new.book()?;
         let all: Vec<Annotation> = self
-            .book(book)?
+            .of_book(book)?
             .into_iter()
             .map(|a| if a.id == id { new.clone() } else { a })
             .collect();
-        self.save_book(book, &all)?;
+        self.save(book, &all)?;
         Ok(new)
     }
 
     pub fn delete(&self, id: &str, now: SystemTime) -> Result<String> {
         let gone = self.get(id)?;
-        let book = gone.book();
+        let book = gone.book()?;
         let record = Deleted {
             book: book.code.to_string(),
             annotation: stored(&gone),
@@ -224,11 +297,11 @@ impl<'a> Annotations<'a> {
         self.folder.save(&rel, &to_json(&record)?)?;
         let trash = self.folder.trash(&[&rel], now)?;
         let rest: Vec<Annotation> = self
-            .book(book)?
+            .of_book(book)?
             .into_iter()
             .filter(|a| a.id != id)
             .collect();
-        self.save_book(book, &rest)?;
+        self.save(book, &rest)?;
         Ok(trash)
     }
 
@@ -240,21 +313,67 @@ impl<'a> Annotations<'a> {
         };
         let back = match serde_json::from_str::<Deleted>(text) {
             Ok(d) => from_stored(d.annotation)?,
-            Err(_) => moving::old_trash(text).ok_or_else(not_one)?,
+            Err(_) => serde_json::from_str::<OldTrash>(text)
+                .ok()
+                .and_then(|old| old.mark.into_annotation(self.bible).ok())
+                .ok_or_else(not_one)?,
         };
         if self.all()?.iter().any(|a| a.id == back.id) {
             return Err(Error::new("That annotation is already there."));
         }
-        let book = back.book();
-        let mut all = self.book(book)?;
+        let book = back.book()?;
+        let mut all = self.of_book(book)?;
         all.push(back.clone());
         all.sort_by(|a, b| a.created.cmp(&b.created));
-        self.save_book(book, &all)?;
+        self.save(book, &all)?;
         self.folder.erase(trash)?;
         Ok(back)
     }
 
-    pub fn all(&self) -> Result<Vec<Annotation>> {
+    pub fn changed_words(&self) -> Result<Vec<Annotation>> {
+        Ok(self
+            .all()?
+            .into_iter()
+            .filter(|a| !words_under(self.bible, &a.at).is_ok_and(|now| same_words(&a.words, &now)))
+            .collect())
+    }
+
+    pub(crate) fn folder(&self) -> &'a StudyFolder {
+        self.folder
+    }
+
+    pub(crate) fn counts(&self) -> Result<BTreeMap<Style, usize>> {
+        let mut counts = BTreeMap::new();
+        for a in self.all()? {
+            *counts.entry(a.style).or_insert(0) += 1;
+        }
+        Ok(counts)
+    }
+
+    pub(crate) fn restyle_all(&self, old: &Style, new: &Style, now: SystemTime) -> Result<usize> {
+        let files = self
+            .folder
+            .list(FOLDER, ".json", false)?
+            .iter()
+            .map(|rel| read_book_file(self.folder, rel))
+            .collect::<Result<Vec<_>>>()?;
+        let mut count = 0;
+        for mut all in files {
+            let hit = all.iter().filter(|a| a.style == *old).count();
+            let Some(book) = all.first().filter(|_| hit > 0).map(Annotation::book) else {
+                continue;
+            };
+            for a in all.iter_mut().filter(|a| a.style == *old) {
+                a.style = new.clone();
+                a.changed = Some(stamp(now));
+            }
+            self.save(book?, &all)?;
+            count += hit;
+        }
+        Ok(count)
+    }
+
+    fn all(&self) -> Result<Vec<Annotation>> {
         let mut out = vec![];
         for rel in self.folder.list(FOLDER, ".json", false)? {
             out.extend(read_book_file(self.folder, &rel)?);
@@ -262,41 +381,24 @@ impl<'a> Annotations<'a> {
         Ok(out)
     }
 
-    fn restyle_all(&self, old: &Style, new: &Style, now: SystemTime) -> Result<usize> {
-        let mut books = vec![];
-        for rel in self.folder.list(FOLDER, ".json", false)? {
-            books.push(read_book_file(self.folder, &rel)?);
-        }
-        let mut count = 0;
-        for mut all in books {
-            let hit = all.iter().filter(|a| a.style == *old).count();
-            let Some(book) = all.first().map(Annotation::book).filter(|_| hit > 0) else {
-                continue;
-            };
-            for a in all.iter_mut().filter(|a| a.style == *old) {
-                a.style = new.clone();
-                a.changed = Some(stamp(now));
-            }
-            self.save_book(book, &all)?;
-            count += hit;
-        }
-        Ok(count)
-    }
-
-    fn check(&self, a: &Annotation) -> Result<()> {
-        span::check(self.bible, &a.at)?;
-        match (a.style.kind(), &a.to) {
+    fn check(&self, style: &Style, at: &Anchor, to: Option<&Anchor>) -> Result<()> {
+        in_text(self.bible, at)?;
+        match (style.kind(), to) {
             (Kind::Arrow, None) => Err(Error::new("An arrow needs where it points.")),
             (Kind::Arrow, Some(to)) => {
-                span::check(self.bible, to)?;
+                in_text(self.bible, to)?;
                 let chapter = |x: &Anchor| {
-                    span::span(x).and_then(|(b, s, e)| (s.0 == e.0).then_some((b.code, s.0)))
+                    x.ends()
+                        .ok()
+                        .filter(|(_, s, e)| s.chapter == e.chapter)
+                        .map(|(b, s, _)| (b.code, s.chapter))
                 };
-                match (chapter(&a.at), chapter(to)) {
-                    (Some(from), Some(end)) if from == end => Ok(()),
-                    _ => Err(Error::new(
+                if chapter(at).is_some() && chapter(at) == chapter(to) {
+                    Ok(())
+                } else {
+                    Err(Error::new(
                         "An arrow stays in one chapter: both ends must be in it.",
-                    )),
+                    ))
                 }
             }
             (_, Some(_)) => Err(Error::new("Only an arrow points somewhere.")),
@@ -304,11 +406,11 @@ impl<'a> Annotations<'a> {
         }
     }
 
-    fn book(&self, book: &'static Book) -> Result<Vec<Annotation>> {
+    fn of_book(&self, book: &'static Book) -> Result<Vec<Annotation>> {
         read_book_file(self.folder, &book_file(book))
     }
 
-    fn save_book(&self, book: &'static Book, all: &[Annotation]) -> Result<()> {
+    fn save(&self, book: &'static Book, all: &[Annotation]) -> Result<()> {
         save_book_file(self.folder, book, all)
     }
 }
@@ -317,7 +419,7 @@ fn book_file(book: &Book) -> String {
     format!("{FOLDER}/{}.json", book.code)
 }
 
-fn read_book_file(folder: &StudyFolder, rel: &str) -> Result<Vec<Annotation>> {
+pub(crate) fn read_book_file(folder: &StudyFolder, rel: &str) -> Result<Vec<Annotation>> {
     let Some(text) = folder.read(rel)? else {
         return Ok(vec![]);
     };
@@ -329,52 +431,50 @@ fn read_book_file(folder: &StudyFolder, rel: &str) -> Result<Vec<Annotation>> {
     file.annotations.into_iter().map(from_stored).collect()
 }
 
-fn save_book_file(folder: &StudyFolder, book: &Book, all: &[Annotation]) -> Result<()> {
+pub(crate) fn save_book_file(folder: &StudyFolder, book: &Book, all: &[Annotation]) -> Result<()> {
     let file = BookFile {
         annotations: all.iter().map(stored).collect(),
     };
     folder.save(&book_file(book), &to_json(&file)?)
 }
 
-fn to_json<T: Serialize>(value: &T) -> Result<String> {
+pub(crate) fn to_json<T: Serialize>(value: &T) -> Result<String> {
     serde_json::to_string_pretty(value)
         .map(|t| t + "\n")
         .map_err(|e| Error::new(e.to_string()))
 }
 
 fn stored(a: &Annotation) -> Stored {
+    let (kind, color, lines) = a.style.parts();
     Stored {
         id: a.id.clone(),
-        kind: a.style.kind().name().to_string(),
-        color: a.style.color().to_string(),
-        lines: a.style.lines(),
+        kind: kind.to_string(),
+        color: color.to_string(),
+        lines,
         at: a.at.to_string(),
         to: a.to.as_ref().map(ToString::to_string),
+        words: a.words.clone(),
         created: a.created.clone(),
         changed: a.changed.clone(),
     }
 }
 
 fn from_stored(s: Stored) -> Result<Annotation> {
-    let bad = |why: String| Error::new(format!("The annotation {} cannot be read: {why}", s.id));
-    let style = Style::new(
-        Kind::parse(&s.kind).map_err(|e| bad(e.to_string()))?,
-        &s.color,
-        s.lines,
-    )
-    .map_err(|e| bad(e.to_string()))?;
-    let at = Anchor::parse(&s.at).map_err(|e| bad(e.to_string()))?;
+    let bad = |why: Error| Error::new(format!("The annotation {} cannot be read: {why}", s.id));
+    let style = Style::from_parts(&s.kind, &s.color, s.lines).map_err(bad)?;
+    let at = Anchor::parse(&s.at).map_err(bad)?;
     let to =
         s.to.as_deref()
             .map(Anchor::parse)
             .transpose()
-            .map_err(|e| bad(e.to_string()))?;
-    span::on_text(&at).map_err(|e| bad(e.to_string()))?;
+            .map_err(bad)?;
+    at.ends().map_err(bad)?;
     Ok(Annotation {
         id: s.id,
         style,
         at,
         to,
+        words: s.words,
         created: s.created,
         changed: s.changed,
     })
@@ -382,12 +482,7 @@ fn from_stored(s: Stored) -> Result<Annotation> {
 
 fn in_bible_order(list: &mut [Annotation]) {
     list.sort_by_key(|a| {
-        let (book, start, _) =
-            span::span(&a.at).map_or((0, (0, 0, 0), (0, 0, 0)), |(b, s, e)| (b.id, s, e));
-        (book, start, a.created.clone())
+        let start = a.at.ends().ok().map(|(book, start, _)| (book.id, start));
+        (start, a.created.clone())
     });
-}
-
-fn no_such(id: &str) -> Error {
-    Error::new(format!("There is no annotation {id}."))
 }

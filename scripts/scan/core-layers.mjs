@@ -9,7 +9,7 @@ export const LAYERS = [
   ['reference', 'database'],
   ['bible', 'study_folder'],
   ['annotation', 'margin_note', 'page', 'folder', 'trail', 'reading'],
-  ['views', 'documents', 'tether'],
+  ['views', 'documents', 'tether', 'legend', 'annotation_move'],
   ['command'],
 ];
 

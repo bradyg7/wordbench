@@ -1,7 +1,7 @@
 use crate::{Error, Result};
 use std::fmt;
 
-pub const NAMED_COLORS: &[&str] = &["yellow", "green", "blue", "pink", "orange"];
+const NAMED_COLORS: &[&str] = &["yellow", "green", "blue", "pink", "orange"];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum Kind {
@@ -38,7 +38,7 @@ impl Kind {
         }
     }
 
-    pub fn layer(self) -> u8 {
+    pub(super) fn layer(self) -> u8 {
         match self {
             Kind::Arrow => 0,
             Kind::Underline => 1,
@@ -56,7 +56,15 @@ pub struct Style {
 }
 
 impl Style {
-    pub fn new(kind: Kind, color: &str, lines: Option<u8>) -> Result<Style> {
+    pub(crate) fn from_parts(kind: &str, color: &str, lines: Option<u8>) -> Result<Style> {
+        Style::new(Kind::parse(kind)?, color, lines)
+    }
+
+    pub(crate) fn parts(&self) -> (&'static str, &str, Option<u8>) {
+        (self.kind.name(), &self.color, self.lines)
+    }
+
+    fn new(kind: Kind, color: &str, lines: Option<u8>) -> Result<Style> {
         let color = color_of(color)?;
         let lines = match (kind, lines) {
             (Kind::Underline, Some(n)) if !(1..=3).contains(&n) => {
@@ -98,11 +106,7 @@ impl Style {
         self.lines
     }
 
-    pub fn with_color(&self, color: &str) -> Result<Style> {
-        Style::new(self.kind, color, self.lines)
-    }
-
-    pub fn unnamed(&self) -> String {
+    pub fn label(&self) -> String {
         let kind = match self.lines {
             Some(2) => "double underline",
             Some(3) => "triple underline",
