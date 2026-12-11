@@ -97,7 +97,8 @@ The 30 commits on `feature/core-rebuild` become the first module through the new
         reader and the frame's bugs.
       - **Lines scale with the text**: underlines, circles, boxes and arrows keep their thickness relative to the
         words at every zoom step.
-- [ ] The open decision from the review: the word "legend entry".
+- [x] The word "legend entry": one row of the Legend, in the glossary (the person, 2026-12-11).
+      reviewed: 214328d (the person decided the word).
 - [ ] The play card holds **every mark stays on its words while the text zooms in and out**: underlines, circles,
       boxes and arrows grow, shrink and move with their words the way highlights already do, at every zoom step, in
       a continuous reader (seen 2026-12-11, below).
