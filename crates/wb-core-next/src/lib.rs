@@ -2,6 +2,7 @@
 //! read, tested and changed alone. `scripts/scan/core-layers.mjs` holds the layers and enforces them.
 
 pub mod reference;
+pub mod study_folder;
 
 use std::fmt;
 

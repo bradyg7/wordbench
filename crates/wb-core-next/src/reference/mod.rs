@@ -88,8 +88,6 @@ fn arabic_numeral(typed: &str) -> String {
     typed.to_string()
 }
 
-/// One end of a reference. A missing verse means the start of the chapter (at the reference's start) or its end (at the
-/// reference's end).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Point {
     pub chapter: u32,

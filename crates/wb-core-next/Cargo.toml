@@ -1,14 +1,18 @@
 [package]
 name = "wb-core-next"
-description = "The rebuilt core of Bible Workbench, built beside wb-core one module at a time (issue #147); renamed wb-core when the old one is gone"
+description = "The rebuilt core of Bible Workbench, built beside wb-core one module at a time"
 edition.workspace = true
 version.workspace = true
 publish.workspace = true
 
-[dependencies]
+[features]
+# Only the release workflow builds this, so tests and `cargo run` can never open the person's real study folder.
+installed = []
 
-[dev-dependencies]
+[dependencies]
+serde.workspace = true
 serde_json.workspace = true
+
 
 [lib]
 doctest = false

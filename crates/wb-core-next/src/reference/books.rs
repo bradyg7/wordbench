@@ -88,7 +88,6 @@ pub(super) const BOOKS: [Book; 66] = [
     book(66, "REV", "Revelation", New, 22),
 ];
 
-/// Short forms people type that are neither a book's code nor the start of only one book's name.
 pub(super) const ALIASES: &[(&str, &str)] = &[
     ("gn", "GEN"),
     ("dt", "DEU"),
