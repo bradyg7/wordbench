@@ -1,16 +1,15 @@
 mod day;
-mod style;
 #[cfg(test)]
 pub(crate) mod tests;
 mod words;
 
 pub use day::Day;
-pub use style::{Kind, Style};
 pub(crate) use words::{in_text, same_words, words_under};
 
 use crate::bible::Bible;
 use crate::reference::{Anchor, Book, Reference};
 use crate::study_folder::{new_id, stamp, StudyFolder};
+use crate::style::{self, Kind, Style};
 use crate::{Error, Result};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -82,19 +81,17 @@ struct BookFile {
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
-struct Stored {
-    id: String,
-    kind: String,
-    color: String,
+pub(crate) struct Stored {
+    pub(crate) id: String,
+    #[serde(flatten)]
+    pub(crate) style: style::Stored,
+    pub(crate) at: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    lines: Option<u8>,
-    at: String,
+    pub(crate) to: Option<String>,
+    pub(crate) words: String,
+    pub(crate) created: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    to: Option<String>,
-    words: String,
-    created: String,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    changed: Option<String>,
+    pub(crate) changed: Option<String>,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -104,55 +101,13 @@ struct Deleted {
     annotation: Stored,
 }
 
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-pub(crate) struct Old {
-    id: String,
-    #[serde(default)]
-    kind: Option<String>,
-    color: String,
-    #[serde(default)]
-    lines: Option<u8>,
-    #[serde(alias = "anchor")]
-    at: String,
-    #[serde(default)]
-    to: Option<String>,
-    created: String,
-    #[serde(default)]
-    changed: Option<String>,
-    #[serde(default, alias = "quote")]
-    words: Option<String>,
-}
-
-impl Old {
-    pub(crate) fn into_annotation(self, bible: &Bible) -> Result<Annotation> {
-        let words = self.words.unwrap_or_else(|| {
-            Anchor::parse(&self.at)
-                .and_then(|at| words_under(bible, &at))
-                .unwrap_or_default()
-        });
-        from_stored(Stored {
-            id: self.id,
-            kind: self.kind.unwrap_or_else(|| "highlight".to_string()),
-            color: self.color,
-            lines: self.lines,
-            at: self.at,
-            to: self.to,
-            words,
-            created: self.created,
-            changed: self.changed,
-        })
-    }
-}
-
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct OldTrash {
-    #[serde(rename = "book")]
-    _book: String,
-    #[serde(rename = "old_highlight", default)]
-    _old_highlight: bool,
-    mark: Old,
+pub(crate) fn deleted_record(stored: Stored, book: &Book) -> Result<(String, String)> {
+    let rel = format!("{DELETED}/{}.json", stored.id);
+    let record = Deleted {
+        book: book.code.to_string(),
+        annotation: stored,
+    };
+    Ok((rel, to_json(&record)?))
 }
 
 pub struct Annotations<'a> {
@@ -205,7 +160,7 @@ impl<'a> Annotations<'a> {
             .collect();
         out.reverse();
         out.sort_by(|a, b| {
-            let layer = |x: &Annotation| x.style.kind().layer();
+            let layer = |x: &Annotation| layer(x.style.kind());
             layer(a)
                 .cmp(&layer(b))
                 .then_with(|| b.created.cmp(&a.created))
@@ -289,12 +244,8 @@ impl<'a> Annotations<'a> {
     pub fn delete(&self, id: &str, now: SystemTime) -> Result<String> {
         let gone = self.get(id)?;
         let book = gone.book()?;
-        let record = Deleted {
-            book: book.code.to_string(),
-            annotation: stored(&gone),
-        };
-        let rel = format!("{DELETED}/{id}.json");
-        self.folder.save(&rel, &to_json(&record)?)?;
+        let (rel, text) = deleted_record(stored(&gone), book)?;
+        self.folder.save(&rel, &text)?;
         let trash = self.folder.trash(&[&rel], now)?;
         let rest: Vec<Annotation> = self
             .of_book(book)?
@@ -311,13 +262,11 @@ impl<'a> Annotations<'a> {
         let [(_, text)] = &held[..] else {
             return Err(not_one());
         };
-        let back = match serde_json::from_str::<Deleted>(text) {
-            Ok(d) => from_stored(d.annotation)?,
-            Err(_) => serde_json::from_str::<OldTrash>(text)
-                .ok()
-                .and_then(|old| old.mark.into_annotation(self.bible).ok())
-                .ok_or_else(not_one)?,
-        };
+        let back = from_stored(
+            serde_json::from_str::<Deleted>(text)
+                .map_err(|_| not_one())?
+                .annotation,
+        )?;
         if self.all()?.iter().any(|a| a.id == back.id) {
             return Err(Error::new("That annotation is already there."));
         }
@@ -444,13 +393,10 @@ pub(crate) fn to_json<T: Serialize>(value: &T) -> Result<String> {
         .map_err(|e| Error::new(e.to_string()))
 }
 
-fn stored(a: &Annotation) -> Stored {
-    let (kind, color, lines) = a.style.parts();
+pub(crate) fn stored(a: &Annotation) -> Stored {
     Stored {
         id: a.id.clone(),
-        kind: kind.to_string(),
-        color: color.to_string(),
-        lines,
+        style: a.style.stored(),
         at: a.at.to_string(),
         to: a.to.as_ref().map(ToString::to_string),
         words: a.words.clone(),
@@ -459,9 +405,9 @@ fn stored(a: &Annotation) -> Stored {
     }
 }
 
-fn from_stored(s: Stored) -> Result<Annotation> {
+pub(crate) fn from_stored(s: Stored) -> Result<Annotation> {
     let bad = |why: Error| Error::new(format!("The annotation {} cannot be read: {why}", s.id));
-    let style = Style::from_parts(&s.kind, &s.color, s.lines).map_err(bad)?;
+    let style = Style::from_stored(&s.style).map_err(bad)?;
     let at = Anchor::parse(&s.at).map_err(bad)?;
     let to =
         s.to.as_deref()
@@ -478,6 +424,15 @@ fn from_stored(s: Stored) -> Result<Annotation> {
         created: s.created,
         changed: s.changed,
     })
+}
+
+fn layer(kind: Kind) -> u8 {
+    match kind {
+        Kind::Arrow => 0,
+        Kind::Underline => 1,
+        Kind::Circle | Kind::Box => 2,
+        Kind::Highlight => 3,
+    }
 }
 
 fn in_bible_order(list: &mut [Annotation]) {

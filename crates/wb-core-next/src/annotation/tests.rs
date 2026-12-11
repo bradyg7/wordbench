@@ -389,17 +389,3 @@ fn changed_words_lists_annotations_the_bible_no_longer_matches() {
     assert_eq!(changed[0].words(), "other words");
     assert_ne!(changed[0].id(), kept.id());
 }
-
-#[test]
-fn an_old_trashed_annotation_comes_back_with_its_words() {
-    let Some(bible) = bible() else { return };
-    let scratch = Scratch::new();
-    let folder = scratch.folder();
-    let record = r#"{"book":"GEN","old_highlight":false,"mark":{"id":"m_7","kind":"highlight","color":"blue","at":"GEN.1:1.2-1:1.3","created":"2026-12-05T15:08:24Z"}}"#;
-    scratch.put(".trash/20261205-150833-m_7.json", record);
-    let notes = Annotations::new(&folder, &bible);
-    let back = notes.put_back("20261205-150833-m_7.json").unwrap();
-    assert_eq!(back.id(), "m_7");
-    assert_eq!(notes.get("m_7").unwrap().at(), &at("GEN.1:1.2-1:1.3"));
-    assert_eq!(back.words(), words(&bible, "GEN", 1, 1, 2, 3));
-}

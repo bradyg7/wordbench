@@ -6,6 +6,7 @@ pub mod legend;
 pub mod margin_note;
 pub mod reference;
 pub mod study_folder;
+pub mod style;
 
 use std::fmt;
 

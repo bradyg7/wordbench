@@ -7,7 +7,7 @@ export const about = {
 
 export const LAYERS = [
   ['reference', 'database'],
-  ['bible', 'study_folder'],
+  ['bible', 'study_folder', 'style'],
   ['annotation', 'margin_note', 'page', 'folder', 'trail', 'reading'],
   ['views', 'documents', 'tether', 'legend', 'annotation_move'],
   ['command'],

@@ -1,15 +1,18 @@
 use crate::annotation::{
-    in_text, read_book_file, same_words, save_book_file, words_under, Annotation, Old, FOLDER,
+    deleted_record, from_stored, in_text, read_book_file, same_words, save_book_file, stored,
+    words_under, Annotation, Stored, FOLDER,
 };
 use crate::bible::Bible;
+use crate::reference::Anchor;
 use crate::study_folder::StudyFolder;
+use crate::style;
 use crate::{Error, Result};
 #[cfg(test)]
 mod tests;
 
 use serde::Deserialize;
 use std::collections::{BTreeMap, BTreeSet};
-use std::time::SystemTime;
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Step {
@@ -34,6 +37,60 @@ pub struct Moved {
     pub books: usize,
     pub mismatches: Vec<Mismatch>,
     pub trash: Option<String>,
+    pub old_trash: Vec<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Old {
+    id: String,
+    #[serde(default)]
+    kind: Option<String>,
+    color: String,
+    #[serde(default)]
+    lines: Option<u8>,
+    #[serde(alias = "anchor")]
+    at: String,
+    #[serde(default)]
+    to: Option<String>,
+    created: String,
+    #[serde(default)]
+    changed: Option<String>,
+    #[serde(default, alias = "quote")]
+    words: Option<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct OldTrash {
+    #[serde(rename = "book")]
+    _book: String,
+    #[serde(rename = "old_highlight", default)]
+    _old_highlight: bool,
+    mark: Old,
+}
+
+impl Old {
+    fn into_annotation(self, bible: &Bible) -> Result<Annotation> {
+        let words = self.words.unwrap_or_else(|| {
+            Anchor::parse(&self.at)
+                .and_then(|at| words_under(bible, &at))
+                .unwrap_or_default()
+        });
+        from_stored(Stored {
+            id: self.id,
+            style: style::Stored::new(
+                self.kind.as_deref().unwrap_or("highlight"),
+                &self.color,
+                self.lines,
+            ),
+            at: self.at,
+            to: self.to,
+            words,
+            created: self.created,
+            changed: self.changed,
+        })
+    }
 }
 
 #[derive(Deserialize)]
@@ -97,6 +154,7 @@ pub fn move_old(
         books.entry(made.book()?.code).or_default().push(made);
     }
     moved.books = books.len();
+    let trashed = old_trash(folder, bible)?;
     if step == Step::Check {
         return Ok(moved);
     }
@@ -113,11 +171,48 @@ pub fn move_old(
             save_book_file(folder, book, all)?;
         }
     }
+    for (name, deleted_at, made) in trashed {
+        let (rel, text) = deleted_record(stored(&made), made.book()?)?;
+        folder.save(&rel, &text)?;
+        moved.old_trash.push(folder.trash(&[&rel], deleted_at)?);
+        folder.erase(&name)?;
+    }
     if !here.is_empty() {
         let rels: Vec<&str> = here.iter().map(String::as_str).collect();
         moved.trash = Some(folder.trash(&rels, now)?);
     }
     Ok(moved)
+}
+
+fn old_trash(folder: &StudyFolder, bible: &Bible) -> Result<Vec<(String, SystemTime, Annotation)>> {
+    let mut out = vec![];
+    for item in folder.trashed()? {
+        let (Some(at), true) = (item.deleted_at, is_old_annotation(&item.id)) else {
+            continue;
+        };
+        let [(_, text)] = &folder.held(&item.id)?[..] else {
+            continue;
+        };
+        let record: OldTrash = serde_json::from_str(text).map_err(|e| {
+            Error::new(format!(
+                "The Trash record {} cannot be read ({e}), so nothing was moved.",
+                item.id
+            ))
+        })?;
+        let made = record
+            .mark
+            .into_annotation(bible)
+            .map_err(|e| Error::new(format!("The Trash record {}: {e}", item.id)))?;
+        out.push((item.id, UNIX_EPOCH + Duration::from_secs(at), made));
+    }
+    Ok(out)
+}
+
+fn is_old_annotation(name: &str) -> bool {
+    name.ends_with(".json")
+        && name
+            .get(16..)
+            .is_some_and(|rest| rest.starts_with("m_") || rest.starts_with("h_"))
 }
 
 fn old_files(folder: &StudyFolder) -> Result<Vec<String>> {

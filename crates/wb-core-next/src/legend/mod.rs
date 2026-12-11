@@ -1,4 +1,5 @@
-use crate::annotation::{to_json, Annotation, Annotations, Filter, Style};
+use crate::annotation::{to_json, Annotation, Annotations, Filter};
+use crate::style::{self, Style};
 use crate::{Error, Result};
 use serde::{Deserialize, Serialize};
 use std::time::SystemTime;
@@ -85,10 +86,8 @@ pub struct Change {
 #[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Stored {
-    kind: String,
-    color: String,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    lines: Option<u8>,
+    #[serde(flatten)]
+    style: style::Stored,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     name: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -205,8 +204,7 @@ impl<'a> Legend<'a> {
             entry.meaning = clean(m);
         }
         if let Some(c) = &change.color {
-            let (kind, _, lines) = old.parts();
-            entry.style = Style::from_parts(kind, c, lines)?;
+            entry.style = old.with_color(c)?;
             if let Some(o) = entries
                 .iter()
                 .position(|x| x.style == entry.style)
@@ -385,11 +383,8 @@ fn clean(text: &str) -> Option<String> {
 }
 
 fn stored(e: &Entry) -> Stored {
-    let (kind, color, lines) = e.style.parts();
     Stored {
-        kind: kind.to_string(),
-        color: color.to_string(),
-        lines,
+        style: e.style.stored(),
         name: e.name.clone(),
         meaning: e.meaning.clone(),
         quick: e.quick,
@@ -398,7 +393,7 @@ fn stored(e: &Entry) -> Stored {
 }
 
 fn from_stored(s: Stored) -> Result<Entry> {
-    let style = Style::from_parts(&s.kind, &s.color, s.lines)
+    let style = Style::from_stored(&s.style)
         .map_err(|e| Error::new(format!("A legend entry cannot be read: {e}")))?;
     let key = s.key.as_deref().map(check_key).transpose()?;
     Ok(Entry {

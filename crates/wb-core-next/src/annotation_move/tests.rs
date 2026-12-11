@@ -97,6 +97,31 @@ fn the_move_refuses_while_a_copy_differs_from_the_bible() {
 }
 
 #[test]
+fn an_old_trashed_annotation_comes_back_with_its_words() {
+    let Some(bible) = bible() else { return };
+    let scratch = Scratch::new();
+    let folder = scratch.folder();
+    let record = r#"{"book":"GEN","old_highlight":false,"mark":{"id":"m_7","kind":"highlight","color":"blue","at":"GEN.1:1.2-1:1.3","created":"2026-12-05T15:08:24Z"}}"#;
+    scratch.put(".trash/20261205-150833-m_7.json", record);
+    let moved = move_old(&folder, &bible, None, Step::Run, minute(1)).unwrap();
+    let [trash] = &moved.old_trash[..] else {
+        panic!("expected one moved trash record, got {:?}", moved.old_trash);
+    };
+    let notes = Annotations::new(&folder, &bible);
+    let back = notes.put_back(trash).unwrap();
+    assert_eq!(back.id(), "m_7");
+    assert_eq!(back.style(), &style("highlight:blue"));
+    assert_eq!(back.created(), "2026-12-05T15:08:24Z");
+    assert_eq!(notes.get("m_7").unwrap().at(), &at("GEN.1:1.2-1:1.3"));
+    assert_eq!(back.words(), words(&bible, "GEN", 1, 1, 2, 3));
+    assert!(folder
+        .trashed()
+        .unwrap()
+        .iter()
+        .all(|t| t.id != "20261205-150833-m_7.json"));
+}
+
+#[test]
 #[ignore = "tries the move on the scratch copies that WB_MOVE_HERE and WB_MOVE_OTHER name"]
 fn try_the_move_on_scratch_copies() {
     let bible = bible().unwrap();

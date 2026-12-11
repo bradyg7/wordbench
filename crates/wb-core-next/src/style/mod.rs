@@ -1,4 +1,5 @@
 use crate::{Error, Result};
+use serde::{Deserialize, Serialize};
 use std::fmt;
 
 const NAMED_COLORS: &[&str] = &["yellow", "green", "blue", "pink", "orange"];
@@ -21,14 +22,14 @@ const KINDS: [Kind; 5] = [
 ];
 
 impl Kind {
-    pub fn parse(typed: &str) -> Result<Kind> {
+    fn parse(typed: &str) -> Result<Kind> {
         let t = typed.trim().to_lowercase();
         KINDS.into_iter().find(|k| k.name() == t).ok_or_else(|| {
             Error::new("An annotation is a highlight, underline, circle, box or arrow.")
         })
     }
 
-    pub fn name(self) -> &'static str {
+    fn name(self) -> &'static str {
         match self {
             Kind::Highlight => "highlight",
             Kind::Underline => "underline",
@@ -37,13 +38,22 @@ impl Kind {
             Kind::Arrow => "arrow",
         }
     }
+}
 
-    pub(super) fn layer(self) -> u8 {
-        match self {
-            Kind::Arrow => 0,
-            Kind::Underline => 1,
-            Kind::Circle | Kind::Box => 2,
-            Kind::Highlight => 3,
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub(crate) struct Stored {
+    kind: String,
+    color: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    lines: Option<u8>,
+}
+
+impl Stored {
+    pub(crate) fn new(kind: &str, color: &str, lines: Option<u8>) -> Stored {
+        Stored {
+            kind: kind.to_string(),
+            color: color.to_string(),
+            lines,
         }
     }
 }
@@ -56,12 +66,20 @@ pub struct Style {
 }
 
 impl Style {
-    pub(crate) fn from_parts(kind: &str, color: &str, lines: Option<u8>) -> Result<Style> {
-        Style::new(Kind::parse(kind)?, color, lines)
+    pub(crate) fn stored(&self) -> Stored {
+        Stored {
+            kind: self.kind.name().to_string(),
+            color: self.color.clone(),
+            lines: self.lines,
+        }
     }
 
-    pub(crate) fn parts(&self) -> (&'static str, &str, Option<u8>) {
-        (self.kind.name(), &self.color, self.lines)
+    pub(crate) fn from_stored(stored: &Stored) -> Result<Style> {
+        Style::new(Kind::parse(&stored.kind)?, &stored.color, stored.lines)
+    }
+
+    pub(crate) fn with_color(&self, color: &str) -> Result<Style> {
+        Style::new(self.kind, color, self.lines)
     }
 
     fn new(kind: Kind, color: &str, lines: Option<u8>) -> Result<Style> {
