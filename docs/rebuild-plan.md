@@ -36,6 +36,8 @@ These make the loop check itself, so nothing is reported done before it is.
         paging through its results; zooming a reader in and out with all of that open (the stress test).
       - **Wobble.** A step fails when it uses more than 10% over its recorded number; 10% under asks for the
         record to be lowered.
+      - Core peaks ignore changes under 16 KB (the person, 2026-12-11); the counter sees only Rust's allocations,
+        not SQLite's own.
       - **The record only goes down** (the person, 2026-12-11). It is lowered whenever a run comes in under it. When
         a module adds something new, its own new steps get their first numbers; an existing step's number goes up
         only with the person's yes, named with that release, so growth stays slow and the app stays light.
@@ -141,7 +143,7 @@ What the loop's own checks turned up, kept here so it is not lost. Each line is 
   (`annotation_move`'s 10 is really 9); an over-count only makes the ratchet stricter.
 - 2026-12-11: an old annotation file named `.JSON` in capitals now counts as `.json` (`annotation_move`, Trash);
   the app never writes capitals.
-- 2026-12-11: the pre-commit check has not yet been seen failing on a test alone, or on a commit to the old `wb-core`.
+- 2026-12-11: `scripts/git-hooks/pre-commit.test.mjs` now proves the pre-commit check refuses a commit when a test alone fails, and runs clippy and no tests on a commit to the old `wb-core`.
 
 ## Decided at the regroup (2026-12-11)
 

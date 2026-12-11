@@ -38,10 +38,7 @@ function withRepo(changed, run) {
     const log = join(root, 'cargo.log');
     writeFileSync(log, '');
     const pathKey = Object.keys(process.env).find((k) => k.toLowerCase() === 'path') ?? 'PATH';
-    const commit = (env) => {
-      const result = git('commit', '-m', 'try');
-      return result;
-    };
+    const commit = () => git('commit', '-m', 'try');
     const attempt = (extra) => {
       const saved = { ...process.env };
       Object.assign(process.env, { [pathKey]: bin + delimiter + process.env[pathKey], FAKE_CARGO_LOG: log }, extra);
@@ -62,7 +59,15 @@ test('a commit goes through when every check passes', () => {
   withRepo('wb-core-next', ({ attempt, cargoLog }) => {
     const result = attempt({});
     assert.equal(result.status, 0, result.stderr + result.stdout);
-    assert.match(cargoLog(), /clippy -p wb-core-next/);
+    assert.match(cargoLog(), /^clippy -p wb-core-next --all-targets -- -D warnings$/m);
+    assert.match(cargoLog(), /^clippy -p wb-core-next --all-targets --all-features -- -D warnings$/m);
+  });
+});
+
+test('a commit is refused when only clippy with all features fails', () => {
+  withRepo('wb-core-next', ({ attempt }) => {
+    const result = attempt({ FAKE_CARGO_FAIL: 'clippy -p wb-core-next --all-targets --all-features' });
+    assert.notEqual(result.status, 0, 'the commit went through');
   });
 });
 

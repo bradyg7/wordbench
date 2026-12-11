@@ -9,6 +9,7 @@ crates=$(git diff --cached --name-only | sed -n 's#^crates/\([^/]*\)/.*#\1#p' | 
 for crate in $crates; do
   [ -f "crates/$crate/Cargo.toml" ] || continue
   cargo clippy -p "$crate" --all-targets -- -D warnings || exit 1
+  cargo clippy -p "$crate" --all-targets --all-features -- -D warnings || exit 1
   case "$crate" in
     wb-core-next | wb-cli-next) cargo test -p "$crate" || exit 1 ;;
   esac
