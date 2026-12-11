@@ -102,7 +102,15 @@ The 30 commits on `feature/core-rebuild` become the first module through the new
 - [ ] The play card holds **every mark stays on its words while the text zooms in and out**: underlines, circles,
       boxes and arrows grow, shrink and move with their words the way highlights already do, at every zoom step, in
       a continuous reader (seen 2026-12-11, below).
-- [ ] Build, checks, review, play, retro, record and merge.
+- [ ] Build, checks, review, play, retro, record and merge. Built in this order, each reviewed before the next:
+      1. The new core gains what the old marks code does and it lacks: highlights that do not overlap and their
+         undo, a chapter's annotations ready to draw, the marks map, and search on annotations.
+      2. Every `wb` mark, highlight and legend command runs on `wb-core-next`; the saved palette leaves the core for
+         the window's settings.
+      3. Every other reader moves: the reader's drawing, documents, the notebook, the Marks block, `wb check`.
+      4. The move runs on the first open, played on a scratch copy of the real folder.
+      5. The zoom fix in `ui/src/markdraw.ts`: marks are placed again at every zoom step, with lines that scale.
+      6. `crates/wb-core/src/marks.rs` and the old highlight and pencil readers are deleted.
 - [ ] Release it through the release gate (`release.yml`'s `gate` and `smoke` jobs), the first release to pass it,
       and install it with the move, as the shape question above says.
 
