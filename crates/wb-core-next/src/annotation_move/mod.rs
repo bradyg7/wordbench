@@ -226,7 +226,7 @@ impl Plan {
             } else {
                 report.moved += 1;
             }
-            touched.insert(made.book()?.code);
+            touched.insert(made.at().ends()?.0.code);
             fresh.push(made);
         }
         report.books = touched.len();

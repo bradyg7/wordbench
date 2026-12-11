@@ -1030,3 +1030,254 @@ fn a_run_that_only_merges_does_not_say_the_old_files_went_to_the_trash() {
     assert_eq!(lines[1], "Moved 0 + 2 annotations across 1 book.");
     assert!(!out.contains("Trash"), "{out}");
 }
+
+fn drawn_ids(out: &str) -> Vec<String> {
+    let v: Value = serde_json::from_str(out).unwrap();
+    v["annotations"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|a| a["id"].as_str().unwrap().to_string())
+        .collect()
+}
+
+#[test]
+fn a_highlight_set_over_another_cuts_it_back_and_says_how_to_undo_it() {
+    let Some(s) = studio() else { return };
+    let old = s.id_of(&s.line("annotation add Gen 1:3 --style highlight:yellow"));
+    let out = s.line("highlight set Gen 1:3 --words 3-5 --color pink");
+    let lines: Vec<&str> = out.lines().collect();
+    let quoted = s.words("GEN", 1, 3, 3, 5);
+    assert_eq!(
+        lines[0],
+        format!("Highlighted Gen 1:3, words 3–5, pink (Unnamed pink highlight): “{quoted}”")
+    );
+    assert!(lines[1].starts_with("id a_"));
+    assert!(lines[2].starts_with("undo {"));
+    let list = s.line("annotation in Gen 3");
+    assert_eq!(list, "Genesis 3: 0 annotations");
+    let all = squashed(&s.line("annotation in Gen 1"));
+    assert_eq!(all[0], "Genesis 1: 3 annotations");
+    assert_eq!(all[1], "1:3 highlight yellow Unnamed yellow highlight");
+    assert_eq!(all[2], "1:3 highlight pink Unnamed pink highlight");
+    assert_eq!(all[3], "1:3 highlight yellow Unnamed yellow highlight");
+    let record = lines[2].strip_prefix("undo ").unwrap();
+    let kept = s.notes_say(|n| n.get(&old).unwrap());
+    assert_eq!(kept.at().to_string(), "GEN.1:3.0-1:3.1");
+    let back = s.say(&["highlight", "undo", record]);
+    assert_eq!(back, "Put back what the highlight changed.");
+    let restored = s.notes_say(|n| n.get(&old).unwrap());
+    assert_eq!(restored.at().to_string(), "GEN.1:3");
+    assert_eq!(
+        s.line("annotation in Gen 1"),
+        "Genesis 1: 1 annotation\n1:3  highlight  yellow  Unnamed yellow highlight"
+    );
+}
+
+#[test]
+fn clearing_a_highlight_says_what_it_did_and_json_carries_the_undo_to_undo() {
+    let Some(s) = studio() else { return };
+    s.line("annotation add Gen 1:1-3 --style highlight:blue");
+    assert_eq!(
+        s.line("highlight clear Gen 1:5").lines().next().unwrap(),
+        "There was no highlight on Gen 1:5."
+    );
+    let cleared = s.say(&["highlight", "clear", "Gen", "1:2", "--json"]);
+    let v: Value = serde_json::from_str(&cleared).unwrap();
+    assert_eq!(v["annotation"], Value::Null);
+    assert!(v["undo"].as_str().unwrap().starts_with('{'));
+    assert_eq!(
+        squashed(&s.line("annotation in Gen 1")),
+        [
+            "Genesis 1: 2 annotations",
+            "1:1 highlight blue Unnamed blue highlight",
+            "1:3 highlight blue Unnamed blue highlight"
+        ]
+    );
+    assert_eq!(
+        s.say(&["highlight", "undo", &cleared]),
+        "Put back what the highlight changed."
+    );
+    assert_eq!(
+        squashed(&s.line("annotation in Gen 1")),
+        [
+            "Genesis 1: 1 annotation",
+            "1:1–3 highlight blue Unnamed blue highlight"
+        ]
+    );
+}
+
+#[test]
+fn highlight_commands_refuse_what_is_not_a_color_a_verse_or_an_undo_record() {
+    let Some(s) = studio() else { return };
+    assert!(s
+        .fail(&["highlight", "set", "Gen", "1:3"])
+        .starts_with("Say the color"));
+    assert!(s
+        .fail(&["highlight", "set", "Gen", "1:3", "--color", "mauve"])
+        .starts_with("Colors are"));
+    assert!(s
+        .fail(&["highlight", "set", "Gen", "--color", "pink"])
+        .starts_with("Genesis needs a verse"));
+    assert_eq!(
+        s.fail(&["highlight", "undo", "not a record"]),
+        "Nothing to undo."
+    );
+    assert!(s
+        .fail(&["highlight", "bless"])
+        .contains("set, clear or undo"));
+    assert!(!s.study().join("annotations/GEN.json").exists());
+}
+
+#[test]
+fn a_chapter_gives_every_annotation_that_touches_it_in_the_order_they_were_made() {
+    let Some(s) = studio() else { return };
+    let light = s.id_of(&s.line("annotation add Gen 1:3 --words 4-7 --style highlight:yellow"));
+    let under = s.id_of(&s.line("annotation add Gen 1:1 --style underline:blue:2"));
+    let arrow = s.id_of(
+        &s.line("annotation add Gen 1:1 --words 4 --style arrow:blue --to Gen 1:3 --words 2"),
+    );
+    let across = s.id_of(&s.line("annotation add Gen 1:31-2:2 --style highlight:pink"));
+    let later = s.id_of(&s.line("annotation add Gen 2:5 --style box:green"));
+    s.line("annotation add Exo 1:1 --style highlight:pink");
+    let one = s.say(&["annotation", "chapter", "Gen", "1", "--json"]);
+    assert_eq!(
+        drawn_ids(&one),
+        [light.clone(), under, arrow, across.clone()]
+    );
+    let two = s.say(&["annotation", "chapter", "Gen", "2", "--json"]);
+    assert_eq!(drawn_ids(&two), [across, later]);
+    let v: Value = serde_json::from_str(&one).unwrap();
+    assert_eq!(v["annotations"][0]["id"], light.as_str());
+    assert_eq!(v["annotations"][0]["label"], "Unnamed yellow highlight");
+    assert_eq!(v["annotations"][2]["to"]["from"]["verse"], 3);
+    let text = squashed(&s.line("annotation chapter Gen 1"));
+    assert_eq!(text[0], "Genesis 1: 4 annotations, oldest first");
+    assert_eq!(text[1], "1:3 highlight yellow Unnamed yellow highlight");
+    assert_eq!(
+        s.line("annotation chapter Gen 40"),
+        "Genesis 40: 0 annotations, oldest first"
+    );
+    assert_eq!(
+        s.fail(&["annotation", "chapter", "Gen", "1:3"]),
+        "Say one chapter, such as Gen 1."
+    );
+    assert_eq!(
+        s.fail(&["annotation", "chapter", "Gen", "1-2"]),
+        "Say one chapter, such as Gen 1."
+    );
+}
+
+#[test]
+fn the_map_counts_each_style_in_each_chapter_it_runs_over_and_a_filter_leaves_gaps() {
+    let Some(s) = studio() else { return };
+    s.say(&[
+        "legend",
+        "add",
+        "--style",
+        "highlight:pink",
+        "--name",
+        "Promise",
+    ]);
+    s.line("annotation add Gen 1:3 --style highlight:yellow");
+    s.line("annotation add Gen 1:4 --style highlight:yellow");
+    s.line("annotation add Gen 1:31-2:2 --style highlight:pink");
+    s.line("annotation add Exo 3:1 --style underline:blue:2");
+    let map: Value = serde_json::from_str(&s.say(&["annotation", "map", "--json"])).unwrap();
+    assert_eq!(map["total"], 5);
+    assert_eq!(map["chapters_with"], 3);
+    let styles: Vec<(&str, u64, bool)> = map["styles"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|x| {
+            (
+                x["style"].as_str().unwrap(),
+                x["count"].as_u64().unwrap(),
+                x["listed"].as_bool().unwrap(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        styles,
+        [
+            ("highlight:pink", 2, true),
+            ("highlight:yellow", 2, false),
+            ("underline:blue:2", 1, false)
+        ]
+    );
+    let books = map["books"].as_array().unwrap();
+    assert_eq!(books.len(), 66);
+    let gen = &books[0];
+    assert_eq!(gen["code"], "GEN");
+    assert_eq!(gen["chapters"], 50);
+    let cells = gen["cells"].as_array().unwrap();
+    assert_eq!(cells.len(), 50);
+    assert_eq!(cells[0]["count"], 3);
+    assert_eq!(cells[0]["styles"][0]["style"], "highlight:pink");
+    assert_eq!(cells[0]["styles"][0]["count"], 1);
+    assert_eq!(cells[0]["styles"][1]["count"], 2);
+    assert_eq!(cells[1]["count"], 1);
+    assert_eq!(cells[2]["count"], 0);
+    assert_eq!(cells[2]["styles"].as_array().unwrap().len(), 0);
+    let promise: Value =
+        serde_json::from_str(&s.say(&["annotation", "map", "--style", "Promise", "--json"]))
+            .unwrap();
+    assert_eq!(promise["total"], 2);
+    assert_eq!(promise["chapters_with"], 2);
+    assert_eq!(promise["filter"]["label"], "Promise");
+    assert_eq!(
+        promise["books"][0]["cells"][0]["styles"]
+            .as_array()
+            .unwrap()
+            .len(),
+        1
+    );
+    let exodus: Value =
+        serde_json::from_str(&s.say(&["annotation", "map", "--book", "Exo", "--json"])).unwrap();
+    assert_eq!(exodus["total"], 1);
+    assert_eq!(exodus["books"].as_array().unwrap().len(), 1);
+    assert_eq!(exodus["books"][0]["code"], "EXO");
+    let text = s.line("annotation map");
+    assert_eq!(
+        text.lines().collect::<Vec<_>>(),
+        [
+            "5 annotations on 3 chapters",
+            "Genesis 1: 3, 2: 1",
+            "Exodus 3: 1"
+        ]
+    );
+    assert_eq!(
+        s.line("annotation map --style highlight:blue"),
+        "0 annotations on 0 chapters"
+    );
+    assert!(s
+        .fail(&["annotation", "map", "--style", "Nothing"])
+        .contains("There is no legend entry"));
+}
+
+#[test]
+fn a_text_search_wants_every_word_in_the_passage_the_words_the_legend_name_or_the_kind() {
+    let Some(s) = studio() else { return };
+    s.say(&["legend", "add", "--style", "box:green", "--name", "Warning"]);
+    let light = s.id_of(&s.line("annotation add Gen 1:3 --style highlight:yellow"));
+    let boxed = s.id_of(&s.line("annotation add Exo 3:1 --style Warning"));
+    s.line("annotation add Gen 2:1 --style underline:blue");
+    let quoted = s.words("GEN", 1, 3, 4, 7).to_lowercase();
+    let ids = |text: &[&str]| -> Vec<String> {
+        let mut line = vec!["--json", "annotation", "find"];
+        line.extend_from_slice(text);
+        drawn_ids(&s.say(&line))
+    };
+    assert_eq!(
+        ids(&["--text", "genesis 1:3"]),
+        std::slice::from_ref(&light)
+    );
+    assert_eq!(ids(&["--text", &quoted]), std::slice::from_ref(&light));
+    assert_eq!(ids(&["--text", "WARNING"]), std::slice::from_ref(&boxed));
+    assert_eq!(ids(&["--text", "exodus", "box"]), [boxed]);
+    assert_eq!(ids(&["--text", "exodus underline"]).len(), 0);
+    assert_eq!(ids(&["--text", "genesis"]).len(), 2);
+    assert_eq!(ids(&["--text", "genesis", "--kind", "underline"]).len(), 1);
+    assert_eq!(ids(&["--text", "  "]).len(), 3);
+}

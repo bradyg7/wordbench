@@ -1,22 +1,27 @@
 use crate::args::Args;
-use crate::json::{AnnotationJson, AnnotationOut, DeletedOut, ListOut};
+use crate::json::{
+    AnnotationJson, AnnotationOut, CellJson, CellStyleJson, DeletedOut, FilterJson, ListOut,
+    MapBookJson, MapOut, MapStyleJson,
+};
 use crate::show::{
     anchor_text, annotation_row as row, color_text, count, style_text, table, verb, verses_text,
     what, words_detail, Labels,
 };
 use crate::{output, Ctx, Session};
+use std::collections::HashMap;
 use std::fmt::Write;
-use wb_core_next::annotation::{Annotation, Annotations, Day, Filter};
+use wb_core_next::annotation::{Annotation, Annotations, Filter};
 use wb_core_next::bible::Bible;
 use wb_core_next::legend::Legend;
 use wb_core_next::reference::{self, Anchor, Reference};
+use wb_core_next::study_folder::Day;
 use wb_core_next::style::{Kind, Style};
 use wb_core_next::{Error, Result};
 
 pub fn run(rest: &[String], json: bool, ctx: &Ctx) -> Result<String> {
     let Some((sub, tail)) = rest.split_first() else {
         return Err(Error::new(
-            "Say what to do with annotations: add, at, in, find, show, restyle, delete, put-back or changed-words.",
+            "Say what to do with annotations: add, at, in, chapter, map, find, show, restyle, delete, put-back or changed-words.",
         ));
     };
     let mut args = Args::parse(tail);
@@ -36,6 +41,8 @@ pub fn run(rest: &[String], json: bool, ctx: &Ctx) -> Result<String> {
         "at" => job.at(&mut args),
         "in" => job.within(&args),
         "find" => job.find(&mut args),
+        "chapter" => job.chapter(&args),
+        "map" => job.map(&mut args),
         "show" => job.show(&args),
         "restyle" => job.restyle(&mut args),
         "delete" => job.delete(&args),
@@ -160,6 +167,7 @@ impl Job<'_> {
 
     fn find(&self, args: &mut Args) -> Result<String> {
         let mut filter = Filter::default();
+        let text = args.take_value("--text")?.unwrap_or_default();
         if let Some(t) = args.take_value("--kind")? {
             filter.kind = Some(Kind::parse(&t)?);
         }
@@ -182,11 +190,162 @@ impl Job<'_> {
             ));
         }
         args.finish()?;
-        let found = self.notes.find(&filter)?;
+        let terms: Vec<String> = text.split_whitespace().map(str::to_lowercase).collect();
+        let found: Vec<Annotation> = self
+            .notes
+            .find(&filter)?
+            .into_iter()
+            .filter(|a| {
+                let haystack = self.searchable(a);
+                terms.iter().all(|t| haystack.contains(t.as_str()))
+            })
+            .collect();
         let rows: Vec<Vec<String>> = found.iter().map(|a| row(a, true, &self.labels)).collect();
         self.list(&found, || {
             let head = count(found.len(), "annotation", "annotations");
             [vec![head], table(&rows)].concat().join("\n")
+        })
+    }
+
+    fn searchable(&self, a: &Annotation) -> String {
+        let book = a.at().ends().map(|(b, _, _)| b.name).unwrap_or_default();
+        [
+            book.to_string(),
+            verses_text(a.at(), false),
+            a.words().to_string(),
+            self.labels.get(a.style()),
+            a.style().kind().name().to_string(),
+            a.style().color().to_string(),
+        ]
+        .join(" ")
+        .to_lowercase()
+    }
+
+    fn chapter(&self, args: &Args) -> Result<String> {
+        let typed = args.typed();
+        args.finish()?;
+        let passage = Reference::parse(&typed)?;
+        let one = passage.from.chapter > 0
+            && passage.from.chapter == passage.to.chapter
+            && passage.from.verse.is_none()
+            && passage.to.verse.is_none();
+        if !one {
+            return Err(Error::new("Say one chapter, such as Gen 1."));
+        }
+        let mut found = self.notes.in_passage(&passage)?;
+        found.sort_by(|a, b| a.created().cmp(b.created()));
+        let rows: Vec<Vec<String>> = found.iter().map(|a| row(a, false, &self.labels)).collect();
+        self.list(&found, || {
+            let head = format!(
+                "{}: {}, oldest first",
+                passage.label(),
+                count(found.len(), "annotation", "annotations")
+            );
+            [vec![head], table(&rows)].concat().join("\n")
+        })
+    }
+
+    fn map(&self, args: &mut Args) -> Result<String> {
+        let mut filter = Filter::default();
+        if let Some(t) = args.take_value("--style")? {
+            filter.style = Some(self.legend.style_of(&t)?);
+        }
+        if let Some(t) = args.take_value("--book")? {
+            filter.book = Some(reference::book(&t)?);
+        }
+        args.finish()?;
+        let mut per: HashMap<(u32, u32), HashMap<Style, usize>> = HashMap::new();
+        for a in self.notes.find(&filter)? {
+            let (book, from, to) = a.at().ends()?;
+            for chapter in from.chapter..=to.chapter {
+                *per.entry((book.id, chapter))
+                    .or_default()
+                    .entry(a.style().clone())
+                    .or_default() += 1;
+            }
+        }
+        let rows = self.legend.rows()?;
+        let order = |style: &Style| {
+            rows.iter()
+                .position(|r| r.entry().style() == style)
+                .unwrap_or(usize::MAX)
+        };
+        let mut totals: HashMap<Style, usize> = HashMap::new();
+        for styles in per.values() {
+            for (style, n) in styles {
+                *totals.entry(style.clone()).or_default() += n;
+            }
+        }
+        let mut used: Vec<Style> = totals.keys().cloned().collect();
+        used.sort_by_key(|s| (order(s), s.to_string()));
+        let styles: Vec<MapStyleJson> = used
+            .iter()
+            .map(|s| MapStyleJson {
+                style: s.to_string(),
+                label: self.labels.get(s),
+                count: totals[s],
+                listed: rows
+                    .iter()
+                    .any(|r| r.entry().style() == s && r.position().is_some()),
+            })
+            .collect();
+        let books: Vec<MapBookJson> = reference::books()
+            .iter()
+            .filter(|b| filter.book.is_none_or(|only| only.id == b.id))
+            .map(|b| MapBookJson {
+                code: b.code.to_string(),
+                name: b.name.to_string(),
+                chapters: b.chapters,
+                cells: (1..=b.chapters)
+                    .map(|chapter| {
+                        let here = per.get(&(b.id, chapter));
+                        let styles: Vec<CellStyleJson> = used
+                            .iter()
+                            .filter_map(|s| {
+                                here.and_then(|h| h.get(s)).map(|n| CellStyleJson {
+                                    style: s.to_string(),
+                                    count: *n,
+                                })
+                            })
+                            .collect();
+                        CellJson {
+                            chapter,
+                            count: styles.iter().map(|s| s.count).sum(),
+                            styles,
+                        }
+                    })
+                    .collect(),
+            })
+            .collect();
+        let total = totals.values().sum();
+        let chapters_with = per.len();
+        let value = MapOut {
+            total,
+            chapters_with,
+            filter: filter.style.as_ref().map(|s| FilterJson {
+                label: self.labels.get(s),
+            }),
+            styles,
+            books,
+        };
+        output(self.json, &value, || {
+            let mut lines = vec![format!(
+                "{} on {}",
+                count(total, "annotation", "annotations"),
+                count(chapters_with, "chapter", "chapters")
+            )];
+            for b in &value.books {
+                let filled: Vec<String> = b
+                    .cells
+                    .iter()
+                    .filter(|c| c.count > 0)
+                    .map(|c| format!("{}: {}", c.chapter, c.count))
+                    .collect();
+                if !filled.is_empty() {
+                    lines.push(format!("{} {}", b.name, filled.join(", ")));
+                }
+            }
+            lines.join("\n")
         })
     }
 
@@ -298,11 +457,11 @@ impl Job<'_> {
     }
 }
 
-fn id_line(a: &Annotation) -> String {
+pub(crate) fn id_line(a: &Annotation) -> String {
     format!("id {}", a.id())
 }
 
-fn made_line(a: &Annotation, label: &str) -> String {
+pub(crate) fn made_line(a: &Annotation, label: &str) -> String {
     let kind = a.style().kind();
     match a.to() {
         Some(to) => format!(
@@ -328,7 +487,7 @@ fn made_line(a: &Annotation, label: &str) -> String {
     }
 }
 
-fn anchor_of(bible: &Bible, typed: &str, words: Option<&str>) -> Result<Anchor> {
+pub(crate) fn anchor_of(bible: &Bible, typed: &str, words: Option<&str>) -> Result<Anchor> {
     if typed.trim().is_empty() {
         return Err(Error::new("Say where, with a reference such as Gen 1:3."));
     }

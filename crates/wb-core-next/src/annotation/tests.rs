@@ -132,7 +132,7 @@ fn an_annotation_saves_reads_back_and_is_found_where_it_sits() {
         .unwrap();
     assert_eq!(notes.get(under.id()).unwrap(), under);
     assert_eq!(under.created(), stamp(minute(2)));
-    assert_eq!(under.book().unwrap().code, "GEN");
+    assert_eq!(under.at().ends().unwrap().0.code, "GEN");
     let ids = |list: Vec<Annotation>| -> Vec<String> {
         list.iter().map(|a| a.id().to_string()).collect()
     };
@@ -419,4 +419,254 @@ fn changed_words_lists_an_arrow_whose_end_is_no_longer_in_the_text() {
     let changed = notes.changed_words().unwrap();
     assert_eq!(changed.len(), 1);
     assert_eq!(changed[0].id(), arrow.id());
+}
+
+fn word_count(bible: &Bible, code: &str, chapter: u32, verse: u32) -> u32 {
+    let book = book_by_code(code).unwrap();
+    let all = bible.chapter(book, chapter).unwrap().verses;
+    u32::try_from(all[verse as usize - 1].words.len()).unwrap()
+}
+
+fn drawn(notes: &Annotations) -> Vec<String> {
+    notes
+        .find(&Filter::default())
+        .unwrap()
+        .iter()
+        .map(|a| format!("{} {}", a.style(), a.at()))
+        .collect()
+}
+
+#[test]
+fn a_highlight_over_part_of_another_cuts_it_back_to_what_is_outside() {
+    let Some(bible) = bible() else { return };
+    let scratch = Scratch::new();
+    let folder = scratch.folder();
+    let notes = Annotations::new(&folder, &bible);
+    let last = word_count(&bible, "GEN", 1, 3) - 1;
+    let old = notes
+        .add(
+            style("highlight:yellow"),
+            &at(&format!("GEN.1:3.0-1:3.{last}")),
+            None,
+            minute(1),
+        )
+        .unwrap();
+    let (made, _) = notes
+        .highlight(&at("GEN.1:3.2-1:3.4"), Some("pink"), minute(2))
+        .unwrap();
+    let made = made.unwrap();
+    assert_eq!(made.style(), &style("highlight:pink"));
+    assert_eq!(made.words(), words(&bible, "GEN", 1, 3, 2, 4));
+    assert_eq!(
+        drawn(&notes),
+        [
+            "highlight:yellow GEN.1:3.0-1:3.1".to_string(),
+            "highlight:pink GEN.1:3.2-1:3.4".to_string(),
+            format!("highlight:yellow GEN.1:3.5-1:3.{last}"),
+        ]
+    );
+    let found = notes.find(&Filter::default()).unwrap();
+    let left = found.iter().find(|a| a.id() == old.id()).unwrap();
+    assert_eq!(left.created(), old.created());
+    assert_eq!(left.words(), words(&bible, "GEN", 1, 3, 0, 1));
+    let right = found
+        .iter()
+        .find(|a| a.at().to_string().starts_with("GEN.1:3.5"))
+        .unwrap();
+    assert_ne!(right.id(), old.id());
+    assert_eq!(right.created(), old.created());
+    assert_eq!(right.words(), words(&bible, "GEN", 1, 3, 5, last));
+}
+
+#[test]
+fn a_highlight_over_a_whole_one_replaces_it_and_clearing_leaves_nothing_there() {
+    let Some(bible) = bible() else { return };
+    let scratch = Scratch::new();
+    let folder = scratch.folder();
+    let notes = Annotations::new(&folder, &bible);
+    notes
+        .add(style("highlight:yellow"), &at("GEN.1:2"), None, minute(1))
+        .unwrap();
+    notes
+        .add(
+            style("highlight:blue"),
+            &at("GEN.1:3.1-1:3.2"),
+            None,
+            minute(2),
+        )
+        .unwrap();
+    notes
+        .highlight(&at("GEN.1:1-1:4"), Some("green"), minute(3))
+        .unwrap();
+    assert_eq!(drawn(&notes), ["highlight:green GEN.1:1-1:4"]);
+    let (none, _) = notes.highlight(&at("GEN.1:2"), None, minute(4)).unwrap();
+    assert!(none.is_none());
+    assert_eq!(
+        drawn(&notes),
+        ["highlight:green GEN.1:1", "highlight:green GEN.1:3-1:4"]
+    );
+}
+
+#[test]
+fn what_is_cut_from_whole_verses_stays_whole_verses_where_it_can() {
+    let Some(bible) = bible() else { return };
+    let scratch = Scratch::new();
+    let folder = scratch.folder();
+    let notes = Annotations::new(&folder, &bible);
+    notes
+        .add(
+            style("highlight:yellow"),
+            &at("GEN.1:1-1:5"),
+            None,
+            minute(1),
+        )
+        .unwrap();
+    notes
+        .highlight(&at("GEN.1:3"), Some("pink"), minute(2))
+        .unwrap();
+    assert_eq!(
+        drawn(&notes),
+        [
+            "highlight:yellow GEN.1:1-1:2",
+            "highlight:pink GEN.1:3",
+            "highlight:yellow GEN.1:4-1:5"
+        ]
+    );
+    let last = word_count(&bible, "GEN", 1, 2) - 1;
+    notes
+        .highlight(&at("GEN.1:2.1-1:2.2"), Some("blue"), minute(3))
+        .unwrap();
+    assert_eq!(
+        drawn(&notes),
+        [
+            "highlight:yellow GEN.1:1.0-1:2.0".to_string(),
+            "highlight:blue GEN.1:2.1-1:2.2".to_string(),
+            format!("highlight:yellow GEN.1:2.3-1:2.{last}"),
+            "highlight:pink GEN.1:3".to_string(),
+            "highlight:yellow GEN.1:4-1:5".to_string(),
+        ]
+    );
+}
+
+#[test]
+fn a_highlight_cuts_across_a_chapter_boundary_and_only_highlights_of_its_own_book() {
+    let Some(bible) = bible() else { return };
+    let scratch = Scratch::new();
+    let folder = scratch.folder();
+    let notes = Annotations::new(&folder, &bible);
+    notes
+        .add(
+            style("highlight:yellow"),
+            &at("GEN.1:31-2:2"),
+            None,
+            minute(1),
+        )
+        .unwrap();
+    notes
+        .add(style("underline:pink"), &at("GEN.2:1"), None, minute(2))
+        .unwrap();
+    notes
+        .add(style("highlight:yellow"), &at("EXO.2:1"), None, minute(3))
+        .unwrap();
+    notes
+        .highlight(&at("GEN.2:1"), Some("pink"), minute(4))
+        .unwrap();
+    assert_eq!(
+        drawn(&notes),
+        [
+            "highlight:yellow GEN.1:31",
+            "underline:pink:1 GEN.2:1",
+            "highlight:pink GEN.2:1",
+            "highlight:yellow GEN.2:2",
+            "highlight:yellow EXO.2:1",
+        ]
+    );
+}
+
+#[test]
+fn undoing_a_highlight_puts_back_exactly_what_it_changed() {
+    let Some(bible) = bible() else { return };
+    let scratch = Scratch::new();
+    let folder = scratch.folder();
+    let notes = Annotations::new(&folder, &bible);
+    notes
+        .add(
+            style("highlight:yellow"),
+            &at("GEN.1:1-1:5"),
+            None,
+            minute(1),
+        )
+        .unwrap();
+    let before = folder.read("annotations/GEN.json").unwrap().unwrap();
+    let (_, set) = notes
+        .highlight(&at("GEN.1:3.1-1:3.2"), Some("pink"), minute(2))
+        .unwrap();
+    assert_ne!(
+        folder.read("annotations/GEN.json").unwrap().unwrap(),
+        before
+    );
+    notes.undo_highlight(&set).unwrap();
+    assert_eq!(
+        folder.read("annotations/GEN.json").unwrap().unwrap(),
+        before
+    );
+    let (_, cleared) = notes.highlight(&at("GEN.1:2"), None, minute(3)).unwrap();
+    assert_eq!(
+        drawn(&notes),
+        ["highlight:yellow GEN.1:1", "highlight:yellow GEN.1:3-1:5"]
+    );
+    notes.undo_highlight(&cleared).unwrap();
+    assert_eq!(
+        folder.read("annotations/GEN.json").unwrap().unwrap(),
+        before
+    );
+}
+
+#[test]
+fn a_highlight_that_changes_nothing_writes_nothing() {
+    let Some(bible) = bible() else { return };
+    let scratch = Scratch::new();
+    let folder = scratch.folder();
+    let notes = Annotations::new(&folder, &bible);
+    let (none, record) = notes.highlight(&at("GEN.1:2"), None, minute(1)).unwrap();
+    assert!(none.is_none());
+    assert_eq!(folder.read("annotations/GEN.json").unwrap(), None);
+    notes.undo_highlight(&record).unwrap();
+    assert_eq!(folder.read("annotations/GEN.json").unwrap(), None);
+}
+
+#[test]
+fn a_highlight_goes_on_text_in_a_real_color_and_an_undo_must_be_a_real_record() {
+    let Some(bible) = bible() else { return };
+    let scratch = Scratch::new();
+    let folder = scratch.folder();
+    let notes = Annotations::new(&folder, &bible);
+    let put = |place: &str, color: &str| notes.highlight(&at(place), Some(color), minute(1));
+    assert_eq!(
+        put("H7225", "pink").unwrap_err().message(),
+        "Highlights go on words, phrases or verses."
+    );
+    assert!(put("GEN.1:99", "pink").is_err());
+    assert!(put("GEN.1:1.999", "pink").is_err());
+    assert!(put("GEN.1:1", "mauve").is_err());
+    assert!(put("GEN.1:1", "").is_err());
+    assert!(put("GEN.1:1", "pink:2").is_err());
+    assert_eq!(folder.read("annotations/GEN.json").unwrap(), None);
+    for record in [
+        "",
+        "not json",
+        "{}",
+        r#"{"book":"ZZZ","drop":[],"add":[]}"#,
+        r#"{"book":"GEN","drop":[],"add":[],"more":1}"#,
+        r#"{"book":"GEN","drop":[],"add":[{"id":"x","kind":"underline","color":"pink","lines":1,"at":"GEN.1:1","words":"w","created":"2026-12-01T00:00:00Z"}]}"#,
+        r#"{"book":"EXO","drop":[],"add":[{"id":"x","kind":"highlight","color":"pink","at":"GEN.1:1","words":"w","created":"2026-12-01T00:00:00Z"}]}"#,
+        r#"{"book":"GEN","drop":[],"add":[{"id":"","kind":"highlight","color":"pink","at":"GEN.1:1","words":"w","created":"2026-12-01T00:00:00Z"}]}"#,
+    ] {
+        assert_eq!(
+            notes.undo_highlight(record).unwrap_err().message(),
+            "Nothing to undo.",
+            "{record}"
+        );
+    }
+    assert_eq!(folder.read("annotations/GEN.json").unwrap(), None);
 }

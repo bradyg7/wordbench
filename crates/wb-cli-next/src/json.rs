@@ -77,6 +77,60 @@ pub struct ListOut {
 }
 
 #[derive(Serialize)]
+pub struct HighlightOut {
+    pub annotation: Option<AnnotationJson>,
+    pub undo: String,
+}
+
+#[derive(Serialize)]
+pub struct UndoneOut {
+    pub undone: bool,
+}
+
+#[derive(Serialize)]
+pub struct FilterJson {
+    pub label: String,
+}
+
+#[derive(Serialize)]
+pub struct MapStyleJson {
+    pub style: String,
+    pub label: String,
+    pub count: usize,
+    pub listed: bool,
+}
+
+#[derive(Serialize)]
+pub struct CellStyleJson {
+    pub style: String,
+    pub count: usize,
+}
+
+#[derive(Serialize)]
+pub struct CellJson {
+    pub chapter: u32,
+    pub count: usize,
+    pub styles: Vec<CellStyleJson>,
+}
+
+#[derive(Serialize)]
+pub struct MapBookJson {
+    pub code: String,
+    pub name: String,
+    pub chapters: u32,
+    pub cells: Vec<CellJson>,
+}
+
+#[derive(Serialize)]
+pub struct MapOut {
+    pub total: usize,
+    pub chapters_with: usize,
+    pub filter: Option<FilterJson>,
+    pub styles: Vec<MapStyleJson>,
+    pub books: Vec<MapBookJson>,
+}
+
+#[derive(Serialize)]
 pub struct LegendOut {
     pub rows: Vec<RowJson>,
 }

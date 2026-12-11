@@ -1,13 +1,13 @@
+mod highlight;
 #[cfg(test)]
 pub(crate) mod tests;
 mod words;
 
-pub use crate::study_folder::Day;
 use words::{in_text, same_words, words_under};
 
 use crate::bible::Bible;
 use crate::reference::{Anchor, Book, Reference};
-use crate::study_folder::{new_id, stamp, StudyFolder};
+use crate::study_folder::{new_id, stamp, Day, StudyFolder};
 use crate::style::{self, Kind, Style};
 use crate::{Error, Result};
 use serde::{Deserialize, Serialize};
@@ -57,7 +57,7 @@ impl Annotation {
         self.changed.as_deref()
     }
 
-    pub fn book(&self) -> Result<&'static Book> {
+    fn book(&self) -> Result<&'static Book> {
         self.at.ends().map(|(book, _, _)| book)
     }
 

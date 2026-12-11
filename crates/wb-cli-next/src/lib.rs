@@ -24,6 +24,7 @@
 
 mod annotation_cmd;
 mod args;
+mod highlight_cmd;
 mod json;
 mod legend_cmd;
 mod move_cmd;
@@ -102,6 +103,7 @@ pub fn run(args: &[String], ctx: &Ctx) -> Result<String> {
     match first.as_str() {
         "help" | "--help" => Ok(usage()),
         "annotation" => annotation_cmd::run(rest, json, ctx),
+        "highlight" => highlight_cmd::run(rest, json, ctx),
         "legend" => legend_cmd::run(rest, json, ctx),
         "move-old-annotations" => move_cmd::run(rest, json, ctx),
         other => Err(Error::new(format!(
@@ -118,12 +120,18 @@ pub fn usage() -> String {
         "annotation add <ref> [--words A-B] --style <style or legend entry> [--to <ref> [--words N]]",
         "annotation at <ref> [--words A-B]",
         "annotation in <passage>",
-        "annotation find [--kind K] [--color C] [--style S] [--book B] [--since DAY] [--until DAY]",
+        "annotation find [--text WORDS] [--kind K] [--color C] [--style S] [--book B] [--since DAY] [--until DAY]",
+        "annotation chapter <book chapter>",
+        "annotation map [--style S] [--book B]",
         "annotation show <id>",
         "annotation restyle <id> --style <style or legend entry>",
         "annotation delete <id>",
         "annotation put-back <trash id>",
         "annotation changed-words",
+        "",
+        "highlight set <ref> [--words A-B] --color <color>",
+        "highlight clear <ref> [--words A-B]",
+        "highlight undo <record>",
         "",
         "legend",
         "legend add --style <style> --name <name> [--meaning <text>]",
