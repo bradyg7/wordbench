@@ -104,7 +104,11 @@ The 30 commits on `feature/core-rebuild` become the first module through the new
       a continuous reader (seen 2026-12-11, below).
 - [ ] Build, checks, review, play, retro, record and merge. Built in this order, each reviewed before the next:
       1. The new core gains what the old marks code does and it lacks: highlights that do not overlap and their
-         undo, a chapter's annotations ready to draw, the marks map, and search on annotations.
+         undo, a chapter's annotations ready to draw, the marks map, and search on annotations. Done in
+         3ae8e63..771b71f, reviewed 2026-12-11, its findings fixed (an undo drops only highlights). The chapter,
+         the map and the search are `wb-next` commands on the core's existing pieces, so no public piece was added;
+         if step 3's window needs the map's counting or the search in the core, that adds public pieces and is the
+         person's call then. The map has no folder counts: folders come with threads, in part C.
       2. Every `wb` mark, highlight and legend command runs on `wb-core-next`; the saved palette leaves the core for
          the window's settings.
       3. Every other reader moves: the reader's drawing, documents, the notebook, the Marks block, `wb check`.
