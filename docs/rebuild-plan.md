@@ -81,9 +81,23 @@ The 30 commits on `feature/core-rebuild` become the first module through the new
       first question: the app can only read the new annotation format after the move has run on the person's real
       study folder, and the installed app (old core) cannot read it after. So the move runs on the real folder in the
       same step the wired app is installed, after a fresh hashed backup, with the person's go-ahead.
-- [ ] The open decisions from the review: the five named colors (the idea on
-      [#101](https://github.com/bradyg7/wordbench/issues/101): any color from a picker, each with a light, dark and
-      e-ink form), and the word "legend entry".
+      Decided with the person (2026-12-11):
+      - **The whole old marks module goes.** Everything that reads or writes marks moves to `wb-core-next`: the
+        app's commands, every `wb` mark, highlight, legend and palette command, and every other reader of the files
+        (the reader's drawing, search, documents, the notebook, the Marks block, `wb check`, the marks map). The
+        pieces the new core lacks are built: highlight undo and the no-overlap rule, drawing marks in a chapter, the
+        marks map. Done when `crates/wb-core/src/marks.rs` and the old highlight and pencil readers are deleted and
+        the depth ratchet holds.
+      - **The move runs on the first open** of the released app, through `annotation_move`, which makes its own
+        hashed backup first; the backup of 2026-12-11 stays as well. Before release it is played on a scratch copy
+        of the real folder.
+      - **Today's colors stay, outside the core.** An annotation keeps its color (the person's data), but the
+        saved palette and the named colors are the window's settings, not the core's; they are replaced by the
+        color picker ([#101](https://github.com/bradyg7/wordbench/issues/101)) when that is designed, after the new
+        reader and the frame's bugs.
+      - **Lines scale with the text**: underlines, circles, boxes and arrows keep their thickness relative to the
+        words at every zoom step.
+- [ ] The open decision from the review: the word "legend entry".
 - [ ] The play card holds **every mark stays on its words while the text zooms in and out**: underlines, circles,
       boxes and arrows grow, shrink and move with their words the way highlights already do, at every zoom step, in
       a continuous reader (seen 2026-12-11, below).
