@@ -389,3 +389,31 @@ fn changed_words_lists_annotations_the_bible_no_longer_matches() {
     assert_eq!(changed[0].words(), "other words");
     assert_ne!(changed[0].id(), kept.id());
 }
+
+#[test]
+fn changed_words_lists_an_arrow_whose_end_is_no_longer_in_the_text() {
+    let Some(bible) = bible() else { return };
+    let scratch = Scratch::new();
+    let folder = scratch.folder();
+    let notes = Annotations::new(&folder, &bible);
+    let arrow = notes
+        .add(
+            style("arrow:blue"),
+            &at("GEN.1:1"),
+            Some(&at("GEN.1:3")),
+            minute(1),
+        )
+        .unwrap();
+    assert!(notes.changed_words().unwrap().is_empty());
+    let saved = folder.read("annotations/GEN.json").unwrap().unwrap();
+    assert!(saved.contains("\"GEN.1:3\""));
+    folder
+        .save(
+            "annotations/GEN.json",
+            &saved.replace("\"GEN.1:3\"", "\"GEN.1:999\""),
+        )
+        .unwrap();
+    let changed = notes.changed_words().unwrap();
+    assert_eq!(changed.len(), 1);
+    assert_eq!(changed[0].id(), arrow.id());
+}

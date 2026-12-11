@@ -1,4 +1,4 @@
-use crate::annotation::{to_json, Annotation, Annotations, Filter};
+use crate::annotation::{Annotation, Annotations, Filter};
 use crate::style::{self, Style};
 use crate::{Error, Result};
 use serde::{Deserialize, Serialize};
@@ -403,4 +403,10 @@ fn from_stored(s: Stored) -> Result<Entry> {
         quick: s.quick,
         key,
     })
+}
+
+fn to_json<T: Serialize>(value: &T) -> Result<String> {
+    serde_json::to_string_pretty(value)
+        .map(|t| t + "\n")
+        .map_err(|e| Error::new(e.to_string()))
 }

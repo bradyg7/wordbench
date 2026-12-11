@@ -1,9 +1,5 @@
-use crate::annotation::{
-    deleted_record, from_stored, in_text, read_book_file, same_words, save_book_file, stored,
-    words_under, Annotation, Stored, FOLDER,
-};
+use crate::annotation::{add_moved, existing_ids, trash_record, Annotation, Moved};
 use crate::bible::Bible;
-use crate::reference::Anchor;
 use crate::study_folder::{Backup, ScratchCopy, StudyFolder};
 use crate::style;
 use crate::{Error, Result};
@@ -11,7 +7,7 @@ use crate::{Error, Result};
 mod tests;
 
 use serde::Deserialize;
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeSet;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 const OLD_GREY: &str = "#888888";
@@ -155,12 +151,7 @@ impl From<OldGrey> for Old {
 
 impl Old {
     fn into_annotation(self, bible: &Bible) -> Result<Annotation> {
-        let words = self.words.unwrap_or_else(|| {
-            Anchor::parse(&self.at)
-                .and_then(|at| words_under(bible, &at))
-                .unwrap_or_default()
-        });
-        from_stored(Stored {
+        Moved {
             id: self.id,
             style: style::Stored::new(
                 self.kind.as_deref().unwrap_or("highlight"),
@@ -169,10 +160,11 @@ impl Old {
             ),
             at: self.at,
             to: self.to,
-            words,
+            words: self.words,
             created: self.created,
             changed: self.changed,
-        })
+        }
+        .into_annotation(bible)
     }
 }
 
@@ -194,8 +186,7 @@ struct Found {
 
 struct Plan {
     report: Report,
-    books: BTreeMap<&'static str, Vec<Annotation>>,
-    touched: BTreeSet<&'static str>,
+    fresh: Vec<Annotation>,
     to_trash: Vec<String>,
     old_trash: Vec<(String, SystemTime, Annotation)>,
 }
@@ -209,15 +200,9 @@ impl Plan {
         };
         let mine = read_all(folder, &to_trash)?;
         let mut report = Report::default();
-        let mut books: BTreeMap<&'static str, Vec<Annotation>> = BTreeMap::new();
-        let mut seen = BTreeSet::new();
+        let mut fresh = vec![];
+        let mut seen = existing_ids(folder)?;
         let mut touched = BTreeSet::new();
-        for rel in folder.list(FOLDER, ".json", false)? {
-            for a in read_book_file(folder, &rel)? {
-                seen.insert(a.id().to_string());
-                books.entry(a.book()?.code).or_default().push(a);
-            }
-        }
         let found = mine
             .into_iter()
             .map(|f| (f, false))
@@ -232,7 +217,7 @@ impl Plan {
                 report.already_there += 1;
                 continue;
             }
-            if changed(bible, &made) {
+            if made.words_differ(bible) {
                 report.changed_words.push(made.clone());
             }
             if from_other {
@@ -241,14 +226,13 @@ impl Plan {
                 report.moved += 1;
             }
             touched.insert(made.book()?.code);
-            books.entry(made.book()?.code).or_default().push(made);
+            fresh.push(made);
         }
         report.books = touched.len();
         let old_trash = old_trash(folder, bible)?;
         Ok(Plan {
             report,
-            books,
-            touched,
+            fresh,
             to_trash,
             old_trash,
         })
@@ -258,25 +242,10 @@ impl Plan {
         self.to_trash.is_empty() && self.old_trash.is_empty() && self.report.merged == 0
     }
 
-    fn write(mut self, folder: &StudyFolder, now: SystemTime) -> Result<Option<String>> {
-        for (_, all) in self
-            .books
-            .iter_mut()
-            .filter(|(code, _)| self.touched.contains(*code))
-        {
-            all.sort_by(|a, b| {
-                a.created()
-                    .cmp(b.created())
-                    .then_with(|| a.id().cmp(b.id()))
-            });
-            if let Some(book) = all.first().map(Annotation::book).transpose()? {
-                save_book_file(folder, book, all)?;
-            }
-        }
+    fn write(self, folder: &StudyFolder, now: SystemTime) -> Result<Option<String>> {
+        add_moved(folder, self.fresh)?;
         for (name, deleted_at, made) in self.old_trash {
-            let (rel, text) = deleted_record(stored(&made), made.book()?)?;
-            folder.save(&rel, &text)?;
-            folder.trash(&[&rel], deleted_at)?;
+            trash_record(folder, &made, deleted_at)?;
             folder.erase(&name)?;
         }
         if self.to_trash.is_empty() {
@@ -352,25 +321,17 @@ fn read_all(folder: &StudyFolder, rels: &[String]) -> Result<Vec<Found>> {
     Ok(out)
 }
 
-fn changed(bible: &Bible, made: &Annotation) -> bool {
-    let mut ends = std::iter::once(made.at()).chain(made.to());
-    if ends.any(|p| in_text(bible, p).is_err()) {
-        return true;
-    }
-    !words_under(bible, made.at()).is_ok_and(|there| same_words(made.words(), &there))
-}
-
 fn refusal(bible: &Bible, list: &[Annotation]) -> Error {
     let lines: Vec<String> = list
         .iter()
-        .map(|a| match words_under(bible, a.at()) {
-            Ok(there) if in_text(bible, a.at()).is_ok() => format!(
+        .map(|a| match a.words_now(bible) {
+            Ok(there) => format!(
                 "{} at {}: kept “{}”, the Bible has “{there}”",
                 a.id(),
                 a.at(),
                 a.words()
             ),
-            _ => format!(
+            Err(_) => format!(
                 "{} at {}: that reference is not in the text",
                 a.id(),
                 a.at()

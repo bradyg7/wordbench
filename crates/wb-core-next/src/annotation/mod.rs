@@ -3,7 +3,7 @@ pub(crate) mod tests;
 mod words;
 
 pub use crate::study_folder::Day;
-pub(crate) use words::{in_text, same_words, words_under};
+use words::{in_text, same_words, words_under};
 
 use crate::bible::Bible;
 use crate::reference::{Anchor, Book, Reference};
@@ -11,10 +11,10 @@ use crate::study_folder::{new_id, stamp, StudyFolder};
 use crate::style::{self, Kind, Style};
 use crate::{Error, Result};
 use serde::{Deserialize, Serialize};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::time::SystemTime;
 
-pub(crate) const FOLDER: &str = "annotations";
+const FOLDER: &str = "annotations";
 const DELETED: &str = "annotations/deleted";
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -60,6 +60,86 @@ impl Annotation {
     pub fn book(&self) -> Result<&'static Book> {
         self.at.ends().map(|(book, _, _)| book)
     }
+
+    pub(crate) fn words_now(&self, bible: &Bible) -> Result<String> {
+        in_text(bible, &self.at)?;
+        if let Some(to) = &self.to {
+            in_text(bible, to)?;
+        }
+        words_under(bible, &self.at)
+    }
+
+    pub(crate) fn words_differ(&self, bible: &Bible) -> bool {
+        !self
+            .words_now(bible)
+            .is_ok_and(|now| same_words(&self.words, &now))
+    }
+}
+
+pub(crate) struct Moved {
+    pub(crate) id: String,
+    pub(crate) style: style::Stored,
+    pub(crate) at: String,
+    pub(crate) to: Option<String>,
+    pub(crate) words: Option<String>,
+    pub(crate) created: String,
+    pub(crate) changed: Option<String>,
+}
+
+impl Moved {
+    pub(crate) fn into_annotation(self, bible: &Bible) -> Result<Annotation> {
+        let words = self.words.unwrap_or_else(|| {
+            Anchor::parse(&self.at)
+                .and_then(|at| words_under(bible, &at))
+                .unwrap_or_default()
+        });
+        from_stored(Stored {
+            id: self.id,
+            style: self.style,
+            at: self.at,
+            to: self.to,
+            words,
+            created: self.created,
+            changed: self.changed,
+        })
+    }
+}
+
+pub(crate) fn existing_ids(folder: &StudyFolder) -> Result<BTreeSet<String>> {
+    let mut ids = BTreeSet::new();
+    for rel in folder.list(FOLDER, ".json", false)? {
+        ids.extend(read_book_file(folder, &rel)?.into_iter().map(|a| a.id));
+    }
+    Ok(ids)
+}
+
+pub(crate) fn add_moved(folder: &StudyFolder, moved: Vec<Annotation>) -> Result<()> {
+    let mut by_book: BTreeMap<&'static str, (&'static Book, Vec<Annotation>)> = BTreeMap::new();
+    for a in moved {
+        let book = a.book()?;
+        by_book.entry(book.code).or_insert((book, vec![])).1.push(a);
+    }
+    for (book, fresh) in by_book.into_values() {
+        let mut all = read_book_file(folder, &book_file(book))?;
+        all.extend(fresh);
+        all.sort_by(|a, b| a.created.cmp(&b.created).then_with(|| a.id.cmp(&b.id)));
+        save_book_file(folder, book, &all)?;
+    }
+    Ok(())
+}
+
+pub(crate) fn trash_record(
+    folder: &StudyFolder,
+    gone: &Annotation,
+    at: SystemTime,
+) -> Result<String> {
+    let rel = format!("{DELETED}/{}.json", gone.id);
+    let record = Deleted {
+        book: gone.book()?.code.to_string(),
+        annotation: stored(gone),
+    };
+    folder.save(&rel, &to_json(&record)?)?;
+    folder.trash(&[&rel], at)
 }
 
 #[derive(Debug, Default, Clone)]
@@ -80,17 +160,17 @@ struct BookFile {
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
-pub(crate) struct Stored {
-    pub(crate) id: String,
+struct Stored {
+    id: String,
     #[serde(flatten)]
-    pub(crate) style: style::Stored,
-    pub(crate) at: String,
+    style: style::Stored,
+    at: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub(crate) to: Option<String>,
-    pub(crate) words: String,
-    pub(crate) created: String,
+    to: Option<String>,
+    words: String,
+    created: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub(crate) changed: Option<String>,
+    changed: Option<String>,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -98,15 +178,6 @@ pub(crate) struct Stored {
 struct Deleted {
     book: String,
     annotation: Stored,
-}
-
-pub(crate) fn deleted_record(stored: Stored, book: &Book) -> Result<(String, String)> {
-    let rel = format!("{DELETED}/{}.json", stored.id);
-    let record = Deleted {
-        book: book.code.to_string(),
-        annotation: stored,
-    };
-    Ok((rel, to_json(&record)?))
 }
 
 pub struct Annotations<'a> {
@@ -243,9 +314,7 @@ impl<'a> Annotations<'a> {
     pub fn delete(&self, id: &str, now: SystemTime) -> Result<String> {
         let gone = self.get(id)?;
         let book = gone.book()?;
-        let (rel, text) = deleted_record(stored(&gone), book)?;
-        self.folder.save(&rel, &text)?;
-        let trash = self.folder.trash(&[&rel], now)?;
+        let trash = trash_record(self.folder, &gone, now)?;
         let rest: Vec<Annotation> = self
             .of_book(book)?
             .into_iter()
@@ -282,7 +351,7 @@ impl<'a> Annotations<'a> {
         Ok(self
             .all()?
             .into_iter()
-            .filter(|a| !words_under(self.bible, &a.at).is_ok_and(|now| same_words(&a.words, &now)))
+            .filter(|a| a.words_differ(self.bible))
             .collect())
     }
 
@@ -367,7 +436,7 @@ fn book_file(book: &Book) -> String {
     format!("{FOLDER}/{}.json", book.code)
 }
 
-pub(crate) fn read_book_file(folder: &StudyFolder, rel: &str) -> Result<Vec<Annotation>> {
+fn read_book_file(folder: &StudyFolder, rel: &str) -> Result<Vec<Annotation>> {
     let Some(text) = folder.read(rel)? else {
         return Ok(vec![]);
     };
@@ -379,20 +448,20 @@ pub(crate) fn read_book_file(folder: &StudyFolder, rel: &str) -> Result<Vec<Anno
     file.annotations.into_iter().map(from_stored).collect()
 }
 
-pub(crate) fn save_book_file(folder: &StudyFolder, book: &Book, all: &[Annotation]) -> Result<()> {
+fn save_book_file(folder: &StudyFolder, book: &Book, all: &[Annotation]) -> Result<()> {
     let file = BookFile {
         annotations: all.iter().map(stored).collect(),
     };
     folder.save(&book_file(book), &to_json(&file)?)
 }
 
-pub(crate) fn to_json<T: Serialize>(value: &T) -> Result<String> {
+fn to_json<T: Serialize>(value: &T) -> Result<String> {
     serde_json::to_string_pretty(value)
         .map(|t| t + "\n")
         .map_err(|e| Error::new(e.to_string()))
 }
 
-pub(crate) fn stored(a: &Annotation) -> Stored {
+fn stored(a: &Annotation) -> Stored {
     Stored {
         id: a.id.clone(),
         style: a.style.stored(),
@@ -404,7 +473,7 @@ pub(crate) fn stored(a: &Annotation) -> Stored {
     }
 }
 
-pub(crate) fn from_stored(s: Stored) -> Result<Annotation> {
+fn from_stored(s: Stored) -> Result<Annotation> {
     let bad = |why: Error| Error::new(format!("The annotation {} cannot be read: {why}", s.id));
     let style = Style::from_stored(&s.style).map_err(bad)?;
     let at = Anchor::parse(&s.at).map_err(bad)?;

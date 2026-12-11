@@ -25,6 +25,16 @@ impl Scratch {
         fs::write(file, text).unwrap();
     }
 
+    #[cfg(windows)]
+    pub(crate) fn hold(&self, rel: &str) -> fs::File {
+        use std::os::windows::fs::OpenOptionsExt;
+        fs::OpenOptions::new()
+            .read(true)
+            .share_mode(0)
+            .open(self.0.join(rel))
+            .unwrap()
+    }
+
     pub(crate) fn beside(&self) -> Vec<String> {
         let mut names: Vec<String> = fs::read_dir(self.0.parent().unwrap())
             .unwrap()

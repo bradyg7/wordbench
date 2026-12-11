@@ -316,16 +316,11 @@ fn an_unknown_key_at_the_top_of_an_old_file_stops_the_move_and_names_the_file() 
 #[cfg(windows)]
 #[test]
 fn a_copy_that_cannot_be_made_says_nothing_was_moved() {
-    use std::os::windows::fs::OpenOptionsExt;
     let Some(bible) = bible() else { return };
     let scratch = Scratch::new();
     let folder = scratch.folder();
     old_files(&folder, &bible);
-    let _held = std::fs::OpenOptions::new()
-        .read(true)
-        .share_mode(0)
-        .open(scratch.0.join("marks/GEN.json"))
-        .unwrap();
+    let _held = scratch.hold("marks/GEN.json");
     let stopped = rehearse(&folder, &bible, None).unwrap_err();
     assert!(stopped.message().contains("marks/GEN.json"), "{stopped}");
     assert!(
