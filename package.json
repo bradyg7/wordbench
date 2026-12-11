@@ -3,6 +3,9 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "prepare": "git config core.hooksPath scripts/git-hooks || exit 0",
+    "ahead": "node scripts/ahead.mjs",
+    "test:ahead": "node --test scripts/ahead.test.mjs",
     "dev": "vite --config ui/vite.config.ts",
     "build": "tsc -p ui && vite build --config ui/vite.config.ts",
     "tauri": "tauri",

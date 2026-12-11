@@ -20,8 +20,8 @@ npm run measure                              # the speed budgets (after npx taur
 python scripts/build-dictionary.py           # Webster's 1913 into dictionary.db (wb word-define, the card's Definitions); once per computer
 powershell -File scripts\backup-study.ps1   # a hashed copy of the real study folder (reads it only), before the app uses it
 powershell -File scripts\install-app.ps1    # the release build into %LOCALAPPDATA%\bible-workbench-rs\app (refuses while it is open)
-git config core.hooksPath scripts/git-hooks   # once per clone: every commit runs the scans, and clippy and the tests of the crates it changes
-git fetch                                    # before comparing a branch with main, so the count is from the real main
+npm install                                  # sets core.hooksPath to scripts/git-hooks (its prepare script), so every commit runs the scans, and clippy and the tests of the crates it changes
+npm run ahead                                # fetches origin/main and prints how many commits this branch is ahead of and behind it, counted by git; use it before comparing a branch with main
 ```
 
 Preserve established `wb` command contracts unless the change calls for a deliberate improvement. The comparisons with

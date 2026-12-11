@@ -76,6 +76,7 @@ jobs:
       - run: node scripts/ratchet.mjs
       - run: npm run test:ratchet
       - run: npm run test:hooks
+      - run: npm run test:ahead
       - run: npm run test:flakes
 
       # a design folder's "proven by" lines name tests that exist, by their exact titles (the S4 retro, 2026-12-07)
