@@ -15,25 +15,25 @@ These make the loop check itself, so nothing is reported done before it is.
 
 - [x] Write the new loop into `how-work-is-done.md` (2026-12-11).
 - [x] Make this the one plan: the turnaround is marked replaced, and AGENTS.md points here only (2026-12-11).
-- [ ] ▶ **Pre-commit check.** Before every commit: `npm run -s scan`, `npm run -s test:scan`, clippy and the tests of
+- [x] **Pre-commit check.** Before every commit: `npm run -s scan`, `npm run -s test:scan`, clippy and the tests of
       the crates that changed. The edit hook and the scans also cover `crates/wb-cli-next`.
-- [ ] **Depth, not lines.** `npm run -s depth` reports each module's public pieces and its borrowed internals (each
+- [x] **Depth, not lines.** `npm run -s depth` reports each module's public pieces and its borrowed internals (each
       `pub(crate)` item used outside its own module). Both are ratchets that may only go down. The fixed 400-line
       limit is retired.
-- [ ] **Tests use the public surface only.** A scan fails when a test imports anything private from its module.
-- [ ] **Wired, or it is not done.** A scan fails when a rebuilt module has no caller from the app or `wb`.
-- [ ] **Stricter clippy.** Turn on the clippy lints that catch shallow or wasteful code (the `pedantic` group, chosen
+- [x] **Tests use the public surface only.** A scan fails when a test imports anything private from its module.
+- [x] **Wired, or it is not done.** A scan fails when a rebuilt module has no caller from the app or `wb`.
+- [x] **Stricter clippy.** Turn on the clippy lints that catch shallow or wasteful code (the `pedantic` group, chosen
       lint by lint with the person, plus memory lints such as `large_enum_variant` and `needless_collect`).
-- [ ] **Memory measured.** Shape it first with the person, then build it. Scenarios: a long chapter with many
+- [ ] ▶ **Memory measured.** Shape it first with the person, then build it. Scenarios: a long chapter with many
       annotations; several Strong's entries open in tabs; a concordance search and paging through its results. For
       each: the peak memory of the app's own process and of its window (the webview) apart, and inside the core, which
       operation holds the most. The numbers are recorded and may only go down.
-- [ ] **Agents load wherever a session starts.** A SessionStart note in the parent folder
+- [x] **Agents load wherever a session starts.** A SessionStart note in the parent folder
       `C:\Users\brady\github\wordbench-workspaces` says to work from `Main` or `Design`, so the repo's agents and hooks
       load (the earlier session ran from the parent folder, and none did).
 - [ ] **Sort the turnaround's leftovers.** Go through its Steps 2 to 4 once: tick what is done, move what is open
       here or to the parking lot.
-- [ ] **Count from the real `main`.** `git fetch` before comparing a branch with `main`; a line in
+- [x] **Count from the real `main`.** `git fetch` before comparing a branch with `main`; a line in
       `docs/agents/commands.md`.
 
 ## B. Wire the annotation rebuild into the app
