@@ -56,5 +56,5 @@ export function mergeRecord(record, run, raised) {
     if (held) refused.push(step);
     steps[step] = next;
   }
-  return { steps, refused };
+  return { steps: refused.length ? { ...record } : steps, refused };
 }

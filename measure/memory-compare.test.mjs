@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { compare, report, medianRuns, mergeRecord } from './memory-compare.mjs';
+import { compare, report, medianRuns, mergeRecord, WOBBLE, MS_FLOOR, MB_FLOOR } from './memory-compare.mjs';
 
 const record = { opened: { app_private_mb: 100, app_ws_mb: 80, window_private_mb: 300, window_ws_mb: 250, ms: 1000 } };
 const run = (change) => ({ opened: { ...record.opened, ...change } });
@@ -12,42 +12,45 @@ test('a run equal to the record passes', () => {
 });
 
 test('a run within 10% either way passes and asks for nothing', () => {
-  const r = compare(record, run({ app_private_mb: 110, window_private_mb: 270 }));
+  const r = compare(record, run({ app_private_mb: 100 + 100 * WOBBLE - 1, window_private_mb: 300 - 300 * WOBBLE + 1 }));
   assert.equal(r.ok, true);
   assert.deepEqual([r.over, r.under], [[], []]);
 });
 
 test('a number more than 10% over its record fails, naming the step and the number', () => {
-  const r = compare(record, run({ window_private_mb: 334 }));
+  const now = Math.round(300 + 300 * WOBBLE + 4);
+  const r = compare(record, run({ window_private_mb: now }));
   assert.equal(r.ok, false);
-  assert.deepEqual(r.over, [{ step: 'opened', key: 'window_private_mb', record: 300, now: 334, percent: 11 }]);
-  assert.match(report(r), /More than 10% over the record:\n {2}opened window_private_mb: 300 -> 334 \(\+11%\)/);
+  assert.deepEqual(r.over, [{ step: 'opened', key: 'window_private_mb', record: 300, now, percent: Math.round(((now - 300) / 300) * 100) }]);
+  assert.match(report(r), new RegExp(`More than 10% over the record:\\n {2}opened window_private_mb: 300 -> ${now} \\(\\+11%\\)`));
 });
 
 test('a number more than 10% under passes and says to lower the record', () => {
-  const r = compare(record, run({ app_ws_mb: 50 }));
+  const r = compare(record, run({ app_ws_mb: 80 * (1 - WOBBLE) - 1 }));
   assert.equal(r.ok, true);
   assert.equal(r.under.length, 1);
   assert.match(report(r), /lower the record/);
 });
 
 test('the app and the window are held apart: one over fails even when the other is far under', () => {
-  const r = compare(record, run({ app_private_mb: 50, window_private_mb: 400 }));
+  const r = compare(record, run({ app_private_mb: 50, window_private_mb: 300 * (1 + WOBBLE) + 10 }));
   assert.equal(r.ok, false);
   assert.deepEqual(r.over.map((h) => h.key), ['window_private_mb']);
   assert.deepEqual(r.under.map((h) => h.key), ['app_private_mb']);
 });
 
-test('a time within 50 ms of its record never counts, even past 10%', () => {
+test('a time within the floor of its record never counts, even past the wobble', () => {
   const small = { quick: { ms: 200 } };
-  assert.equal(compare(small, { quick: { ms: 245 } }).ok, true);
-  assert.equal(compare(small, { quick: { ms: 260 } }).ok, false);
+  assert.ok(MS_FLOOR > 200 * WOBBLE);
+  assert.equal(compare(small, { quick: { ms: 200 + MS_FLOOR - 1 } }).ok, true);
+  assert.equal(compare(small, { quick: { ms: 200 + MS_FLOOR + 1 } }).ok, false);
 });
 
-test('a small process may move 3 MB, however many percent that is', () => {
+test('a small process may move the MB floor, however many percent that is', () => {
   const small = { tiny: { app_private_mb: 20 } };
-  assert.equal(compare(small, { tiny: { app_private_mb: 22.9 } }).ok, true);
-  assert.equal(compare(small, { tiny: { app_private_mb: 23.5 } }).ok, false);
+  assert.ok(MB_FLOOR > 20 * WOBBLE);
+  assert.equal(compare(small, { tiny: { app_private_mb: 20 + MB_FLOOR - 0.1 } }).ok, true);
+  assert.equal(compare(small, { tiny: { app_private_mb: 20 + MB_FLOOR + 0.5 } }).ok, false);
 });
 
 test('a step with no record fails until the record is written', () => {
@@ -73,20 +76,36 @@ test('a step one run skipped is the middle of the runs that have it', () => {
   assert.deepEqual([median.a.ms, median.b.ms], [5, 7]);
 });
 
-test('a write lowers numbers and adds steps, and keeps an existing number the run raised', () => {
+test('a write lowers numbers and adds steps when nothing was raised', () => {
   const old = { a: { app_private_mb: 100, ms: 500 }, b: { app_private_mb: 50, ms: 100 } };
-  const now = { a: { app_private_mb: 90, ms: 600 }, b: { app_private_mb: 50, ms: 90 }, c: { app_private_mb: 7, ms: 8 } };
+  const now = { a: { app_private_mb: 90, ms: 400 }, b: { app_private_mb: 50, ms: 90 }, c: { app_private_mb: 7, ms: 8 } };
   const { steps, refused } = mergeRecord(old, now, []);
-  assert.deepEqual(steps, { a: { app_private_mb: 90, ms: 500 }, b: { app_private_mb: 50, ms: 90 }, c: { app_private_mb: 7, ms: 8 } });
+  assert.deepEqual(steps, { a: { app_private_mb: 90, ms: 400 }, b: { app_private_mb: 50, ms: 90 }, c: { app_private_mb: 7, ms: 8 } });
+  assert.deepEqual(refused, []);
+});
+
+test('a raise that is refused changes nothing: the lowered and added steps are not written either', () => {
+  const old = { a: { app_private_mb: 100, ms: 500 }, b: { app_private_mb: 50, ms: 100 } };
+  const now = { a: { app_private_mb: 90, ms: 600 }, b: { app_private_mb: 40, ms: 90 }, c: { app_private_mb: 7, ms: 8 } };
+  const { steps, refused } = mergeRecord(old, now, []);
+  assert.deepEqual(steps, old);
   assert.deepEqual(refused, ['a']);
 });
 
-test('a step named in raise may go up, and only that step', () => {
+test('a step named in raise may go up, but a refused step elsewhere still stops the write', () => {
   const old = { a: { app_private_mb: 100 }, b: { app_private_mb: 50 } };
   const now = { a: { app_private_mb: 120 }, b: { app_private_mb: 60 } };
   const { steps, refused } = mergeRecord(old, now, ['a']);
-  assert.deepEqual(steps, { a: { app_private_mb: 120 }, b: { app_private_mb: 50 } });
+  assert.deepEqual(steps, old);
   assert.deepEqual(refused, ['b']);
+});
+
+test('naming every raised step lets them all go up', () => {
+  const old = { a: { app_private_mb: 100 }, b: { app_private_mb: 50 } };
+  const now = { a: { app_private_mb: 120 }, b: { app_private_mb: 60 } };
+  const { steps, refused } = mergeRecord(old, now, ['a', 'b']);
+  assert.deepEqual(steps, now);
+  assert.deepEqual(refused, []);
 });
 
 test('a step the run did not measure keeps its record', () => {

@@ -1,6 +1,7 @@
 import { execFileSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 
-const script = new URL('memory.ps1', import.meta.url).pathname.slice(1);
+const script = fileURLToPath(new URL('memory.ps1', import.meta.url));
 const round = x => Math.round(x * 10) / 10;
 
 export function split(tree, pid) {
