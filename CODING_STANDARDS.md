@@ -45,12 +45,13 @@ public surface, no `any`). A rule is added or changed with the person's go-ahead
 - **Deep modules, small interfaces.** A module does a lot behind a few functions with few arguments. More than about five
   arguments means they belong together in one struct. Example: `accept_read` in
   `crates/wb-core/src/tether/accept.rs` takes one `Pick` (ids, all_named, expect, dry), not four loose arguments.
-- **A module over 400 lines earns its size** (the person, 2026-12-11). Counted per module (a file, or a folder of
-  files), code only, without tests or blank lines. Splitting a module into more files does not make it deeper. A
-  bigger module needs its reason and three other shapes considered, each with why not, written by its review.
-  *Check: `core-size` in `npm run scan` fails a module over 400 lines unless `scripts/scan/core-size.json` lists it
-  with a reason and three shapes; the listed size is a ratchet. `npm run depth` shows each module's lines and public
-  pieces for the reviewer.*
+- **A module is measured by depth, not lines** (the person, 2026-12-11; the 400-line limit is retired). Counted per
+  module (a file, or a folder of files): its public pieces, and its borrowed internals (the `pub(crate)` items of other
+  modules it uses). Splitting a module into more files does not make it deeper. Both counts may only go down; a rise is
+  answered in the review.
+  *Check: `core-depth` in `npm run scan` compares both counts with `scripts/scan/core-depth.json` (above fails, below
+  fails until the number is lowered). `npm run depth` shows each module's lines (information only), public pieces and
+  borrowed internals.*
 - **Tests go through the public surface**: the `wb` command, a wb-core function the app calls, or what the person sees
   in the window; not private helpers. A test that breaks when the inside is rearranged, with the behavior unchanged, is
   testing the wrong thing.

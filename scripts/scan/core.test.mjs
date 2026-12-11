@@ -1,7 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { CLI_SCANS, problemsAcross, problemsIn, problemsInScan, SCANS } from './core.mjs';
-import { LIMIT } from './core-size.mjs';
 import { RETIRED, avoidedFrom, namesIn } from './core-names.mjs';
 import { readFileSync } from 'node:fs';
 import { readRust } from './rust.mjs';
@@ -144,28 +143,39 @@ for (const [name, { good, bad }] of Object.entries(CASES)) {
 }
 
 const lines = (n) => 'fn f() {}\n'.repeat(n);
-const listed = (n, more = {}) => ({ page: { lines: n, reason: 'one job, many steps', instead: ['split by step: why not', 'a trait: why not', 'two kinds: why not'], ...more } });
+const sink = 'pub(crate) fn add_moved() {}\npub(crate) struct Moved;\nimpl Annotations {\n    pub(crate) fn counts(&self) {}\n}\n';
+const sinkBuild = `${'pub(crate) fn add_moved() {}\n'}impl Moved {\n    pub(crate) fn build() {}\n}\n`;
+const user = (use, body = '') => `use crate::annotation::${use};\nfn g() { ${body} }\n`;
+const listed = (borrowed, pieces = 0) => ({ annotation: { pieces: 0, borrowed: 0 }, annotation_move: { pieces, borrowed } });
 
 const ACROSS = {
-  'core-size': {
+  'core-depth': {
     good: [
-      [[['page.rs', lines(LIMIT)]], {}],
-      [[['page/mod.rs', lines(LIMIT / 2)], ['page/file.rs', lines(LIMIT / 2)]], {}],
-      [[['page.rs', lines(LIMIT - 10) + '\n\n\n' + '#[cfg(test)]\nmod tests {\n' + lines(300) + '}']], {}],
-      [[['page.rs', lines(LIMIT - 1) + '// a\n// b\n']], {}],
-      [[['page/mod.rs', lines(LIMIT)], ['page/tests.rs', lines(LIMIT * 2)], ['page/tests/scratch.rs', lines(LIMIT)]], {}],
-      [[['page.rs', lines(LIMIT + 50)]], listed(LIMIT + 50)],
-      [[['lib.rs', lines(LIMIT * 2)]], {}],
+      [[['page.rs', lines(5000)]], { page: { pieces: 0, borrowed: 0 } }],
+      [[['page.rs', 'pub fn a() {}\npub struct B { pub c: u8 }\npub(crate) fn d() {}\npub(super) fn e() {}']], { page: { pieces: 3, borrowed: 0 } }],
+      [[['annotation/mod.rs', sink], ['annotation_move/mod.rs', user('{add_moved, Moved}')]], listed(2)],
+      [[['annotation/mod.rs', sink], ['annotation_move/mod.rs', user('add_moved')]], listed(1)],
+      [[['annotation/mod.rs', sink], ['annotation_move/mod.rs', 'use crate::annotation;\nfn g() { annotation::add_moved(); }']], listed(1)],
+      [[['annotation/mod.rs', sink], ['annotation_move/mod.rs', user('Annotations', 'a.counts();')]], listed(1)],
+      [[['annotation/mod.rs', sink], ['annotation_move/mod.rs', 'fn add_moved() {}\nfn g() { add_moved(); }']], listed(0)],
+      [[['annotation/mod.rs', sink], ['annotation_move/mod.rs', 'use crate::bible::Bible;\nfn g() { a.counts(); }']], listed(0)],
+      [[['annotation/mod.rs', sink], ['annotation/words.rs', 'use super::add_moved;\nfn g() { add_moved(); }']], { annotation: { pieces: 0, borrowed: 0 } }],
+      [[['annotation/mod.rs', sink], ['annotation_move/mod.rs', user('add_moved') + '#[cfg(test)]\nmod tests { use crate::annotation::Moved; }']], listed(1)],
+      [[['annotation/mod.rs', sink], ['annotation_move/tests.rs', user('Moved')], ['annotation_move/mod.rs', 'pub fn a() {}']], listed(0, 1)],
+      [[['annotation/mod.rs', sinkBuild], ['annotation_move/mod.rs', user('add_moved', 'a.build();')]], listed(1)],
+      [[['annotation/mod.rs', sinkBuild + 'fn own() { crate::annotation::add_moved(); }'], ['annotation_move/mod.rs', 'fn g() {}']], listed(0)],
+      [[['lib.rs', lines(900)]], {}],
     ],
     bad: [
-      [[['page.rs', lines(LIMIT + 1)]], {}],
-      [[['page/mod.rs', lines(LIMIT / 2 + 1)], ['page/file.rs', lines(LIMIT / 2)]], {}],
-      [[['page.rs', lines(LIMIT + 51)]], listed(LIMIT + 50)],
-      [[['page.rs', lines(LIMIT + 49)]], listed(LIMIT + 50)],
-      [[['page.rs', lines(LIMIT)]], listed(LIMIT + 50)],
-      [[['page.rs', lines(LIMIT + 50)]], listed(LIMIT + 50, { reason: ' ' })],
-      [[['page.rs', lines(LIMIT + 50)]], listed(LIMIT + 50, { instead: ['only one'] })],
-      [[['margin.rs', lines(10)]], listed(LIMIT + 50)],
+      [[['page.rs', 'pub fn a() {}\npub fn b() {}']], { page: { pieces: 1, borrowed: 0 } }],
+      [[['page.rs', 'pub fn a() {}']], { page: { pieces: 2, borrowed: 0 } }],
+      [[['page.rs', 'pub fn a() {}']], {}],
+      [[['page.rs', 'pub fn a() {}']], { page: { pieces: 1 } }],
+      [[['page.rs', 'pub fn a() {}']], { page: { pieces: 1, borrowed: 0 }, trail: { pieces: 0, borrowed: 0 } }],
+      [[['annotation/mod.rs', sink], ['annotation_move/mod.rs', user('{add_moved, Moved}')]], listed(1)],
+      [[['annotation/mod.rs', sink], ['annotation_move/mod.rs', user('{add_moved, Moved}')]], listed(3)],
+      [[['annotation/mod.rs', sink], ['annotation_move/mod.rs', user('Annotations', 'a.counts();')]], listed(0)],
+      [[['annotation/mod.rs', sink], ['annotation_move/mod.rs', 'use crate::{annotation, bible};\nfn g() { annotation::Moved; }']], listed(0)],
     ],
   },
 };

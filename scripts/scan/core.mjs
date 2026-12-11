@@ -6,14 +6,14 @@ import * as layers from './core-layers.mjs';
 import * as disk from './core-disk.mjs';
 import * as database from './core-database.mjs';
 import * as noCrash from './core-no-crash.mjs';
-import * as size from './core-size.mjs';
+import * as depth from './core-depth.mjs';
 import * as typed from './core-typed.mjs';
 import * as noComments from './core-no-comments.mjs';
 import { commentsInJs } from './js.mjs';
 import * as names from './core-names.mjs';
 import * as everyKind from './core-every-kind.mjs';
 
-export const SCANS = [layers, disk, database, noCrash, size, typed, noComments, names, everyKind];
+export const SCANS = [layers, disk, database, noCrash, depth, typed, noComments, names, everyKind];
 export const CLI_SCANS = [noCrash, typed, noComments, names];
 
 export function problemsIn(path, text, scans = SCANS) {
@@ -47,7 +47,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const src = fileURLToPath(new URL('../../crates/wb-core-next/src', import.meta.url));
   const here = fileURLToPath(new URL('.', import.meta.url));
   const files = rustFiles(src).map((file) => ({ path: relative(src, file).replace(/\\/g, '/'), text: readFileSync(file, 'utf8') }));
-  const listPath = fileURLToPath(new URL('../../' + size.LIST, import.meta.url));
+  const listPath = fileURLToPath(new URL('../../' + depth.LIST, import.meta.url));
   const listed = existsSync(listPath) ? JSON.parse(readFileSync(listPath, 'utf8')) : {};
   const inSrc = (p) => (p.path.startsWith('scripts/') ? p : { ...p, path: `crates/wb-core-next/src/${p.path}` });
   const cliRoot = fileURLToPath(new URL('../../crates/wb-cli-next', import.meta.url));
@@ -58,9 +58,10 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   );
   const inCli = (p) => ({ ...p, path: `crates/wb-cli-next/${p.path}` });
   if (process.argv.includes('--depth')) {
-    console.log('module           lines  public  lines per public piece  files');
-    for (const m of size.modules(files.map(({ path, text }) => ({ path, file: readRust(text) })))) {
-      console.log(`${m.name.padEnd(16)} ${String(m.lines).padStart(5)}  ${String(m.pieces).padStart(6)}  ${(m.lines / Math.max(m.pieces, 1)).toFixed(1).padStart(22)}  ${String(m.files).padStart(5)}`);
+    console.log('module           lines (information only)  public pieces  borrowed internals  files');
+    for (const m of depth.modules(files.map(({ path, text }) => ({ path, file: readRust(text) })))) {
+      console.log(`${m.name.padEnd(16)} ${String(m.lines).padStart(24)}  ${String(m.pieces).padStart(13)}  ${String(m.borrowed.length).padStart(18)}  ${String(m.files).padStart(5)}`);
+      for (const item of m.borrowed) console.log(`    borrows ${item}`);
     }
     process.exit(0);
   }

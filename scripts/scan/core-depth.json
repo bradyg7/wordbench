@@ -1,0 +1,38 @@
+{
+  "annotation": {
+    "pieces": 28,
+    "borrowed": 3
+  },
+  "annotation_move": {
+    "pieces": 10,
+    "borrowed": 10
+  },
+  "bible": {
+    "pieces": 60,
+    "borrowed": 0
+  },
+  "database": {
+    "pieces": 6,
+    "borrowed": 0
+  },
+  "legend": {
+    "pieces": 29,
+    "borrowed": 7
+  },
+  "margin_note": {
+    "pieces": 31,
+    "borrowed": 0
+  },
+  "reference": {
+    "pieces": 37,
+    "borrowed": 0
+  },
+  "study_folder": {
+    "pieces": 38,
+    "borrowed": 0
+  },
+  "style": {
+    "pieces": 9,
+    "borrowed": 0
+  }
+}
