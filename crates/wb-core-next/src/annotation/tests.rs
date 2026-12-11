@@ -670,3 +670,47 @@ fn a_highlight_goes_on_text_in_a_real_color_and_an_undo_must_be_a_real_record() 
     }
     assert_eq!(folder.read("annotations/GEN.json").unwrap(), None);
 }
+
+#[test]
+fn undoing_twice_does_not_double_what_came_back() {
+    let Some(bible) = bible() else { return };
+    let scratch = Scratch::new();
+    let folder = scratch.folder();
+    let notes = Annotations::new(&folder, &bible);
+    notes
+        .add(style("highlight:yellow"), &at("GEN.1:3"), None, minute(1))
+        .unwrap();
+    let before = folder.read("annotations/GEN.json").unwrap().unwrap();
+    let (_, set) = notes
+        .highlight(&at("GEN.1:3"), Some("pink"), minute(2))
+        .unwrap();
+    notes.undo_highlight(&set).unwrap();
+    notes.undo_highlight(&set).unwrap();
+    assert_eq!(
+        folder.read("annotations/GEN.json").unwrap().unwrap(),
+        before
+    );
+}
+
+#[test]
+fn undoing_keeps_the_annotations_in_the_order_they_were_drawn() {
+    let Some(bible) = bible() else { return };
+    let scratch = Scratch::new();
+    let folder = scratch.folder();
+    let notes = Annotations::new(&folder, &bible);
+    notes
+        .add(style("highlight:yellow"), &at("GEN.1:1"), None, minute(1))
+        .unwrap();
+    notes
+        .add(style("highlight:blue"), &at("GEN.1:3"), None, minute(2))
+        .unwrap();
+    let before = folder.read("annotations/GEN.json").unwrap().unwrap();
+    let (_, set) = notes
+        .highlight(&at("GEN.1:1"), Some("pink"), minute(3))
+        .unwrap();
+    notes.undo_highlight(&set).unwrap();
+    assert_eq!(
+        folder.read("annotations/GEN.json").unwrap().unwrap(),
+        before
+    );
+}

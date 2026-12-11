@@ -227,7 +227,6 @@ impl Job<'_> {
         let passage = Reference::parse(&typed)?;
         let one = passage.from.chapter > 0
             && passage.from.chapter == passage.to.chapter
-            && passage.from.verse.is_none()
             && passage.to.verse.is_none();
         if !one {
             return Err(Error::new("Say one chapter, such as Gen 1."));

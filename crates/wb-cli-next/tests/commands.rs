@@ -1281,3 +1281,25 @@ fn a_text_search_wants_every_word_in_the_passage_the_words_the_legend_name_or_th
     assert_eq!(ids(&["--text", "genesis", "--kind", "underline"]).len(), 1);
     assert_eq!(ids(&["--text", "  "]).len(), 3);
 }
+
+#[test]
+fn the_map_lists_styles_in_legend_order_not_alphabetical_order() {
+    let Some(s) = studio() else { return };
+    s.say(&[
+        "legend",
+        "add",
+        "--style",
+        "underline:blue:2",
+        "--name",
+        "Promise",
+    ]);
+    s.line("annotation add Gen 1:1 --style highlight:yellow");
+    s.line("annotation add Gen 1:2 --style Promise");
+    let map: Value = serde_json::from_str(&s.say(&["annotation", "map", "--json"])).unwrap();
+    assert_eq!(map["styles"][0]["style"], "underline:blue:2");
+    assert_eq!(map["styles"][1]["style"], "highlight:yellow");
+    assert_eq!(
+        map["books"][0]["cells"][0]["styles"][0]["style"],
+        "underline:blue:2"
+    );
+}
