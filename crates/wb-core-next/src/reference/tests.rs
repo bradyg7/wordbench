@@ -218,7 +218,7 @@ fn groups_that_judge_are_not_scopes() {
 }
 
 #[test]
-fn scopes_join_ranges_and_books_with_commas() {
+fn a_scope_joins_book_lists_with_dashes_and_commas() {
     let ids = |typed: &str| match Scope::parse(typed).unwrap() {
         Scope::Books(ids) => ids,
         other => panic!("{other:?}"),

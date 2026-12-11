@@ -52,7 +52,7 @@ impl Session {
         })
     }
 
-    pub(crate) fn notes(&self) -> Annotations<'_> {
+    pub(crate) fn annotations(&self) -> Annotations<'_> {
         Annotations::new(&self.folder, &self.bible)
     }
 }

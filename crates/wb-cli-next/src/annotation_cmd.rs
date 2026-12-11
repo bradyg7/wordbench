@@ -20,7 +20,7 @@ pub fn run(rest: &[String], json: bool, ctx: &Ctx) -> Result<String> {
     };
     let mut args = Args::parse(tail);
     let session = Session::open(ctx)?;
-    let notes = session.notes();
+    let notes = session.annotations();
     let legend = Legend::new(&notes);
     let labels = Labels::of(&legend)?;
     let job = Job {

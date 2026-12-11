@@ -79,7 +79,7 @@ fn a_note_saves_reads_back_and_is_found_beside_its_verses() {
     let verse = margin
         .add(&at("Gen 1:2"), "Without form.", minute(1))
         .unwrap();
-    let span = margin
+    let verses = margin
         .add(&at("Gen 1:1-3"), "The first day.", minute(2))
         .unwrap();
     let chapter = margin.add(&at("Gen 1"), "Creation.", minute(3)).unwrap();
@@ -96,21 +96,21 @@ fn a_note_saves_reads_back_and_is_found_beside_its_verses() {
     };
     assert_eq!(
         ids(margin.in_chapter(gen(), 1).unwrap()),
-        [chapter.id.as_str(), span.id.as_str(), verse.id.as_str()].join(" ")
+        [chapter.id.as_str(), verses.id.as_str(), verse.id.as_str()].join(" ")
     );
     assert_eq!(
         ids(margin.covering(&at("Gen 1:3")).unwrap()),
-        [span.id.as_str()].join(" ")
+        [verses.id.as_str()].join(" ")
     );
     assert_eq!(
         ids(margin.covering(&at("Gen 1:2-2:1")).unwrap()),
-        [span.id.as_str(), verse.id.as_str()].join(" ")
+        [verses.id.as_str(), verse.id.as_str()].join(" ")
     );
     assert_eq!(
         ids(margin.all().unwrap()),
         [
             chapter.id.as_str(),
-            span.id.as_str(),
+            verses.id.as_str(),
             verse.id.as_str(),
             other.id.as_str()
         ]

@@ -10,7 +10,7 @@ use wb_core_next::{Error, Result};
 
 pub fn run(rest: &[String], json: bool, ctx: &Ctx) -> Result<String> {
     let session = Session::open(ctx)?;
-    let notes = session.notes();
+    let notes = session.annotations();
     let legend = Legend::new(&notes);
     let Some((sub, tail)) = rest.split_first() else {
         return rows(&legend, json);

@@ -29,7 +29,7 @@ pub fn run(rest: &[String], json: bool, ctx: &Ctx) -> Result<String> {
     } else {
         annotation_move::run(&session.folder, &session.bible, other.as_ref(), session.now)?
     };
-    let notes = session.notes();
+    let notes = session.annotations();
     let labels = Labels::of(&Legend::new(&notes))?;
     let value = MoveOut {
         rehearsal: rehearse,

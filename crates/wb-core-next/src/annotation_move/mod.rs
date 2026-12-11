@@ -15,6 +15,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 const OLD_GREY: &str = "#888888";
+const TRASH_STAMP_AND_DASH: usize = 16;
 const OLD_FOLDERS: [&str; 3] = ["marks", "highlights", "pencil"];
 
 #[derive(Debug, Clone, Default)]
@@ -309,7 +310,7 @@ fn old_trash(folder: &StudyFolder, bible: &Bible) -> Result<Vec<(String, SystemT
 fn is_old_annotation(name: &str) -> bool {
     name.ends_with(".json")
         && name
-            .get(16..)
+            .get(TRASH_STAMP_AND_DASH..)
             .is_some_and(|rest| rest.starts_with("m_") || rest.starts_with("h_"))
 }
 
