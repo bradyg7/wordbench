@@ -184,7 +184,8 @@ fn a_deleted_note_waits_in_the_trash_and_comes_back() {
         .unwrap();
     let trash = margin.delete(&note.id, minute(2)).unwrap();
     assert!(margin.all().unwrap().is_empty());
-    assert!(folder.read("margin/GEN/1.md").unwrap().is_none());
+    let left = file::read(&folder.read("margin/GEN/1.md").unwrap().unwrap());
+    assert!(left.notes.is_empty());
     assert_eq!(margin.put_back(&trash).unwrap(), note);
     assert_eq!(margin.all().unwrap(), std::slice::from_ref(&note));
     assert!(margin.put_back(&trash).is_err());

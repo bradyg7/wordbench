@@ -129,9 +129,6 @@ impl<'a> Margin<'a> {
         let (book, chapter) = (gone.beside.book, gone.beside.chapter);
         let mut file = self.chapter_file(book, chapter)?;
         file.notes.retain(|n| n.id != gone.id);
-        if file.notes.is_empty() && file.preface.is_empty() {
-            return self.folder.trash(&[&file::rel(book, chapter)], now);
-        }
         let rel = format!("{DELETED}/{}.md", gone.id);
         self.folder.save(&rel, &file::note_block(&gone))?;
         let trash = self.folder.trash(&[&rel], now)?;
