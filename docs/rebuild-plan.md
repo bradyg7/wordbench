@@ -14,6 +14,7 @@ person playing it in the app.
 These make the loop check itself, so nothing is reported done before it is.
 
 - [x] Write the new loop into `how-work-is-done.md` (2026-12-11).
+- [x] Make this the one plan: the turnaround is marked replaced, and AGENTS.md points here only (2026-12-11).
 - [ ] ▶ **Pre-commit check.** Before every commit: `npm run -s scan`, `npm run -s test:scan`, clippy and the tests of
       the crates that changed. The edit hook and the scans also cover `crates/wb-cli-next`.
 - [ ] **Depth, not lines.** `npm run -s depth` reports each module's public pieces and its borrowed internals (each
@@ -30,6 +31,8 @@ These make the loop check itself, so nothing is reported done before it is.
 - [ ] **Agents load wherever a session starts.** A SessionStart note in the parent folder
       `C:\Users\brady\github\wordbench-workspaces` says to work from `Main` or `Design`, so the repo's agents and hooks
       load (the earlier session ran from the parent folder, and none did).
+- [ ] **Sort the turnaround's leftovers.** Go through its Steps 2 to 4 once: tick what is done, move what is open
+      here or to the parking lot.
 - [ ] **Count from the real `main`.** `git fetch` before comparing a branch with `main`; a line in
       `docs/agents/commands.md`.
 
@@ -37,9 +40,12 @@ These make the loop check itself, so nothing is reported done before it is.
 
 The 30 commits on `feature/core-rebuild` become the first module through the new loop.
 
+- [x] A hashed backup of the real study folder: `Documents\study-backup-2026-12-11`, 177 files, each checked by
+      hash, with `hashes.sha256` inside (2026-12-11).
 - [ ] Shape: where the app's annotation commands call `wb-core-next`, the play card, and the person's questions. The
       first question: the app can only read the new annotation format after the move has run on the person's real
-      study folder, which happens once, designed, after a hashed backup, with their go-ahead.
+      study folder, and the installed app (old core) cannot read it after. So the move runs on the real folder in the
+      same step the wired app is installed, after a fresh hashed backup, with the person's go-ahead.
 - [ ] The open decisions from the review: the five named colors (the idea on
       [#101](https://github.com/bradyg7/wordbench/issues/101): any color from a picker, each with a light, dark and
       e-ink form), and the word "legend entry".
@@ -78,10 +84,10 @@ Each component designed and played first, then the same loop. The list is made w
 ## Decided at the regroup (2026-12-11)
 
 - **Playable at every step.** A module counts only once the app uses it and the person has played it.
-- **One plan, in this file.** No new issues for the plan itself; #147 keeps the record comments.
+- **One plan, in this file.** No new issues for the plan itself; #147 keeps the record comments. When all is finished, we'll organize our findings, and update the necessary github issues.
 - **Depth, not size.** A module is judged by how few pieces it offers for what it does, and by how little others
   reach into it; a fixed line count missed both.
-- **Memory efficiency is a goal**, so the app runs well on small devices and on a phone.
+- **Memory efficiency is a goal, included in Excellent Code Quality**, so the app runs well on small devices and on a phone.
 - **Outside guidance becomes checks, not reading.** Books and guides are not handed to agents to read. What they
   teach is turned into clippy lints and scans (no reading cost), or into a short rule the reviewer checks. The
   `codebase-design` skill already carries the idea of deep modules from *A Philosophy of Software Design*.

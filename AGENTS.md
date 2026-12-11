@@ -22,10 +22,9 @@ forward. When a change alters expected behavior, document the contract and verif
   (`docs/agents/issue-tracker.md`). Every feature's spec and tickets follow this (the person, 2026-12-08).
 - **Ideas** (the person, 2026-12-09): each goes to its feature's standing issue
   ([the list](https://github.com/bradyg7/wordbench/issues/127), [how](docs/agents/issue-tracker.md#features-one-standing-issue-each)).
-- **The turnaround** (2026-11-23): [docs/turnaround.md](docs/turnaround.md) is followed in order; bugs and findings off
-  the plan go to [its parking lot](docs/turnaround-parked.md).
-- **The rebuild** (2026-12-11): [docs/rebuild-plan.md](docs/rebuild-plan.md) is followed in order, one item at a time,
-  each played in the app before the next.
+- **The plan** (2026-12-11): [docs/rebuild-plan.md](docs/rebuild-plan.md) is the one plan, followed in order, one item
+  at a time, each played in the app before the next; bugs and findings off it go to
+  [the parking lot](docs/turnaround-parked.md). The turnaround it replaced is history.
 
 ## Rules that never change
 

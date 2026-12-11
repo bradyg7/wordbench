@@ -1,5 +1,9 @@
 # Turnaround: from between-the-extremes to a well-kept codebase
 
+> **Replaced, 2026-12-11 (the person).** [The rebuild plan](rebuild-plan.md) is the plan now; work from it, not from
+> this file. Its Step 5 (deep modules) became the rebuild. What is still open in Steps 2 to 4 is sorted once (rebuild
+> plan, part A) into the rebuild plan or [the parking lot](turnaround-parked.md). This file stays as history.
+
 Drafted 2026-11-23 from Matt Pocock's interview (NetworkChuck, "How to Actually Code with AI"). Revised the same day
 against what is actually in flight: `origin/main` at `v0.3.0` (`18150f4`), the four clones in
 `C:\Users\brady\github\wordbench-workspaces` (Main, Design, Build, Fix) and the 0.3.0 play-test.
