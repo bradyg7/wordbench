@@ -1,5 +1,3 @@
-// The agent learns of a broken rule the moment it edits, while the change is still in its mind, instead of at CI.
-// CI runs the same scans, so skipping this hook still cannot merge. A new scan in scripts/scan is added to SCANS here.
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { relative, resolve } from 'node:path';

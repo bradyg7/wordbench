@@ -1,10 +1,7 @@
-// GLOSSARY.md's header sets its format; this checks it so no builder has to remember it, and names the entry that
-// breaks it.
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 const FIELDS = ['Avoid', 'In code', 'From', 'See', 'Decided'];
-// A link to another site; this project's own issues and pages may be linked anywhere.
 const OUTSIDE = /\]\(https?:\/\/(?!github\.com\/bradyg7\/wordbench\b)/;
 const FIELD = /\*(Avoid|In code|From|See|Decided):\*/g;
 

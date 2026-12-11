@@ -1,6 +1,5 @@
 # Copies the person's study folder to a scratch folder for the app, tests and spikes to use.
 # The real folder is only read here; everything else works on the copy.
-# By default it copies the folder the installed app opens (its settings' study_dir), else Documents\wordbench-study-data.
 param(
     [string]$Source = "",
     [string]$Dest = "$env:TEMP\bible-workbench-rs\study-scratch"

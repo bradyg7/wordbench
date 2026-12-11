@@ -36,11 +36,15 @@ These make the loop check itself, so nothing is reported done before it is.
         paging through its results; zooming a reader in and out with all of that open (the stress test).
       - **Wobble.** A step fails when it uses more than 10% over its recorded number; 10% under asks for the
         record to be lowered.
+      - **The record only goes down** (the person, 2026-12-11). It is lowered whenever a run comes in under it. When
+        a module adds something new, its own new steps get their first numbers; an existing step's number goes up
+        only with the person's yes, named with that release, so growth stays slow and the app stays light.
       - **Where.** On the person's PC at each play step, on the scratch copy. The first run measures today's app (the
         old core): the baseline every wired module has to meet or beat.
-- [x] **Agents load wherever a session starts.** A SessionStart note in the parent folder
-      `C:\Users\brady\github\wordbench-workspaces` says to work from `Main` or `Design`, so the repo's agents and hooks
-      load (the earlier session ran from the parent folder, and none did).
+- [x] **Agents load wherever a session starts.** A `CLAUDE.md` in the parent folder
+      `C:\Users\brady\github\wordbench-workspaces` says to work from `Main` or `Design`; a session started there does
+      no code work and is told to move. It is a note, not a hook, and the parent folder is not a repository of ours:
+      its `.git` is left over from an old tool, so nothing there is committed.
 - [x] **Sort the turnaround's leftovers** (2026-12-11). Step 2's nine guardrail tickets and Step 3's four are on
       `main`; Step 4's limit of one is decided (#60), and its build order is this plan's; Step 5 became this plan.
       What was still open went to:
