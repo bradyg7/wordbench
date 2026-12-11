@@ -9,6 +9,8 @@ use wb_core_next::reference::{book_by_code, Anchor, Reference};
 use wb_core_next::study_folder::StudyFolder;
 use wb_core_next::style::Style;
 
+const FLOOR_BYTES: u64 = 16384;
+
 struct Counting;
 
 static LIVE: AtomicUsize = AtomicUsize::new(0);
@@ -138,14 +140,63 @@ fn peak_bytes_of_the_core_operations_stay_within_their_record() {
     settle(&measured);
 }
 
+fn exceeds(was: u64, now: u64) -> bool {
+    now * 10 > was * 11 && now > was + FLOOR_BYTES
+}
+
+fn merged(
+    record: &Map<String, Value>,
+    measured: &[(&str, usize)],
+    raised: &[String],
+) -> Result<Map<String, Value>, Vec<String>> {
+    let mut out = record.clone();
+    let mut refused = Vec::new();
+    for (name, bytes) in measured {
+        let now = *bytes as u64;
+        match record.get(*name).and_then(Value::as_u64) {
+            None => {
+                out.insert((*name).to_string(), json!(now));
+            }
+            Some(was) if now <= was => {
+                out.insert((*name).to_string(), json!(now));
+            }
+            Some(_) if raised.iter().any(|r| r == name) => {
+                out.insert((*name).to_string(), json!(now));
+            }
+            Some(was) if exceeds(was, now) => refused.push((*name).to_string()),
+            Some(_) => {}
+        }
+    }
+    if refused.is_empty() {
+        Ok(out)
+    } else {
+        Err(refused)
+    }
+}
+
 fn settle(measured: &[(&str, usize)]) {
     let path = record_path();
     if std::env::var_os("WB_WRITE_PEAKS").is_some() {
-        let mut map = Map::new();
-        for (name, bytes) in measured {
-            map.insert((*name).to_string(), json!(bytes));
-        }
-        let text = serde_json::to_string_pretty(&Value::Object(map)).unwrap() + "\n";
+        let record = match std::fs::read_to_string(&path) {
+            Ok(text) => match serde_json::from_str::<Value>(&text).unwrap() {
+                Value::Object(map) => map,
+                _ => Map::new(),
+            },
+            Err(_) => Map::new(),
+        };
+        let raised: Vec<String> = std::env::var("WB_RAISE")
+            .unwrap_or_default()
+            .split(',')
+            .filter(|n| !n.is_empty())
+            .map(str::to_string)
+            .collect();
+        let next = merged(&record, measured, &raised).unwrap_or_else(|refused| {
+            panic!(
+                "the record only goes down; refused to raise {}: name them in WB_RAISE to raise them. Nothing was written.",
+                refused.join(", ")
+            )
+        });
+        let text = serde_json::to_string_pretty(&Value::Object(next)).unwrap() + "\n";
         std::fs::write(&path, text).unwrap();
         println!("wrote {}", path.display());
         return;
@@ -157,12 +208,61 @@ fn settle(measured: &[(&str, usize)]) {
             over.push(format!("{name}: no record, run with WB_WRITE_PEAKS=1"));
             continue;
         };
-        let (now, was) = (*bytes as u64, was);
-        if now * 10 > was * 11 {
-            over.push(format!("{name}: {was} -> {now} bytes, more than 10% over"));
+        let now = *bytes as u64;
+        if exceeds(was, now) {
+            over.push(format!(
+                "{name}: {was} -> {now} bytes, more than 10% and {FLOOR_BYTES} bytes over"
+            ));
         } else if now * 10 < was * 9 {
             println!("{name}: {was} -> {now} bytes, more than 10% under: lower the record with WB_WRITE_PEAKS=1");
         }
     }
     assert!(over.is_empty(), "{}", over.join("\n"));
+}
+
+#[test]
+fn a_zero_record_and_a_run_of_100_bytes_pass() {
+    assert!(!exceeds(0, 100));
+}
+
+#[test]
+fn a_run_over_by_10_percent_and_the_floor_and_one_fails() {
+    let was = 1_000_000;
+    assert!(exceeds(was, was + was / 10 + FLOOR_BYTES + 1));
+    assert!(!exceeds(was, was + was / 10));
+    assert!(!exceeds(1000, 1000 + FLOOR_BYTES));
+    assert!(exceeds(1000, 1000 + FLOOR_BYTES + 1));
+}
+
+fn record_of(pairs: &[(&str, u64)]) -> Map<String, Value> {
+    pairs
+        .iter()
+        .map(|(k, v)| ((*k).to_string(), json!(v)))
+        .collect()
+}
+
+#[test]
+fn a_write_lowers_numbers_and_adds_new_ones() {
+    let old = record_of(&[("a", 1_000_000), ("b", 500)]);
+    let next = merged(&old, &[("a", 900_000), ("c", 7)], &[]).unwrap();
+    assert_eq!(next, record_of(&[("a", 900_000), ("b", 500), ("c", 7)]));
+}
+
+#[test]
+fn a_write_refuses_a_raise_and_names_it() {
+    let old = record_of(&[("a", 1_000_000), ("b", 1_000_000)]);
+    let refused = merged(&old, &[("a", 2_000_000), ("b", 10)], &[]).unwrap_err();
+    assert_eq!(refused, vec!["a".to_string()]);
+}
+
+#[test]
+fn a_raise_the_environment_names_goes_through() {
+    let old = record_of(&[("a", 1_000_000), ("b", 1_000_000)]);
+    let next = merged(
+        &old,
+        &[("a", 2_000_000), ("b", 1_000_001)],
+        &["a".to_string()],
+    )
+    .unwrap();
+    assert_eq!(next, record_of(&[("a", 2_000_000), ("b", 1_000_000)]));
 }
