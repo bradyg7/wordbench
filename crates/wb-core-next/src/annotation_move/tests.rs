@@ -286,3 +286,27 @@ fn try_the_move_on_scratch_copies() {
         }
     }
 }
+
+#[test]
+fn an_unknown_key_at_the_top_of_an_old_file_stops_the_move_and_names_the_file() {
+    let Some(bible) = bible() else { return };
+    for (rel, text) in [
+        (
+            "marks/GEN.json",
+            r#"{"marks":[],"notes":[{"id":"n_1","text":"kept nowhere"}]}"#,
+        ),
+        ("highlights/EXO.json", r#"{"highlights":[],"colors":{}}"#),
+        ("pencil/EXO.json", r#"{"pencil":[],"colors":{}}"#),
+    ] {
+        let scratch = Scratch::new();
+        let folder = scratch.folder();
+        old_files(&folder, &bible);
+        scratch.put(rel, text);
+        let before = snapshot(&scratch.0);
+        let stopped = run(&folder, &bible, None, minute(1)).unwrap_err();
+        assert!(stopped.message().contains(rel), "{stopped}");
+        assert!(stopped.message().contains("unknown field"), "{stopped}");
+        assert_eq!(snapshot(&scratch.0), before);
+        assert_eq!(scratch.beside(), ["study"]);
+    }
+}

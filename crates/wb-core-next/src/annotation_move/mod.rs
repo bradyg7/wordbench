@@ -174,6 +174,7 @@ impl Old {
 }
 
 #[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
 struct OldFile {
     #[serde(default)]
     marks: Vec<Old>,
