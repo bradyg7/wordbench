@@ -1303,3 +1303,13 @@ fn the_map_lists_styles_in_legend_order_not_alphabetical_order() {
         "underline:blue:2"
     );
 }
+
+#[test]
+fn the_map_total_counts_an_annotation_once_in_every_chapter_it_runs_over() {
+    let Some(s) = studio() else { return };
+    s.line("annotation add Gen 1:31-2:2 --style highlight:pink");
+    let map: Value = serde_json::from_str(&s.say(&["annotation", "map", "--json"])).unwrap();
+    assert_eq!(map["total"], 2);
+    assert_eq!(map["chapters_with"], 2);
+    assert_eq!(map["styles"][0]["count"], 2);
+}
