@@ -3,6 +3,7 @@ cd "$(git rev-parse --show-toplevel)" || exit 1
 
 npm run -s scan || exit 1
 npm run -s test:scan || exit 1
+node scripts/scan/new-comments.mjs || exit 1
 
 crates=$(git diff --cached --name-only | sed -n 's#^crates/\([^/]*\)/.*#\1#p' | sort -u)
 for crate in $crates; do

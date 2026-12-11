@@ -14,9 +14,11 @@ public surface, no `any`). A rule is added or changed with the person's go-ahead
 - **Formatted by the formatter.** *Check: `cargo fmt --check` (ticket 3, after one commit that only reformats).*
 - **No comments in the rebuilt core** (`crates/wb-core-next` and its scans, tests included): no `//`, `/* */`, `///` or
   `//!`. Whether a comment says why or what is a judgment no scan can make, and a comment goes stale when an idea
-  changes. The reasons go into names, tests and error messages, and the rest into the commit. Code not yet rebuilt
-  keeps its comments until it is; a new one there says why, never what. *Check: the `core-no-comments` scan in
-  `npm run scan`.*
+  changes. The reasons go into names, tests and error messages, and the rest into the commit. **No new comments
+  anywhere else either** (the person, 2026-12-11): in every code file (Rust, JavaScript, TypeScript, CSS, PowerShell,
+  shell), a line that is added or rewritten holds no comment. Old comments on untouched lines stay until their code is
+  rewritten. *Check: the `core-no-comments` scan in `npm run scan`; the `new-comments` scan
+  (`scripts/scan/new-comments.mjs`) right after each edit and at each commit.*
 - **No TODO, FIXME or XXX in merged code.** An open thought goes to [the parking lot](docs/turnaround-parked.md).
   *Check: grep in the quick checks.*
 - **A checker is switched off only with a reason, written where it is switched off.** In Rust, `#[expect(lint, reason =
