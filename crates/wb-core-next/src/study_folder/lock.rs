@@ -5,7 +5,7 @@ use std::time::{Duration, Instant};
 
 pub(super) const WAIT: Duration = Duration::from_secs(3);
 
-const LOCK_FILE: &str = ".trash/.wb-writer.lock";
+pub(super) const LOCK_FILE: &str = ".trash/.wb-writer.lock";
 
 pub(super) struct Writer {
     _file: File,

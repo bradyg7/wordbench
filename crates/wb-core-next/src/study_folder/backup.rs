@@ -1,0 +1,179 @@
+use super::{clock, lock, StudyFolder, IN_PROGRESS};
+use crate::{Error, Result};
+use sha2::{Digest, Sha256};
+use std::fs;
+use std::io;
+use std::path::{Path, PathBuf};
+use std::time::SystemTime;
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Backup {
+    folder: PathBuf,
+    files: usize,
+}
+
+impl Backup {
+    pub fn folder(&self) -> &Path {
+        &self.folder
+    }
+
+    pub fn files(&self) -> usize {
+        self.files
+    }
+}
+
+pub struct ScratchCopy {
+    folder: StudyFolder,
+    base: PathBuf,
+}
+
+impl ScratchCopy {
+    pub fn folder(&self) -> &StudyFolder {
+        &self.folder
+    }
+}
+
+impl Drop for ScratchCopy {
+    fn drop(&mut self) {
+        let _ = fs::remove_dir_all(&self.base);
+    }
+}
+
+impl StudyFolder {
+    pub fn backup(&self, now: SystemTime) -> Result<Backup> {
+        self.backup_with(now, &copy_file)
+    }
+
+    pub(super) fn backup_with(&self, now: SystemTime, copier: &Copier) -> Result<Backup> {
+        let parent = self.root.parent().ok_or_else(|| {
+            Error::new("The study folder has no folder beside it to keep a backup in, so nothing was backed up.")
+        })?;
+        let day = clock::stamp(now);
+        let day = &day[..10];
+        let mut n = 1;
+        loop {
+            let name = match n {
+                1 => format!("study-backup-{day}"),
+                _ => format!("study-backup-{day}-{n}"),
+            };
+            let folder = parent.join(name);
+            match fs::create_dir(&folder) {
+                Ok(()) => {
+                    return match copy_whole(&self.root, &folder, copier) {
+                        Ok(files) => Ok(Backup { folder, files }),
+                        Err(e) => {
+                            let _ = fs::remove_dir_all(&folder);
+                            Err(e)
+                        }
+                    };
+                }
+                Err(e) if e.kind() == io::ErrorKind::AlreadyExists => n += 1,
+                Err(e) => return Err(not_backed_up(&e)),
+            }
+        }
+    }
+
+    pub fn scratch_copy(&self) -> Result<ScratchCopy> {
+        self.scratch_copy_with(&copy_file)
+    }
+
+    pub(super) fn scratch_copy_with(&self, copier: &Copier) -> Result<ScratchCopy> {
+        let base = std::env::temp_dir()
+            .join("wb-core-next-rehearsals")
+            .join(clock::new_id("copy"));
+        let root = base.join("study");
+        let made = fs::create_dir_all(&root)
+            .map_err(|e| not_backed_up(&e))
+            .and_then(|()| copy_whole(&self.root, &root, copier))
+            .and_then(|_| StudyFolder::open(&root));
+        match made {
+            Ok(folder) => Ok(ScratchCopy { folder, base }),
+            Err(e) => {
+                let _ = fs::remove_dir_all(&base);
+                Err(e)
+            }
+        }
+    }
+}
+
+fn not_backed_up(e: &io::Error) -> Error {
+    Error::new(format!(
+        "The study folder could not be copied ({e}), so nothing was moved."
+    ))
+}
+
+pub(super) type Copier = dyn Fn(&Path, &Path) -> io::Result<u64>;
+
+pub(super) fn copy_whole(from: &Path, to: &Path, copier: &Copier) -> Result<usize> {
+    let mut rels = vec![];
+    list_all(from, "", &mut rels).map_err(|e| not_backed_up(&e))?;
+    let mut hashes = vec![];
+    for rel in &rels {
+        hashes.push((
+            rel.clone(),
+            hash_of(&from.join(rel)).map_err(|e| unreadable(rel, &e))?,
+        ));
+    }
+    for rel in &rels {
+        let target = to.join(rel);
+        if let Some(dir) = target.parent() {
+            fs::create_dir_all(dir).map_err(|e| not_backed_up(&e))?;
+        }
+        copier(&from.join(rel), &target).map_err(|e| not_backed_up(&e))?;
+    }
+    verify(to, &hashes)?;
+    Ok(hashes.len())
+}
+
+pub(super) fn verify(to: &Path, hashes: &[(String, String)]) -> Result<()> {
+    for (rel, hash) in hashes {
+        let same = hash_of(&to.join(rel)).is_ok_and(|copied| &copied == hash);
+        if !same {
+            return Err(Error::new(format!(
+                "The copy of {rel} does not match the original, so the move did not go on."
+            )));
+        }
+    }
+    Ok(())
+}
+
+fn unreadable(rel: &str, e: &io::Error) -> Error {
+    Error::new(format!(
+        "{rel} could not be read to copy it ({e}), so nothing was moved."
+    ))
+}
+
+pub(super) fn hash_of(file: &Path) -> io::Result<String> {
+    let bytes = fs::read(file)?;
+    Ok(Sha256::digest(bytes)
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect())
+}
+
+fn list_all(dir: &Path, rel: &str, out: &mut Vec<String>) -> io::Result<()> {
+    let mut entries: Vec<_> = fs::read_dir(dir)?.collect::<io::Result<_>>()?;
+    entries.sort_by_key(|e| e.file_name());
+    for entry in entries {
+        let name = entry.file_name().to_string_lossy().into_owned();
+        let child = if rel.is_empty() {
+            name.clone()
+        } else {
+            format!("{rel}/{name}")
+        };
+        let kind = entry.file_type()?;
+        if kind.is_symlink() || name.ends_with(IN_PROGRESS) || child == lock::LOCK_FILE {
+            continue;
+        }
+        if kind.is_dir() {
+            list_all(&entry.path(), &child, out)?;
+        } else {
+            out.push(child);
+        }
+    }
+    Ok(())
+}
+
+pub(super) fn copy_file(from: &Path, to: &Path) -> io::Result<u64> {
+    fs::copy(from, to)
+}

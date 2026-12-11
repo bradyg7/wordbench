@@ -1,3 +1,4 @@
+mod backup;
 mod clock;
 mod guard;
 mod lock;
@@ -7,6 +8,7 @@ mod trash;
 #[cfg(test)]
 pub(crate) mod tests;
 
+pub use backup::{Backup, ScratchCopy};
 pub use clock::{new_id, stamp};
 pub use trash::{Trashed, TRASH_DAYS};
 
