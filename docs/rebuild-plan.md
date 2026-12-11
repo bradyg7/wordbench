@@ -22,8 +22,9 @@ These make the loop check itself, so nothing is reported done before it is.
       limit is retired.
 - [x] **Tests use the public surface only.** A scan fails when a test imports anything private from its module.
 - [x] **Wired, or it is not done.** A scan fails when a rebuilt module has no caller from the app or `wb`.
-- [x] **Stricter clippy.** Turn on the clippy lints that catch shallow or wasteful code (the `pedantic` group, chosen
-      lint by lint with the person, plus memory lints such as `large_enum_variant` and `needless_collect`).
+- [x] **Stricter clippy.** 21 lints that catch wasted memory and real bugs (needless copies, slow string building,
+      casts that cut a number off), on the two rebuilt crates only; style-only lints left off, and
+      `missing_errors_doc` too, since it would force comments (2026-12-11).
 - [ ] ▶ **Memory measured.** Shape it first with the person, then build it. Scenarios: a long chapter with many
       annotations; several Strong's entries open in tabs; a concordance search and paging through its results. For
       each: the peak memory of the app's own process and of its window (the webview) apart, and inside the core, which
@@ -31,8 +32,16 @@ These make the loop check itself, so nothing is reported done before it is.
 - [x] **Agents load wherever a session starts.** A SessionStart note in the parent folder
       `C:\Users\brady\github\wordbench-workspaces` says to work from `Main` or `Design`, so the repo's agents and hooks
       load (the earlier session ran from the parent folder, and none did).
-- [ ] **Sort the turnaround's leftovers.** Go through its Steps 2 to 4 once: tick what is done, move what is open
-      here or to the parking lot.
+- [x] **Sort the turnaround's leftovers** (2026-12-11). Step 2's nine guardrail tickets and Step 3's four are on
+      `main`; Step 4's limit of one is decided (#60), and its build order is this plan's; Step 5 became this plan.
+      What was still open went to:
+      - here, B: the first release through the release gate (0.3.2's release run was cancelled, so no release has
+        passed the gate yet);
+      - here, after D: README's "Where things are" (Step 3, ticket D, never written; the layout changes as `wb-core`
+        goes);
+      - here, F: open the parking lot (Step 6);
+      - the parking lot, already there: typescript-eslint for TypeScript 7, the nine near-miss verses, the flakes,
+        and the bug-fix pause, which still holds.
 - [x] **Count from the real `main`.** `git fetch` before comparing a branch with `main`; a line in
       `docs/agents/commands.md`.
 
@@ -50,6 +59,8 @@ The 30 commits on `feature/core-rebuild` become the first module through the new
       [#101](https://github.com/bradyg7/wordbench/issues/101): any color from a picker, each with a light, dark and
       e-ink form), and the word "legend entry".
 - [ ] Build, checks, review, play, retro, record and merge.
+- [ ] Release it through the release gate (`release.yml`'s `gate` and `smoke` jobs), the first release to pass it,
+      and install it with the move, as the shape question above says.
 
 ## C. Wire the modules already rebuilt
 
@@ -59,6 +70,10 @@ One at a time, each played before the next: `reference`, `bible`, `study_folder`
 - [ ] `bible`
 - [ ] `study_folder`
 - [ ] `margin_note`
+
+Wiring a module also takes its tests off the test-surface scan's allowed list (`scripts/scan/core-test-surface.mjs`, `ALLOWED`),
+by testing through the public surface: `study_folder` has five there (`backup_with`, `scratch_copy_with`, `lock`,
+`guard`, `clock`), `bible` two (`book_rows`, `check_books`), `margin_note` one (`file`).
 
 ## D. Rebuild the remaining modules
 
@@ -74,12 +89,32 @@ In the order of [#147](https://github.com/bradyg7/wordbench/issues/147), each wi
 - [ ] `command`
 - [ ] the `wb-app` crate (updates, setup, the installed app)
 - [ ] The old `wb-core` is gone: nothing calls it.
+- [ ] README's "Where things are": a diagram of the top-level folders and one line per folder (Step 3, ticket D).
 
 ## E. Rebuild the window's components
 
 Each component designed and played first, then the same loop. The list is made with the person when D is done.
 
 - [ ] Make the component list.
+
+## F. Open the parking lot
+
+The turnaround's Step 6: go through [the parking lot](turnaround-parked.md) with the person, line by line, each through
+the loop or closed.
+
+- [ ] The parking lot, line by line.
+
+## Found along the way
+
+What the loop's own checks turned up, kept here so it is not lost. Each line is dated.
+
+- 2026-12-11: the test-surface scan cannot see private fields reached in a test, private methods with a common name
+  (`len`, `get`, `new`), `use … as` aliases or macros; the reviewer checks these by eye.
+- 2026-12-11: the borrowed-internals count matches methods by name, so it can count one too many
+  (`annotation_move`'s 10 is really 9); an over-count only makes the ratchet stricter.
+- 2026-12-11: an old annotation file named `.JSON` in capitals now counts as `.json` (`annotation_move`, Trash);
+  the app never writes capitals.
+- 2026-12-11: the pre-commit check has not yet been seen failing on a test alone, or on a commit to the old `wb-core`.
 
 ## Decided at the regroup (2026-12-11)
 
