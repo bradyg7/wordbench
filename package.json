@@ -16,7 +16,7 @@
     "test:flakes": "node --test scripts/flake-summary.test.mjs",
     "test:proven-by": "node --test scripts/proven-by.test.mjs",
     "test:no-import-listeners": "node --test scripts/no-import-listeners.test.mjs",
-    "test:hooks": "node --test scripts/hooks/*.test.mjs",
+    "test:hooks": "node --test scripts/hooks/*.test.mjs scripts/git-hooks/*.test.mjs",
     "scan": "node scripts/scan/glossary-format.mjs && node scripts/scan/core.mjs && node scripts/scan/plan-ticks.mjs",
     "test:scan": "node --test scripts/scan/*.test.mjs",
     "depth": "node scripts/scan/core.mjs --depth",
