@@ -2,6 +2,7 @@ use super::{clock, lock, path, sync_dir, StudyFolder};
 use crate::{Error, Result};
 use serde::{Deserialize, Serialize};
 use std::fs;
+use std::path::Path;
 use std::time::SystemTime;
 
 pub const TRASH_DAYS: u64 = 30;
@@ -252,5 +253,8 @@ fn old_kind_erased(name: &str) -> bool {
             || stem.starts_with("q_")
             || stem.starts_with("m_")
             || clock::is_day(stem)
-    }) || (rest.ends_with(".json") && (rest.starts_with("m_") || rest.starts_with("h_")))
+    }) || (Path::new(rest)
+        .extension()
+        .is_some_and(|ext| ext.eq_ignore_ascii_case("json"))
+        && (rest.starts_with("m_") || rest.starts_with("h_")))
 }

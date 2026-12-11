@@ -289,7 +289,7 @@ impl<'a> Legend<'a> {
                 )))
             }
         };
-        list.into_iter().map(from_stored).collect()
+        list.iter().map(from_stored).collect()
     }
 
     fn save(&self, entries: &[Entry]) -> Result<()> {
@@ -392,7 +392,7 @@ fn stored(e: &Entry) -> Stored {
     }
 }
 
-fn from_stored(s: Stored) -> Result<Entry> {
+fn from_stored(s: &Stored) -> Result<Entry> {
     let style = Style::from_stored(&s.style)
         .map_err(|e| Error::new(format!("A legend entry cannot be read: {e}")))?;
     let key = s.key.as_deref().map(check_key).transpose()?;

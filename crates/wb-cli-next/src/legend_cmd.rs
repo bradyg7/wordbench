@@ -4,7 +4,8 @@ use crate::json::{
 };
 use crate::show::{annotation_row, count, style_text, table, widths, Labels};
 use crate::{output, Ctx, Session};
-use wb_core_next::legend::{Change, Legend, Recolor, Row};
+use std::fmt::Write;
+use wb_core_next::legend::{Change, Entry, Legend, Recolor, Row};
 use wb_core_next::style::Style;
 use wb_core_next::{Error, Result};
 
@@ -20,8 +21,8 @@ pub fn run(rest: &[String], json: bool, ctx: &Ctx) -> Result<String> {
         "add" => add(&legend, &mut args, json),
         "change" => change(&legend, &mut args, &session, json),
         "move" => move_to(&legend, &mut args, json),
-        "remove" => remove(&legend, &mut args, json),
-        "uses" => uses(&legend, &mut args, json),
+        "remove" => remove(&legend, &args, json),
+        "uses" => uses(&legend, &args, json),
         other => Err(Error::new(format!(
             "There is no legend command “{other}”. Run wb-next help to see them."
         ))),
@@ -139,7 +140,7 @@ fn change(legend: &Legend, args: &mut Args, session: &Session, json: bool) -> Re
         details.extend(entry.key().map(str::to_string));
         let mut text = format!("Changed {}: {}.", entry.label(), details.join(", "));
         if restyled > 0 {
-            text.push_str(&format!(" {} recolored.", amount(restyled)));
+            let _ = write!(text, " {} recolored.", amount(restyled));
         }
         text
     })
@@ -165,13 +166,13 @@ fn move_to(legend: &Legend, args: &mut Args, json: bool) -> Result<String> {
         let label = position
             .checked_sub(1)
             .and_then(|i| entries.get(i))
-            .map(|e| e.label())
+            .map(Entry::label)
             .unwrap_or_default();
         format!("Moved {label} to position {position}.")
     })
 }
 
-fn remove(legend: &Legend, args: &mut Args, json: bool) -> Result<String> {
+fn remove(legend: &Legend, args: &Args, json: bool) -> Result<String> {
     let target = args.typed();
     args.finish()?;
     let (entry, kept) = legend.remove(&target)?;
@@ -195,7 +196,7 @@ fn remove(legend: &Legend, args: &mut Args, json: bool) -> Result<String> {
     })
 }
 
-fn uses(legend: &Legend, args: &mut Args, json: bool) -> Result<String> {
+fn uses(legend: &Legend, args: &Args, json: bool) -> Result<String> {
     let target = args.typed();
     args.finish()?;
     let found = legend.uses(&target)?;

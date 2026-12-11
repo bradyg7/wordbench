@@ -1,6 +1,7 @@
 use super::{clock, lock, Day, StudyFolder, IN_PROGRESS};
 use crate::{Error, Result};
 use sha2::{Digest, Sha256};
+use std::fmt::Write;
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
@@ -141,10 +142,10 @@ fn verify(to: &Path, hashes: &[(String, String)]) -> Result<()> {
 fn write_hashes(folder: &Path, hashes: &[(String, String)]) -> Result<usize> {
     let mut sorted: Vec<&(String, String)> = hashes.iter().collect();
     sorted.sort_by(|a, b| a.0.cmp(&b.0));
-    let list: String = sorted
-        .iter()
-        .map(|(rel, hash)| format!("{hash}  {rel}\n"))
-        .collect();
+    let mut list = String::new();
+    for (rel, hash) in sorted {
+        let _ = writeln!(list, "{hash}  {rel}");
+    }
     fs::write(folder.join(HASH_LIST), list).map_err(|e| not_backed_up(&e))?;
     Ok(hashes.len())
 }
@@ -155,15 +156,20 @@ fn unreadable(rel: &str, e: &io::Error) -> Error {
 
 fn hash_of(file: &Path) -> io::Result<String> {
     let bytes = fs::read(file)?;
-    Ok(Sha256::digest(bytes)
-        .iter()
-        .map(|b| format!("{b:02x}"))
-        .collect())
+    Ok(hex(&Sha256::digest(bytes)))
+}
+
+fn hex(bytes: &[u8]) -> String {
+    let mut out = String::with_capacity(bytes.len() * 2);
+    for b in bytes {
+        let _ = write!(out, "{b:02x}");
+    }
+    out
 }
 
 fn list_all(dir: &Path, rel: &str, out: &mut Vec<String>) -> io::Result<()> {
     let mut entries: Vec<_> = fs::read_dir(dir)?.collect::<io::Result<_>>()?;
-    entries.sort_by_key(|e| e.file_name());
+    entries.sort_by_key(fs::DirEntry::file_name);
     for entry in entries {
         let name = entry.file_name().to_string_lossy().into_owned();
         let child = if rel.is_empty() {

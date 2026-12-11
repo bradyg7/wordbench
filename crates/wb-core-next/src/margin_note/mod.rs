@@ -107,7 +107,7 @@ impl<'a> Margin<'a> {
     pub fn rewrite(&self, id: &str, text: &str, now: SystemTime) -> Result<MarginNote> {
         let text = checked(text)?;
         self.change(id, |n| {
-            n.text = text.clone();
+            n.text.clone_from(&text);
             n.changed = Some(stamp(now));
         })
     }

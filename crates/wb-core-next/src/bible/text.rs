@@ -54,11 +54,12 @@ pub struct Verse {
 
 impl Verse {
     pub fn text(&self) -> String {
-        let joined: String = self
-            .words
-            .iter()
-            .map(|w| format!("{}{}{}", w.lead, w.text, w.trail))
-            .collect();
+        let mut joined = String::new();
+        for w in &self.words {
+            joined.push_str(&w.lead);
+            joined.push_str(&w.text);
+            joined.push_str(&w.trail);
+        }
         joined.trim().to_string()
     }
 }

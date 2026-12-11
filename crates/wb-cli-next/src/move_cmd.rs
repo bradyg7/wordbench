@@ -2,6 +2,7 @@ use crate::args::Args;
 use crate::json::{AnnotationJson, BackupJson, MoveOut};
 use crate::show::{anchor_text, count, table, thousands, Labels};
 use crate::{output, Ctx, Session};
+use std::fmt::Write;
 use std::path::Path;
 use wb_core_next::annotation_move::{self, Report};
 use wb_core_next::legend::Legend;
@@ -55,14 +56,15 @@ fn rehearsed(r: &Report, with_other: bool) -> String {
         vec!["Rehearsed on a scratch copy. Nothing in your study folder changed.".to_string()];
     let mut would = format!("Would move {} from here", thousands(r.moved()));
     if with_other {
-        would.push_str(&format!(
+        let _ = write!(
+            would,
             " and {} from the other folder",
             thousands(r.merged())
-        ));
+        );
     }
-    would.push_str(&format!(", across {}", books(r)));
+    let _ = write!(would, ", across {}", books(r));
     if r.already_there() > 0 {
-        would.push_str(&format!("; {} already there", thousands(r.already_there())));
+        let _ = write!(would, "; {} already there", thousands(r.already_there()));
     }
     lines.push(format!("{would}."));
     lines.extend(changed_lines(r));

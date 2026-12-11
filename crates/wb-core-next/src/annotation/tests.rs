@@ -39,10 +39,13 @@ pub(crate) fn words(
     to: u32,
 ) -> String {
     let book = book_by_code(code).unwrap();
-    let joined: String = (from..=to)
-        .map(|i| bible.word(book, chapter, verse, i).unwrap())
-        .map(|w| format!("{}{}{}", w.lead, w.text, w.trail))
-        .collect();
+    let mut joined = String::new();
+    for i in from..=to {
+        let w = bible.word(book, chapter, verse, i).unwrap();
+        joined.push_str(&w.lead);
+        joined.push_str(&w.text);
+        joined.push_str(&w.trail);
+    }
     joined.trim().to_string()
 }
 

@@ -17,7 +17,7 @@ fn references_match_the_saved_cases() {
                     "{typed:?} should fail with {}",
                     c["error"]
                 );
-                let n = |k: &str| c[k].as_u64().unwrap() as u32;
+                let n = |k: &str| u32::try_from(c[k].as_u64().unwrap()).unwrap();
                 let verse = |v: u32| Some(v).filter(|v| *v != 0);
                 assert_eq!(p.book.name, c["book"].as_str().unwrap(), "{typed:?}");
                 assert_eq!(

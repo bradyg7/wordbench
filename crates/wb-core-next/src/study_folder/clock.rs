@@ -6,9 +6,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 pub(super) const DAY: u64 = 24 * 60 * 60;
 
 pub(super) fn secs(at: SystemTime) -> u64 {
-    at.duration_since(UNIX_EPOCH)
-        .map(|d| d.as_secs())
-        .unwrap_or(0)
+    at.duration_since(UNIX_EPOCH).map_or(0, |d| d.as_secs())
 }
 
 pub fn new_id(prefix: &str) -> String {
@@ -18,8 +16,7 @@ pub fn new_id(prefix: &str) -> String {
     random.write_u128(
         SystemTime::now()
             .duration_since(UNIX_EPOCH)
-            .map(|d| d.as_nanos())
-            .unwrap_or(0),
+            .map_or(0, |d| d.as_nanos()),
     );
     random.write_u32(std::process::id());
     random.write_u64(n);
@@ -33,7 +30,7 @@ pub fn new_id(prefix: &str) -> String {
 
 pub fn stamp(at: SystemTime) -> String {
     let secs = secs(at);
-    let (y, m, d) = civil((secs / DAY) as i64);
+    let (y, m, d) = civil(day_number(secs));
     let s = secs % DAY;
     format!(
         "{y:04}-{m:02}-{d:02}T{:02}:{:02}:{:02}Z",
@@ -44,7 +41,7 @@ pub fn stamp(at: SystemTime) -> String {
 }
 
 fn compact(secs: u64) -> String {
-    let (y, m, d) = civil((secs / DAY) as i64);
+    let (y, m, d) = civil(day_number(secs));
     let s = secs % DAY;
     format!(
         "{y:04}{m:02}{d:02}{:02}{:02}{:02}",
@@ -93,6 +90,14 @@ fn days_of(y: i64, m: u32, d: u32) -> i64 {
     era * 146_097 + yoe * 365 + yoe / 4 - yoe / 100 + doy - 719_468
 }
 
+fn day_number(secs: u64) -> i64 {
+    i64::try_from(secs / DAY).unwrap_or(0)
+}
+
+fn small(n: i64) -> u32 {
+    u32::try_from(n).unwrap_or(0)
+}
+
 fn civil(days: i64) -> (i64, u32, u32) {
     let z = days + 719_468;
     let era = z.div_euclid(146_097);
@@ -100,7 +105,7 @@ fn civil(days: i64) -> (i64, u32, u32) {
     let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
     let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
     let mp = (5 * doy + 2) / 153;
-    let d = (doy - (153 * mp + 2) / 5 + 1) as u32;
-    let m = if mp < 10 { mp + 3 } else { mp - 9 } as u32;
+    let d = small(doy - (153 * mp + 2) / 5 + 1);
+    let m = small(if mp < 10 { mp + 3 } else { mp - 9 });
     (yoe + era * 400 + i64::from(m <= 2), m, d)
 }

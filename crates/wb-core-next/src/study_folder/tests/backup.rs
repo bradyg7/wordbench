@@ -1,14 +1,16 @@
 use super::scratch::{snapshot, Scratch};
 use super::*;
 use sha2::{Digest, Sha256};
+use std::fmt::Write;
 
 const HASHES: &str = "hashes.sha256";
 
 fn sha256(bytes: &[u8]) -> String {
-    Sha256::digest(bytes)
-        .iter()
-        .map(|b| format!("{b:02x}"))
-        .collect()
+    let mut out = String::new();
+    for b in Sha256::digest(bytes) {
+        let _ = write!(out, "{b:02x}");
+    }
+    out
 }
 
 fn without_hashes(

@@ -1,5 +1,6 @@
 use super::{Beside, MarginNote};
 use crate::reference::Book;
+use std::fmt::Write;
 
 pub(super) const MARKER: &str = "<!-- margin ";
 
@@ -102,13 +103,13 @@ pub(super) fn note_block(note: &MarginNote) -> String {
         note.created
     );
     if let Some(changed) = &note.changed {
-        line += &format!(" changed={changed}");
+        let _ = write!(line, " changed={changed}");
     }
     if !note.grew.is_empty() {
-        line += &format!(" grew={}", note.grew.join(","));
+        let _ = write!(line, " grew={}", note.grew.join(","));
     }
     if let Some(words) = &note.words {
-        line += &format!(" words={words}");
+        let _ = write!(line, " words={words}");
     }
     format!("## {}\n{line} -->\n{}\n", note.beside.label(), note.text)
 }
@@ -119,7 +120,7 @@ pub(super) fn write(book: &Book, chapter: u32, file: &ChapterFile) -> String {
         book.code, book.name
     );
     if !file.preface.is_empty() {
-        out += &format!("{}\n\n", file.preface);
+        let _ = write!(out, "{}\n\n", file.preface);
     }
     for note in &file.notes {
         out += &note_block(note);

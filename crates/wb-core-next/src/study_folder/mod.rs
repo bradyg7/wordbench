@@ -87,8 +87,7 @@ impl StudyFolder {
             .modified()
             .ok()?
             .duration_since(std::time::UNIX_EPOCH)
-            .map(|d| d.as_nanos())
-            .unwrap_or(0);
+            .map_or(0, |d| d.as_nanos());
         Some(Stamp {
             modified_ns,
             len: meta.len(),
@@ -145,11 +144,17 @@ fn append(file: &Path, line: &str) -> io::Result<()> {
     f.sync_all()
 }
 
+#[cfg(unix)]
 fn sync_dir(dir: &Path) -> io::Result<()> {
-    #[cfg(unix)]
-    fs::File::open(dir)?.sync_all()?;
-    #[cfg(not(unix))]
-    let _ = dir;
+    fs::File::open(dir)?.sync_all()
+}
+
+#[cfg(not(unix))]
+#[expect(
+    clippy::unnecessary_wraps,
+    reason = "one signature on every platform; only unix has a directory to sync"
+)]
+fn sync_dir(_dir: &Path) -> io::Result<()> {
     Ok(())
 }
 
@@ -158,7 +163,7 @@ fn walk(dir: &Path, rel: &str, ending: &str, deep: bool, out: &mut Vec<String>) 
         return;
     };
     let mut entries: Vec<_> = entries.flatten().collect();
-    entries.sort_by_key(|e| e.file_name());
+    entries.sort_by_key(fs::DirEntry::file_name);
     for entry in entries {
         let name = entry.file_name().to_string_lossy().into_owned();
         let Ok(kind) = entry.file_type() else {

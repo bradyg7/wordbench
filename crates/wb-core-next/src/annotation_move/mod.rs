@@ -8,6 +8,7 @@ mod tests;
 
 use serde::Deserialize;
 use std::collections::BTreeSet;
+use std::path::Path;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 const OLD_GREY: &str = "#888888";
@@ -60,11 +61,11 @@ pub fn rehearse(
     bible: &Bible,
     other: Option<&StudyFolder>,
 ) -> Result<Report> {
-    let copy = folder.scratch_copy().map_err(nothing_moved)?;
+    let copy = folder.scratch_copy().map_err(|e| nothing_moved(&e))?;
     let other_copy = other
         .map(StudyFolder::scratch_copy)
         .transpose()
-        .map_err(nothing_moved)?;
+        .map_err(|e| nothing_moved(&e))?;
     let plan = Plan::read(
         copy.folder(),
         bible,
@@ -90,7 +91,7 @@ pub fn run(
     if plan.is_empty() {
         return Ok(report);
     }
-    report.backup = Some(folder.backup(now).map_err(nothing_moved)?);
+    report.backup = Some(folder.backup(now).map_err(|e| nothing_moved(&e))?);
     report.trash = plan.write(folder, now)?;
     Ok(report)
 }
@@ -280,12 +281,14 @@ fn old_trash(folder: &StudyFolder, bible: &Bible) -> Result<Vec<(String, SystemT
     Ok(out)
 }
 
-fn nothing_moved(e: Error) -> Error {
+fn nothing_moved(e: &Error) -> Error {
     Error::new(format!("{e} Nothing was moved."))
 }
 
 fn is_old_annotation(name: &str) -> bool {
-    name.ends_with(".json")
+    Path::new(name)
+        .extension()
+        .is_some_and(|ext| ext.eq_ignore_ascii_case("json"))
         && name
             .get(TRASH_STAMP_AND_DASH..)
             .is_some_and(|rest| rest.starts_with("m_") || rest.starts_with("h_"))

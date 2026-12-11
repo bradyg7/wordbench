@@ -5,6 +5,7 @@ use crate::show::{
     what, words_detail, Labels,
 };
 use crate::{output, Ctx, Session};
+use std::fmt::Write;
 use wb_core_next::annotation::{Annotation, Annotations, Day, Filter};
 use wb_core_next::bible::Bible;
 use wb_core_next::legend::Legend;
@@ -33,13 +34,13 @@ pub fn run(rest: &[String], json: bool, ctx: &Ctx) -> Result<String> {
     match sub.as_str() {
         "add" => job.add(&mut args),
         "at" => job.at(&mut args),
-        "in" => job.within(&mut args),
+        "in" => job.within(&args),
         "find" => job.find(&mut args),
-        "show" => job.show(&mut args),
+        "show" => job.show(&args),
         "restyle" => job.restyle(&mut args),
-        "delete" => job.delete(&mut args),
-        "put-back" => job.put_back(&mut args),
-        "changed-words" => job.changed_words(&mut args),
+        "delete" => job.delete(&args),
+        "put-back" => job.put_back(&args),
+        "changed-words" => job.changed_words(&args),
         other => Err(Error::new(format!(
             "There is no annotation command “{other}”. Run wb-next help to see them."
         ))),
@@ -141,7 +142,7 @@ impl Job<'_> {
         })
     }
 
-    fn within(&self, args: &mut Args) -> Result<String> {
+    fn within(&self, args: &Args) -> Result<String> {
         let typed = args.typed();
         args.finish()?;
         let passage = Reference::parse(&typed)?;
@@ -189,14 +190,14 @@ impl Job<'_> {
         })
     }
 
-    fn show(&self, args: &mut Args) -> Result<String> {
+    fn show(&self, args: &Args) -> Result<String> {
         let id = args.typed();
         args.finish()?;
         let a = self.notes.get(&id)?;
         self.one(&a, &self.labels, |a| {
             let mut drawn = format!("Drawn {}.", Day::of(a.created()));
             if let Some(changed) = a.changed() {
-                drawn.push_str(&format!(" Changed {}.", Day::of(changed)));
+                let _ = write!(drawn, " Changed {}.", Day::of(changed));
             }
             [
                 made_line(a, &self.labels.get(a.style())),
@@ -224,7 +225,7 @@ impl Job<'_> {
         })
     }
 
-    fn delete(&self, args: &mut Args) -> Result<String> {
+    fn delete(&self, args: &Args) -> Result<String> {
         let id = args.typed();
         args.finish()?;
         let gone = self.notes.get(&id)?;
@@ -241,7 +242,7 @@ impl Job<'_> {
         })
     }
 
-    fn put_back(&self, args: &mut Args) -> Result<String> {
+    fn put_back(&self, args: &Args) -> Result<String> {
         let trash = args.typed();
         args.finish()?;
         let back = self.notes.put_back(&trash)?;
@@ -251,7 +252,7 @@ impl Job<'_> {
         })
     }
 
-    fn changed_words(&self, args: &mut Args) -> Result<String> {
+    fn changed_words(&self, args: &Args) -> Result<String> {
         args.finish()?;
         let found = self.notes.changed_words()?;
         self.list(&found, || {
@@ -362,7 +363,7 @@ fn anchor_of(bible: &Bible, typed: &str, words: Option<&str>) -> Result<Anchor> 
         .verses
         .into_iter()
         .find(|v| v.number == from.verse);
-    let total = verse.map_or(0, |v| v.words.len()) as u32;
+    let total = verse.map_or(0, |v| u32::try_from(v.words.len()).unwrap_or(u32::MAX));
     if last > total {
         return Err(Error::new(format!(
             "{} has {total} words, so words are 1 to {total}.",
