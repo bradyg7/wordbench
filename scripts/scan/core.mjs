@@ -7,13 +7,14 @@ import * as disk from './core-disk.mjs';
 import * as database from './core-database.mjs';
 import * as noCrash from './core-no-crash.mjs';
 import * as depth from './core-depth.mjs';
+import * as testSurface from './core-test-surface.mjs';
 import * as typed from './core-typed.mjs';
 import * as noComments from './core-no-comments.mjs';
 import { commentsInJs } from './js.mjs';
 import * as names from './core-names.mjs';
 import * as everyKind from './core-every-kind.mjs';
 
-export const SCANS = [layers, disk, database, noCrash, depth, typed, noComments, names, everyKind];
+export const SCANS = [layers, disk, database, noCrash, depth, typed, noComments, names, everyKind, testSurface];
 export const CLI_SCANS = [noCrash, typed, noComments, names];
 
 export function problemsIn(path, text, scans = SCANS) {

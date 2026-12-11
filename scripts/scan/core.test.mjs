@@ -148,6 +148,29 @@ const sinkBuild = `${'pub(crate) fn add_moved() {}\n'}impl Moved {\n    pub(crat
 const user = (use, body = '') => `use crate::annotation::${use};\nfn g() { ${body} }\n`;
 const listed = (borrowed, pieces = 0) => ({ annotation: { pieces: 0, borrowed: 0 }, annotation_move: { pieces, borrowed } });
 
+const LIB = ['lib.rs', 'pub mod page;\nmod database;\npub mod study_folder;'];
+const PAGE = ['page/mod.rs', 'mod tests;\nmod file;\npub use file::open;\npub struct Page;\nfn secret() {}\npub(super) fn seam() {}\nimpl Page {\n    pub fn show(&self) {}\n    fn hidden(&self) {}\n    pub(super) fn wider(&self) {}\n}\nimpl Drop for Page {\n    fn drop(&mut self) {}\n}\n'];
+const FILE = ['page/file.rs', 'pub fn open() {}\npub fn parse() {}\n'];
+const tested = (text, ...more) => [LIB, PAGE, FILE, ['page/tests.rs', text], ...more];
+const SURFACE = [
+  'use super::*;\nfn t() { let p = Page; p.show(); open(); drop(p); }',
+  'use super::*;\nfn secret() {}\nfn t() { secret(); }',
+  'use super::{Page, open};\nfn t() {}',
+  'use super::*;\nfn t(secret: u8) { f(secret); }',
+  "use super::*;\nfn t() { let hidden = 1; let n = a.hidden_count(); x.wider_view(); }",
+  'use super::*;\nfn t() { let s = "secret()"; }',
+];
+const SURFACE_BAD = [
+  'use super::*;\nfn t() { secret(); }',
+  'use super::secret;\nfn t() {}',
+  'use crate::page::secret;\nfn t() {}',
+  'use super::*;\nfn t(p: Page) { p.hidden(); }',
+  'use super::*;\nfn t(p: Page) { p.wider(); }',
+  'use super::*;\nfn t() { parse(); }',
+  'use super::*;\nfn t() { super::file::parse(); }',
+  'use super::*;\nfn t() { seam(); }',
+];
+
 const ACROSS = {
   'core-depth': {
     good: [
@@ -176,6 +199,24 @@ const ACROSS = {
       [[['annotation/mod.rs', sink], ['annotation_move/mod.rs', user('{add_moved, Moved}')]], listed(3)],
       [[['annotation/mod.rs', sink], ['annotation_move/mod.rs', user('Annotations', 'a.counts();')]], listed(0)],
       [[['annotation/mod.rs', sink], ['annotation_move/mod.rs', 'use crate::{annotation, bible};\nfn g() { annotation::Moved; }']], listed(0)],
+    ],
+  },
+  'core-test-surface': {
+    good: [
+      ...SURFACE.map((text) => [tested(text), {}]),
+      [[LIB, ['database.rs', 'pub fn open() {}'], ['database/tests.rs', 'use super::*;\nfn t() { let a = 1; }']], {}],
+      [[LIB, ['study_folder/mod.rs', 'mod tests;\nimpl Folder {\n    pub(super) fn backup_with(&self) {}\n}'], ['study_folder/tests.rs', 'use super::*;\nfn t(f: Folder) { f.backup_with(); }']], {}],
+      [[LIB, PAGE, FILE, ['other/tests.rs', 'use super::*;\nfn t() { secret(); }']], {}],
+      [[LIB, ['page/mod.rs', 'pub mod file;\nmod tests;'], FILE, ['page/tests.rs', 'use super::*;\nfn t() { super::file::parse(); }']], {}],
+      [[LIB, ['page/mod.rs', 'mod tests;\nimpl Page {\n    fn hidden(&self) {}\n}'], ['study_folder/mod.rs', 'impl Folder {\n    pub fn hidden(&self) {}\n}'], ['page/tests.rs', 'use super::*;\nfn t(f: Folder) { f.hidden(); }']], {}],
+      [[LIB, PAGE, FILE, ['page/tests.rs', "use super::*;\nfn t<'secret>(x: &'secret u8) {}"]], {}],
+      [[LIB, PAGE, FILE, ['page/tests.rs', 'use super::tests::helper;\nfn t() {}']], {}],
+    ],
+    bad: [
+      ...SURFACE_BAD.map((text) => [tested(text), {}]),
+      [[LIB, ['database.rs', 'pub fn open() {}'], ['database/tests.rs', 'use super::*;\nfn t() { open(); }']], {}],
+      [[LIB, ['study_folder/mod.rs', 'mod tests;\nimpl Folder {\n    pub(super) fn another_with(&self) {}\n}'], ['study_folder/tests.rs', 'use super::*;\nfn t(f: Folder) { f.another_with(); }']], {}],
+      [[LIB, PAGE, FILE, ['page/tests/deep.rs', 'use super::*;\nfn t() { secret(); }']], {}],
     ],
   },
 };

@@ -30,6 +30,8 @@ fn gen() -> &'static Book {
     book_by_code("GEN").unwrap()
 }
 
+const FOLDER: &str = "margin";
+
 const OLD: &str = "---\r\nbook: \"GEN\"\r\nchapter: 1\r\n---\r\n\r\n# Genesis 1\r\n\r\nWhy here?\r\n\r\n## Genesis 1:2\r\n<!-- margin id=m_1 at=GEN.1:2 written=2026-11-18 changed=2026-11-19 grew=n_a,n_b words=[\"face\"] -->\r\nWithout form.\r\n\r\nA second line.\r\n\r\n<!-- margin id=m_2 at=GEN.1 created=2026-11-17 -->\r\nThe whole chapter.\r\n<!-- margin at=GEN.1:1 created=2026-11-17 -->\r\nNo id, so not a note.\r\n";
 
 #[test]

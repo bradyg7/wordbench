@@ -6,8 +6,10 @@ pub(crate) mod scratch;
 
 use scratch::Scratch;
 
+const DAY: u64 = 24 * 60 * 60;
+
 fn day(n: u64) -> SystemTime {
-    UNIX_EPOCH + Duration::from_secs(1_800_000_000 + n * clock::DAY)
+    UNIX_EPOCH + Duration::from_secs(1_800_000_000 + n * DAY)
 }
 
 #[test]
@@ -224,10 +226,7 @@ fn an_old_trash_file_goes_back_where_its_module_says() {
 
 #[test]
 fn old_trash_names_read_as_utc() {
-    assert_eq!(
-        clock::from_trash_name("19700102-000001-x"),
-        Some(clock::DAY + 1)
-    );
+    assert_eq!(clock::from_trash_name("19700102-000001-x"), Some(DAY + 1));
     assert_eq!(
         clock::from_trash_name("20240229-235959-x"),
         Some(1_709_251_199)
