@@ -120,6 +120,13 @@ the loop or closed.
 
 What the loop's own checks turned up, kept here so it is not lost. Each line is dated.
 
+- 2026-12-11: the no-comments rule only covered the rebuilt core, so new code elsewhere (`measure/`) kept adding
+  them. The `new-comments` scan now refuses an added comment in any code file, after each edit and at each commit.
+- 2026-12-11: the baseline (old core): the window holds about 400 MB and the app about 27 MB; Psalm 119 with its
+  marks is the biggest memory step (+50 MB in the window); zooming is the slowest (5.4 s for 50 steps). The window's
+  memory swings by up to 100 MB between runs on its own, so each number is the median of three runs.
+- 2026-12-11: the old window has the only Strong's and concordance, so the script drives it; the new core has no
+  concordance yet, so that step has no core number.
 - 2026-12-11: the person saw, while the memory script zoomed a reader, that underlines do not follow their words
   when the text resizes; highlights do. Circles, boxes and arrows are likely the same and are to be checked. It is on
   B's play card, and the memory script's zoom step is where it shows.
