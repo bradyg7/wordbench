@@ -16,3 +16,9 @@ test('an edit to a wb-next source or test file runs the core scan, on either kin
   }
   assert.deepEqual(scansFor('crates/wb-cli-next/Cargo.toml'), []);
 });
+
+test('an edit to a file that may wire a rebuilt module runs the core scan', () => {
+  for (const file of ['crates/wb-cli/src/read.rs', 'app\\src-tauri\\src\\main.rs']) {
+    assert.deepEqual(scansFor(file).map((s) => s.script), ['scripts/scan/core.mjs'], file);
+  }
+});

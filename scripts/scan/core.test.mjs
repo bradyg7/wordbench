@@ -171,7 +171,35 @@ const SURFACE_BAD = [
   'use super::*;\nfn t() { seam(); }',
 ];
 
+const APP = ['app/src-tauri/src/main.rs', 'use wb_core_next::bible::Bible;\nuse wb_core_next::{reference, style::Style};'];
+const modsWith = (names) => [
+  ['lib.rs', `${names.map((n) => `pub mod ${n};`).join('\n')}\nmod database;`],
+  ...names.map((n) => [`${n}/mod.rs`, 'pub struct X;']),
+  ['database.rs', 'pub struct D;'],
+];
+const THREE = modsWith(['bible', 'reference', 'style']);
+const calledBy = (unwired, ...callers) => ({ unwired, callers: callers.map(([path, text]) => ({ path, code: readRust(text).code })) });
+
 const ACROSS = {
+  'core-wired': {
+    good: [
+      [THREE, calledBy([], APP)],
+      [modsWith(['bible']), calledBy([], ['crates/wb-cli/src/lib.rs', 'use wb_core_next::bible::Bible;'])],
+      [modsWith(['legend']), calledBy(['legend'])],
+      [[...modsWith(['legend']), ['legend/tests.rs', 'fn t() {}']], calledBy(['legend'])],
+      [THREE, calledBy([], APP, ['app/src-tauri/src/more.rs', 'let x = wb_core_next::bible::Bible::open(p);'])],
+    ],
+    bad: [
+      [THREE, calledBy([])],
+      [THREE, calledBy([], ['app/src-tauri/src/main.rs', 'use wb_core::bible::Bible;\nlet s = "wb_core_next::style";\n// wb_core_next::reference'])],
+      [THREE, calledBy([], ['app/src-tauri/src/main.rs', 'use wb_core_next::{reference, style::Style};'])],
+      [THREE, calledBy(['bible'], APP)],
+      [THREE, calledBy(['legend'], APP)],
+      [THREE, calledBy([], ['app/src-tauri/src/main.rs', 'use wb_core_next::bible::Bible;\nuse wb_core_next::reference;\nuse wb_core_next::styles::Style;'])],
+      [modsWith(['page']), calledBy(['page'])],
+      [THREE, calledBy(['database'], APP)],
+    ],
+  },
   'core-depth': {
     good: [
       [[['page.rs', lines(5000)]], { page: { pieces: 0, borrowed: 0 } }],
@@ -222,7 +250,7 @@ const ACROSS = {
 };
 
 const across = (name, files, list) =>
-  problemsAcross(files.map(([path, text]) => ({ path, text })), list, scan(name));
+  problemsAcross(files.map(([path, text]) => ({ path, text })), { [name]: list }, scan(name));
 
 for (const [name, { good, bad }] of Object.entries(ACROSS)) {
   test(`${name} lets through good modules`, () => {

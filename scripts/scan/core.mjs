@@ -8,13 +8,14 @@ import * as database from './core-database.mjs';
 import * as noCrash from './core-no-crash.mjs';
 import * as depth from './core-depth.mjs';
 import * as testSurface from './core-test-surface.mjs';
+import * as wired from './core-wired.mjs';
 import * as typed from './core-typed.mjs';
 import * as noComments from './core-no-comments.mjs';
 import { commentsInJs } from './js.mjs';
 import * as names from './core-names.mjs';
 import * as everyKind from './core-every-kind.mjs';
 
-export const SCANS = [layers, disk, database, noCrash, depth, typed, noComments, names, everyKind, testSurface];
+export const SCANS = [layers, disk, database, noCrash, depth, typed, noComments, names, everyKind, testSurface, wired];
 export const CLI_SCANS = [noCrash, typed, noComments, names];
 
 export function problemsIn(path, text, scans = SCANS) {
@@ -30,9 +31,9 @@ function rustFiles(dir) {
   });
 }
 
-export function problemsAcross(files, listed, scans = SCANS) {
+export function problemsAcross(files, lists, scans = SCANS) {
   return scans.flatMap((scan) =>
-    scan.checkAll ? scan.checkAll(files.map(({ path, text }) => ({ path, file: readRust(text) })), listed).map((f) => ({ scan: scan.about.name, ...f })) : [],
+    scan.checkAll ? scan.checkAll(files.map(({ path, text }) => ({ path, file: readRust(text) })), lists[scan.about.name]).map((f) => ({ scan: scan.about.name, ...f })) : [],
   );
 }
 
@@ -48,8 +49,10 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const src = fileURLToPath(new URL('../../crates/wb-core-next/src', import.meta.url));
   const here = fileURLToPath(new URL('.', import.meta.url));
   const files = rustFiles(src).map((file) => ({ path: relative(src, file).replace(/\\/g, '/'), text: readFileSync(file, 'utf8') }));
-  const listPath = fileURLToPath(new URL('../../' + depth.LIST, import.meta.url));
-  const listed = existsSync(listPath) ? JSON.parse(readFileSync(listPath, 'utf8')) : {};
+  const root = fileURLToPath(new URL('../..', import.meta.url));
+  const listIn = (name, fallback) => (existsSync(join(root, name)) ? JSON.parse(readFileSync(join(root, name), 'utf8')) : fallback);
+  const callers = wired.CALLERS.flatMap((dir) => (existsSync(join(root, dir)) ? rustFiles(join(root, dir)) : [])).map((file) => ({ path: relative(root, file).replace(/\\/g, '/'), code: readRust(readFileSync(file, 'utf8')).code }));
+  const lists = { [depth.about.name]: listIn(depth.LIST, {}), [wired.about.name]: { unwired: listIn(wired.LIST, []), callers } };
   const inSrc = (p) => (p.path.startsWith('scripts/') ? p : { ...p, path: `crates/wb-core-next/src/${p.path}` });
   const cliRoot = fileURLToPath(new URL('../../crates/wb-cli-next', import.meta.url));
   const cliFiles = ['src', 'tests'].flatMap((dir) =>
@@ -68,7 +71,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   }
   const problems = [
     ...files.flatMap(({ path, text }) => problemsIn(path, text)).map(inSrc),
-    ...problemsAcross(files, listed).map(inSrc),
+    ...problemsAcross(files, lists).map(inSrc),
     ...cliFiles.flatMap(({ path, text }) => problemsIn(path.replace(/^src\//, ''), text, CLI_SCANS).map((p) => ({ ...p, path }))).map(inCli),
     ...scanFiles(here).flatMap((file) => problemsInScan(`scripts/scan/${file}`, readFileSync(join(here, file), 'utf8'))),
   ];
