@@ -37,8 +37,7 @@ pub(super) fn refuse_real(root: &Path, real: &[PathBuf], allowed: bool) -> Resul
 fn real_folders() -> Vec<PathBuf> {
     let home = std::env::var_os("USERPROFILE")
         .or_else(|| std::env::var_os("HOME"))
-        .map(PathBuf::from)
-        .unwrap_or_default();
+        .map_or_default(PathBuf::from);
     let mut real = vec![
         home.join("github").join("bible-study-data"),
         home.join("Documents").join("wordbench-study-data"),

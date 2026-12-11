@@ -179,7 +179,7 @@ impl Reference {
         if *self == Reference::whole(b) && b.chapters > 1 {
             return b.name.to_string();
         }
-        let verse = |v: Option<u32>| v.map(|v| format!(":{v}")).unwrap_or_default();
+        let verse = |v: Option<u32>| v.map_or_default(|v| format!(":{v}"));
         let head = format!("{} {}{}", b.name, self.from.chapter, verse(self.from.verse));
         if self.to.chapter != self.from.chapter {
             return format!("{head}–{}{}", self.to.chapter, verse(self.to.verse));
