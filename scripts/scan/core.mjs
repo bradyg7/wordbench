@@ -14,6 +14,7 @@ import * as names from './core-names.mjs';
 import * as everyKind from './core-every-kind.mjs';
 
 export const SCANS = [layers, disk, database, noCrash, size, typed, noComments, names, everyKind];
+export const CLI_SCANS = [noCrash, typed, noComments, names];
 
 export function problemsIn(path, text, scans = SCANS) {
   const file = readRust(text);
@@ -49,6 +50,13 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const listPath = fileURLToPath(new URL('../../' + size.LIST, import.meta.url));
   const listed = existsSync(listPath) ? JSON.parse(readFileSync(listPath, 'utf8')) : {};
   const inSrc = (p) => (p.path.startsWith('scripts/') ? p : { ...p, path: `crates/wb-core-next/src/${p.path}` });
+  const cliRoot = fileURLToPath(new URL('../../crates/wb-cli-next', import.meta.url));
+  const cliFiles = ['src', 'tests'].flatMap((dir) =>
+    existsSync(join(cliRoot, dir))
+      ? rustFiles(join(cliRoot, dir)).map((file) => ({ path: relative(cliRoot, file).replace(/\\/g, '/'), text: readFileSync(file, 'utf8') }))
+      : [],
+  );
+  const inCli = (p) => ({ ...p, path: `crates/wb-cli-next/${p.path}` });
   if (process.argv.includes('--depth')) {
     console.log('module           lines  public  lines per public piece  files');
     for (const m of size.modules(files.map(({ path, text }) => ({ path, file: readRust(text) })))) {
@@ -59,6 +67,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const problems = [
     ...files.flatMap(({ path, text }) => problemsIn(path, text)).map(inSrc),
     ...problemsAcross(files, listed).map(inSrc),
+    ...cliFiles.flatMap(({ path, text }) => problemsIn(path.replace(/^src\//, ''), text, CLI_SCANS).map((p) => ({ ...p, path }))).map(inCli),
     ...scanFiles(here).flatMap((file) => problemsInScan(`scripts/scan/${file}`, readFileSync(join(here, file), 'utf8'))),
   ];
   for (const p of problems) console.log(`${p.path}:${p.line}  [${p.scan}] ${p.message}`);

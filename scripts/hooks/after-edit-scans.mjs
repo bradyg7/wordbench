@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 
 export const SCANS = [
   { watches: (file) => file === 'GLOSSARY.md', script: 'scripts/scan/glossary-format.mjs' },
-  { watches: (file) => file.startsWith('crates/wb-core-next/src/') && file.endsWith('.rs'), script: 'scripts/scan/core.mjs' },
+  { watches: (file) => (file.startsWith('crates/wb-core-next/src/') || file.startsWith('crates/wb-cli-next/src/') || file.startsWith('crates/wb-cli-next/tests/')) && file.endsWith('.rs'), script: 'scripts/scan/core.mjs' },
 ];
 
 export function scansFor(file) {

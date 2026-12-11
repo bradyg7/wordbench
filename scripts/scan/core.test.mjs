@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { problemsAcross, problemsIn, problemsInScan, SCANS } from './core.mjs';
+import { CLI_SCANS, problemsAcross, problemsIn, problemsInScan, SCANS } from './core.mjs';
 import { LIMIT } from './core-size.mjs';
 import { RETIRED, avoidedFrom, namesIn } from './core-names.mjs';
 import { readFileSync } from 'node:fs';
@@ -269,4 +269,31 @@ test('core-names keeps the qualifier with the hit and lets verbs through', () =>
 test('the real glossary avoids every word the old list retired', () => {
   const list = avoidedFrom(readFileSync(new URL('../../GLOSSARY.md', import.meta.url), 'utf8'));
   for (const word of Object.keys(RETIRED)) assert.ok(list.some((a) => a.term === word), word);
+});
+
+const cliHits = (path, text) => problemsIn(path, text, CLI_SCANS);
+
+test('the wb-next command is scanned for comments, crashes, loose JSON and retired names', () => {
+  assert.deepEqual(
+    CLI_SCANS.map((s) => s.about.name).sort(),
+    ['core-names', 'core-no-comments', 'core-no-crash', 'core-typed'],
+  );
+  const bad = [
+    ['annotation_cmd.rs', '// shows one\nfn f() {}'],
+    ['move_cmd.rs', 'fn f() { run().unwrap(); }'],
+    ['json.rs', 'pub fn out() -> serde_json::Value {}'],
+    ['show.rs', 'pub fn library_root() {}'],
+  ];
+  for (const [path, text] of bad) assert.ok(cliHits(path, text).length > 0, `missed in ${path}: ${text}`);
+});
+
+test('the wb-next command may touch the disk, name any layer and use the old words of its own modules', () => {
+  const good = [
+    ['move_cmd.rs', 'use std::path::Path;\nfn f(p: &Path) { std::fs::read(p); }'],
+    ['lib.rs', 'use wb_core_next::annotation::Annotations;\nmod args;'],
+    ['legend_cmd.rs', 'use crate::show::table;'],
+    ['args.rs', 'fn g() { let n = s.parse().unwrap_or(0); }'],
+    ['show.rs', '#[cfg(test)]\nmod tests { fn t() { f().unwrap(); } }'],
+  ];
+  for (const [path, text] of good) assert.deepEqual(cliHits(path, text), [], `${path}: ${text}`);
 });

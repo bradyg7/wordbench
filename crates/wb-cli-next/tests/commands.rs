@@ -781,11 +781,11 @@ fn put(dir: &std::path::Path, rel: &str, value: &Value) {
 }
 
 fn old_here(s: &Studio, kept_words: &str) {
-    let marks = serde_json::json!({"marks": [
+    let old_file = serde_json::json!({"marks": [
         {"id": "m_1", "kind": "underline", "color": "blue", "lines": 2, "at": "GEN.1:1.2-1:1.4", "created": "2026-12-01T00:00:00Z", "words": kept_words},
         {"id": "m_2", "kind": "arrow", "color": "pink", "at": "GEN.1:2", "to": "GEN.1:3", "created": "2026-12-02T00:00:00Z"}
     ]});
-    put(&s.study(), "marks/GEN.json", &marks);
+    put(&s.study(), "marks/GEN.json", &old_file);
     let highlights = serde_json::json!({"highlights": [
         {"id": "h_1", "anchor": "EXO.1:1", "color": "yellow", "created": "2026-11-01T00:00:00Z"}
     ]});
@@ -794,11 +794,11 @@ fn old_here(s: &Studio, kept_words: &str) {
 
 fn old_there(s: &Studio) -> PathBuf {
     let other = s.base.join("other");
-    let marks = serde_json::json!({"marks": [
+    let old_file = serde_json::json!({"marks": [
         {"id": "h_9", "kind": "highlight", "color": "green", "at": "GEN.2:1", "created": "2026-11-02T00:00:00Z"},
         {"id": "m_1", "kind": "box", "color": "pink", "at": "GEN.2:2", "created": "2026-11-02T00:00:00Z"}
     ]});
-    put(&other, "marks/GEN.json", &marks);
+    put(&other, "marks/GEN.json", &old_file);
     other
 }
 
