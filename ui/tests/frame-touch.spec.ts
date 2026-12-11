@@ -83,7 +83,7 @@ async function openWords(page: Page, n: number): Promise<string[]> {
 test.beforeEach(async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await standIn(page);
-  await page.goto('/shell.html');
+  await page.goto('/shell.html?test');
   await expect(panes(page)).toHaveCount(1);
 });
 

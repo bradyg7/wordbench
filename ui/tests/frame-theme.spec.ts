@@ -38,7 +38,7 @@ const colours = (page: Page) => page.evaluate(() => {
 test('every theme recolours the window and moves nothing: the same boxes, the same spots, no node drawn again (F27)', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await standIn(page);
-  await page.goto('/shell.html');
+  await page.goto('/shell.html?test');
   await expect(panes(page)).toHaveCount(1);
   // a reader and an entry pane with three chips, each scrolled to its own spot
   for (const n of [3, 8, 13]) await page.locator('.reading .w').nth(n).click();

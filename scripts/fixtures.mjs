@@ -13,9 +13,10 @@ const fixtureRoot = realpathSync(target);
 const study = mkdtempSync(join(fixtureRoot, 'browser-fixtures-'));
 const env = { ...process.env, WB_STUDY_DIR: study };
 // WB_BIN names a wb program already built (CI's `cargo test` builds target/debug/wb), so CI compiles wb-cli once
-const wb = (...args) => (process.env.WB_BIN
+const run = (env, args) => (process.env.WB_BIN
   ? execFileSync(process.env.WB_BIN, args, { env, maxBuffer: 1 << 28 })
   : execFileSync('cargo', ['run', '-q', '--release', '-p', 'wb-cli', '--', ...args], { env, maxBuffer: 1 << 28 })).toString();
+const wb = (...args) => run(env, args);
 // A page's times are whole seconds and lists show the newest first, so each page is made in a second of its own:
 // with pages made in the same second the order fell to a tie, and the Add to… page list (marks-select row 11) lost
 // "Marks page". `cargo run` used to space the calls about a second apart by accident.
@@ -46,7 +47,9 @@ try {
   wb('mark', 'note', 'NUM.25:11', 'A margin note written for the fixture.');
   wb('mark', 'note', 'NUM.25:10-12', 'A span note written for the fixture.');
   wb('thread', 'new', 'Fixture thread', '--at', 'Numbers 25:12', '--color', '#654321');
-  for (const [book, ch] of [['NUM', 25], ['NUM', 24], ['NUM', 26], ['PSA', 119]]) {
+  // the new window's reader (design/features/reader): a psalm with a title, the words of Jesus, and one-chapter books in
+  // a row, to scroll across their boundaries
+  for (const [book, ch] of [['NUM', 25], ['NUM', 24], ['NUM', 26], ['PSA', 119], ['PSA', 3], ['JHN', 3], ['1JN', 5], ['2JN', 1], ['3JN', 1], ['JUD', 1]]) {
     writeFileSync(new URL(`${book}.${ch}.json`, out), wb('fixture', book, String(ch)));
     console.log('fixture', book, ch);
   }
@@ -54,6 +57,8 @@ try {
 
   const help = new URL('wb/', out);
   mkdirSync(help, { recursive: true });
+  // choosing the window writes the app's own settings, so it runs on a scratch app folder: never the person's
+  for (const choice of ['new', 'old']) writeFileSync(new URL(`settings-window-${choice}.json`, help), run({ ...env, WB_APP_DIR: join(study, 'app') }, ['settings', 'window', choice]));
   for (const args of [
     ['guide', '--json'], ['manual'],
     // the cards of design/features/words: the verse card and the word card's lookups

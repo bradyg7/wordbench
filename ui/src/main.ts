@@ -10,6 +10,7 @@ import '@fontsource/inter/500.css';
 import '@fontsource/inter/600.css';
 import '@fontsource/noto-sans-hebrew/400.css';
 import { openMenu } from './menu';
+import { PLACE_STORE, type KeptPlace } from './apps/place';
 import { api, inApp, onDo, wb, type WordView, type VerseView, type Book, type Mark } from './api';
 import { draw, drawTimes, paint, textOf, labelOf, marksOnWord, type Drawn } from './reader';
 import { openMarkCard } from './markcard';
@@ -55,7 +56,6 @@ import * as planReading from './planreading';
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const reader = $('reader'), scroller = $('scroller');
 const COLORS = ['yellow', 'green', 'blue', 'pink', 'orange'];
-const STORE = 'wb.place.v1';
 const SIZE_STORE = 'wb.size.v1';
 
 // Reading mode (row 46): the marks are not drawn, and one line says so.
@@ -86,7 +86,7 @@ let books: Book[] = [];
  * selection and its scroller; the color bar, the cards and the verse menu work in whichever one they came from, and
  * nothing done in a second reader moves the main one. */
 interface View { root: HTMLElement; scroller: HTMLElement; drawn: Drawn | null; selector: Selector; main: boolean; pane?: Pane }
-let place = { code: 'NUM', chapter: 25, verse: 1, offset: 0 };
+let place: KeptPlace = { code: 'NUM', chapter: 25, verse: 1, offset: 0 };
 /** Where the reader was before each jump (go, a link, first/last), for `back`. */
 const backStack: { code: string; chapter: number; verse: number; offset: number }[] = [];
 
@@ -95,14 +95,14 @@ const backStack: { code: string; chapter: number; verse: number; offset: number 
 function loadPlace() {
   const q = new URLSearchParams(location.search).get('at');   // ?at=PSA.119 or ?at=PSA.119.40 (tests, measuring)
   if (q) { const [code, ch, v] = q.split('.'); return { code, chapter: +ch, verse: +(v || 1), offset: 0 }; }
-  try { return { ...place, ...JSON.parse(localStorage.getItem(STORE) || '{}') }; } catch { return place; }
+  try { return { ...place, ...JSON.parse(localStorage.getItem(PLACE_STORE) || '{}') }; } catch { return place; }
 }
 function topVerse(): { verse: number; offset: number } {
   const top = scroller.scrollTop, base = reader.offsetTop;
   let best = { verse: 1, offset: top };
   for (const e of reader.querySelectorAll<HTMLElement>('.vn')) {
     const y = base + e.offsetTop - 12;
-    if (y > top) break;
+    if (y > top + 1) break; // a scroll position can be a fraction short of the verse it was put at
     best = { verse: +e.dataset.v!, offset: top - y };
   }
   return best;
@@ -110,7 +110,7 @@ function topVerse(): { verse: number; offset: number } {
 function savePlace() {
   if (!drawn) return;
   place = { code: drawn.chapter.code, chapter: drawn.chapter.chapter, ...topVerse() };
-  try { localStorage.setItem(STORE, JSON.stringify(place)); } catch { /* private window: the place is kept for this run only */ }
+  try { localStorage.setItem(PLACE_STORE, JSON.stringify(place)); } catch { /* private window: the place is kept for this run only */ }
 }
 let saveTimer = 0;
 scroller.addEventListener('scroll', () => {
@@ -1524,6 +1524,7 @@ bridge.size = () => sizePct;
 bridge.setSize = setSize;
 bridge.version = () => version;
 bridge.setVersion = setVersion;
+bridge.savePlace = savePlace;
 bridge.openKeys = () => void openKeys();
 bridge.inputMode = () => selector.mode;
 bridge.setInputMode = m => { selector.mode = m as InputMode; document.documentElement.dataset.input = m; };

@@ -95,7 +95,7 @@ async function withTrail(page: Page): Promise<string[]> {
 }
 
 test.beforeEach(async ({ page }) => {
-  await page.goto('/shell.html');
+  await page.goto('/shell.html?test');
   await expect(panes(page)).toHaveCount(1);
 });
 

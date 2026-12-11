@@ -94,6 +94,15 @@ pub fn setting(key: &str) -> Option<String> {
         .map(str::to_string)
 }
 
+/// The page the window opens with, from the `window` setting: the new window only when the person chose it.
+pub fn window_page(choice: Option<&str>) -> &'static str {
+    if choice == Some("new") {
+        "shell.html"
+    } else {
+        "index.html"
+    }
+}
+
 /// Saves one setting. An empty value removes it. The file is written beside the old one and moved into place, so a
 /// half-written settings file is never read.
 pub fn set_setting(key: &str, value: &str) -> crate::Result<()> {

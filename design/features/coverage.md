@@ -26,7 +26,8 @@ each was before.
 | Going back inside a tab | a back button in every tab that goes back through the tab's own history; a new tab copies it | [tab-history](tab-history/README.md) | exploring (round 1 drawn 2026-11-16) |
 | BDB and Webster's 1913 as books | paging, the index, one card with three sources | [books](books/README.md) | exploring |
 | Top bar and the command box | the box keeps its line and pops off, the reader's tools at its end, More; suggestions (round 1) | [command](command/README.md) | round 2 merged; round 3 (⋯ into Settings, kept commands on the rail, suggestions) to draw |
-| Reader | verses, versions, marks, selection | [reader](reader/README.md) | exploring |
+| Reader | verses, versions, marks, selection | [reader](reader/README.md) | accepted (2026-12-09), building |
+| Choosing the window | "Try the new window" in Settings in each window; `wb settings window new\|old` (new, 2026-12-09) | [reader](reader/README.md) item 1 | accepted (2026-12-09), building |
 | KJV+ (Strong's numbers in the text) | each word's number after it, above it, or on hover; a version or a toggle | [kjv-plus](kjv-plus/README.md) | exploring |
 | Word sheet, verse sheet, hover card | a card that moves, a verse alone, hover | [words](words/README.md) | exploring |
 | Highlights and the palette | colors with names, layers by year; words' ink by contrast, any color on any theme | [highlights](highlights/README.md) | exploring (ink accepted 2026-11-16) |
@@ -77,7 +78,7 @@ The terminal side of each area above; a command is designed with the area whose 
 | `finding`, `findings` | Findings | [findings](findings/README.md) |
 | `history` | The trail (`trail` is still the old questions); going back inside a tab (command to be named) | [minimize](minimize/README.md), [tab-history](tab-history/README.md) |
 | `update` (to build: `status`, `check`, `notes`, `install`, `stop`, `skip`, `back`), `settings updates` | Updates | [updates](updates/README.md) |
-| `settings`, `layout`, `view` | Settings, layout, views | [settings](settings/README.md) |
+| `settings`, `layout`, `view` | Settings, layout, views (`settings window`: the old or new window) | [settings](settings/README.md), [reader](reader/README.md) |
 | `help`, `guide`, `manual`, `commands` | Help ([command](command/README.md) for kept `commands`) | [help](help/README.md) |
 | `status`, `study`, `do` | Not shown in the window (checks and the relay) | not needed |
 

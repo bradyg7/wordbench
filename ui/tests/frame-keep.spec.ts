@@ -73,12 +73,12 @@ async function closeWindow(page: Page): Promise<Page> {
   const context = page.context();
   await page.close();
   const next = await context.newPage();
-  await next.goto('/shell.html');
+  await next.goto('/shell.html?test');
   return next;
 }
 
 test.beforeEach(async ({ page }) => {
-  await page.goto('/shell.html');
+  await page.goto('/shell.html?test');
   await expect(panes(page)).toHaveCount(1);
 });
 
@@ -232,7 +232,7 @@ test('a storage that refuses to read or to keep leaves the window working as it 
   const page = await context.newPage();
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
-  await page.goto('/shell.html');
+  await page.goto('/shell.html?test');
   await expect(panes(page)).toHaveCount(1);
   await word(page, 3).click();
   await expect(panes(page)).toHaveCount(2);

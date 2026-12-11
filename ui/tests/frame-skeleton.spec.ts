@@ -38,7 +38,7 @@ const scrollTo = (tab: Locator, top: number) => tab.evaluate((el, y) => { el.scr
 const scrolled = (tab: Locator) => tab.evaluate((el) => el.scrollTop);
 
 test.beforeEach(async ({ page }) => {
-  await page.goto('/shell.html');
+  await page.goto('/shell.html?test');
   await expect(panes(page)).toHaveCount(1);
 });
 

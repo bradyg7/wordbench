@@ -1,5 +1,6 @@
 // Small DOM helpers shared by the shell, the panes and the Notebook.
 import { app, goTo } from './app';
+import { esc } from './words';
 
 export const h = <K extends keyof HTMLElementTagNameMap>(tag: K, cls?: string, text?: string): HTMLElementTagNameMap[K] => {
   const e = document.createElement(tag);
@@ -8,7 +9,7 @@ export const h = <K extends keyof HTMLElementTagNameMap>(tag: K, cls?: string, t
   return e;
 };
 
-export const esc = (s: string) => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]!));
+export { esc };
 
 // Line icons, 16px, drawn with currentColor (the toolbar and pane chrome of the design sheets).
 const PATHS: Record<string, string> = {

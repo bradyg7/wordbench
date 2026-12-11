@@ -8,6 +8,7 @@ import type { Chapter, Marks, Mark } from './api';
 import { computeMarks, key, parseAt, span, type Computed } from './marks';
 import type { DrawnMark } from './api';
 import { layers } from './layers';
+import { esc, wordClass, wordParts } from './words';
 
 export interface Drawn {
   chapter: Chapter;
@@ -32,7 +33,6 @@ import { hlStyle } from './hlink';
 import { panel } from './markpanel';
 import { layout as layOut } from './markdraw';
 const COLORS = new Set(['yellow', 'green', 'blue', 'pink', 'orange']);
-const esc = (s: string) => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]!));
 const threadColor = (t: Mark) => (COLORS.has(t.color || '') ? `var(--thread-${t.color})` : t.color || 'var(--thread-a)');
 const AHEAD = 350;   // words drawn past the place before the first frame
 const STEP = 500;    // words per later part
@@ -101,12 +101,12 @@ export function draw(root: HTMLElement, chapter: Chapter, marks: Marks, untilVer
   const wordsAt: { para?: string; first: boolean; last: boolean; cls: string }[] = [];
   for (const verse of chapter.verses) {
     verse.words.forEach((w, n) => {
-      const m = /^(\S*)(\s*)$/.exec(w.trail || '') || ['', w.trail || '', ''];
+      const drawn = wordParts(w);
       const last = n === verse.words.length - 1;
       v.push(verse.v); i.push(w.i); strong.push(w.strong);
-      text.push((w.lead || '') + w.text + m[1]);
-      gapText.push(last ? ' ' : m[2] || ' ');
-      wordsAt.push({ para: w.para, first: n === 0, last, cls: 'w' + (w.italic ? ' it' : '') + (w.nd ? ' nd' : '') + (w.wj ? ' wj' : '') });
+      text.push(drawn.text);
+      gapText.push(last ? ' ' : drawn.gap);
+      wordsAt.push({ para: w.para, first: n === 0, last, cls: wordClass(w) });
     });
   }
   const n = v.length;

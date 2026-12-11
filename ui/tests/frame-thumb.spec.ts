@@ -21,7 +21,7 @@ declare global {
 
 test.beforeEach(async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto('/shell.html');
+  await page.goto('/shell.html?test');
   await expect(readerPane(page)).toBeVisible();
 });
 

@@ -8519,3 +8519,42 @@ fn a_saved_document_this_app_does_not_make_is_left_as_it_is_and_says_why() {
         "Its PDF was made outside this app (WordCraft); it is not remade here."
     );
 }
+
+/// "Try the new window" (reader item 1): the choice is one line, kept in the app's own settings file, which the window
+/// reads when it starts. The app folder is a scratch one: the person's settings are never read or written.
+#[test]
+fn settings_window_chooses_the_new_window_and_keeps_it_beside_the_app() {
+    let Some(wb) = Wb::new() else { return };
+    let app = wb.dir.join("app");
+    let run = |args: &[&str]| {
+        let out = Command::new(env!("CARGO_BIN_EXE_wb"))
+            .args(args)
+            .env("WB_STUDY_DIR", &wb.dir)
+            .env("WB_APP_DIR", &app)
+            .output()
+            .unwrap();
+        (
+            out.status.success(),
+            String::from_utf8_lossy(&out.stdout).into_owned(),
+        )
+    };
+    let word = |args: &[&str]| -> Value {
+        let (ok, out) = run(args);
+        assert!(ok, "wb {args:?}: {out}");
+        serde_json::from_str::<Value>(&out).unwrap()["window"].clone()
+    };
+    let page = || {
+        let text = std::fs::read_to_string(app.join("settings.json")).unwrap_or_default();
+        let saved: Value = serde_json::from_str(&text).unwrap_or_else(|_| json!({}));
+        wb_core::setup::window_page(saved["window"].as_str())
+    };
+
+    assert_eq!(word(&["settings", "window"]), "old");
+    assert_eq!(page(), "index.html");
+    assert_eq!(word(&["settings", "window", "new"]), "new");
+    assert_eq!(page(), "shell.html");
+    assert_eq!(word(&["settings", "window"]), "new", "the choice holds");
+    assert_eq!(word(&["settings", "window", "old"]), "old");
+    assert_eq!(page(), "index.html");
+    assert!(!run(&["settings", "window", "sideways"]).0);
+}

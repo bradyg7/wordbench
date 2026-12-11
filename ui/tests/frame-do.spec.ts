@@ -17,7 +17,7 @@ const paper = (page: Page) => panes(page).first().evaluate((el) => getComputedSt
 test.beforeEach(async ({ page }) => {
   await page.emulateMedia({ colorScheme: 'light' });
   await standIn(page);
-  await page.goto('/shell.html');
+  await page.goto('/shell.html?test');
   await expect(panes(page)).toHaveCount(1);
   await expect.poll(() => page.evaluate(() => !!window.bridge!.listener)).toBe(true);
 });
