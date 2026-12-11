@@ -25,10 +25,19 @@ These make the loop check itself, so nothing is reported done before it is.
 - [x] **Stricter clippy.** 21 lints that catch wasted memory and real bugs (needless copies, slow string building,
       casts that cut a number off), on the two rebuilt crates only; style-only lints left off, and
       `missing_errors_doc` too, since it would force comments (2026-12-11).
-- [ ] ▶ **Memory measured.** Shape it first with the person, then build it. Scenarios: a long chapter with many
-      annotations; several Strong's entries open in tabs; a concordance search and paging through its results. For
-      each: the peak memory of the app's own process and of its window (the webview) apart, and inside the core, which
-      operation holds the most. The numbers are recorded and may only go down.
+- [ ] ▶ **Memory and speed measured** (shaped with the person, 2026-12-11).
+      - **Two levels.** The whole app (its own process and its window's WebView2 processes, apart), and the core
+        alone (a counter in the tests that records each operation's peak).
+      - **A script, and a watch.** A script drives the app through the same steps every time, so two runs can be
+        compared fairly; it builds on `measure/measure.mjs` and `measure/memory.ps1`. A watch mode samples while
+        the person plays and records the peak, for what the script does not cover.
+      - **Steps, each recorded on its own:** the app just opened, with its load time; Psalm 119 with a few hundred
+        annotations; Strong's tabs at 1, 3, 5 and 10; readers (continuous) at 1 to 5; a concordance search and
+        paging through its results; zooming a reader in and out with all of that open (the stress test).
+      - **Wobble.** A step fails when it uses more than 10% over its recorded number; 10% under asks for the
+        record to be lowered.
+      - **Where.** On the person's PC at each play step, on the scratch copy. The first run measures today's app (the
+        old core): the baseline every wired module has to meet or beat.
 - [x] **Agents load wherever a session starts.** A SessionStart note in the parent folder
       `C:\Users\brady\github\wordbench-workspaces` says to work from `Main` or `Design`, so the repo's agents and hooks
       load (the earlier session ran from the parent folder, and none did).
