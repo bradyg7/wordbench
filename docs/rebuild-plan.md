@@ -132,6 +132,10 @@ What the loop's own checks turned up, kept here so it is not lost. Each line is 
 - **Depth, not size.** A module is judged by how few pieces it offers for what it does, and by how little others
   reach into it; a fixed line count missed both.
 - **Memory efficiency is a goal, included in Excellent Code Quality**, so the app runs well on small devices and on a phone.
+- **Measuring stays quick and fair** (the person, 2026-12-11). The script does the same steps every time, so a
+  change is judged against the record, not against a different afternoon's play; the watch covers real use. Each module
+  adds its own steps as it is wired, and the script's run time is kept short: a step that adds minutes and tells
+  nothing new is cut. Records only go down, so each module leaves the app better or the same.
 - **Outside guidance becomes checks, not reading.** Books and guides are not handed to agents to read. What they
   teach is turned into clippy lints and scans (no reading cost), or into a short rule the reviewer checks. The
   `codebase-design` skill already carries the idea of deep modules from *A Philosophy of Software Design*.

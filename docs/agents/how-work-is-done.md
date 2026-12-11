@@ -78,13 +78,17 @@ deleted when nothing calls it. Nothing is rebuilt that the app does not use by t
    deleting the old code it replaces. The lead does not build the module itself.
 3. **Checks.** `npm run -s scan`, `npm run -s test:scan`, clippy and the tests pass, before every commit.
    `npm run -s depth` gives each module's **public pieces** and **borrowed internals**; both are ratchets that may only
-   go down, and a rise is answered in the review. Memory is measured on the plan's scenarios and may only go down.
+   go down, and a rise is answered in the review. The core's memory counter runs with the tests; a step more than 10%
+   over its record fails.
 4. **Review** (`/code-review` from the module's first commit, Standards and Spec in fresh subagents; then the
    `reviewer` agent, which sees each new test fail with the change undone). Findings are fixed, or answered with a
    reason. Until review has checked a claim, the lead reports it as "builder says".
 5. **Play.** A dev build of the app runs on the scratch copy. The person plays the **play card**: a short checklist
    from the feature's "what must be true" items and the shape's examples. They tick each item or say what is wrong.
-   The app must work the same way or better. Nothing merges until it has been played.
+   The app must work the same way or better. Before the play, the memory script runs the same steps as every time and
+   compares them with the record (memory and load time, the app and its window apart); during the play, the watch
+   records the peak. A module that adds something the person uses (a Notebook, pages) adds its own steps to the script,
+   and the shape names them. Nothing merges until it has been played.
 6. **Retro** (`/retro`, a fresh agent, as its `SKILL.md` is written). Its suggestions go to the person ranked; a change
    to a standard, a scan or this loop needs their yes.
 7. **Record and merge.** One comment on #147 with seven links, one per step: the shape, the commits, the checks, the
