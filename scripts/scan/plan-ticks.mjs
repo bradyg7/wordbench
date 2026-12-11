@@ -2,16 +2,6 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 export const UNREVIEWED = [
-  'Write the new loop into `how-work-is-done.md`',
-  'Make this the one plan: the turnaround is marked replaced',
-  '**Pre-commit check.**',
-  '**Depth, not lines.**',
-  '**Tests use the public surface only.**',
-  '**Wired, or it is not done.**',
-  '**Stricter clippy.**',
-  '**Agents load wherever a session starts.**',
-  '**Sort the turnaround\'s leftovers**',
-  '**Count from the real `main`.**',
   'A hashed backup of the real study folder',
 ];
 

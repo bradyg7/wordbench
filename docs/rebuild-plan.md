@@ -14,18 +14,26 @@ person playing it in the app.
 These make the loop check itself, so nothing is reported done before it is.
 
 - [x] Write the new loop into `how-work-is-done.md` (2026-12-11).
+      reviewed: 39a3afc (the part A review, 2026-12-11; its findings fixed in a9d5907..e7f55e7).
 - [x] Make this the one plan: the turnaround is marked replaced, and AGENTS.md points here only (2026-12-11).
+      reviewed: 39a3afc (the part A review, 2026-12-11; its findings fixed in a9d5907..e7f55e7).
 - [x] **Pre-commit check.** Before every commit: `npm run -s scan`, `npm run -s test:scan`, clippy and the tests of
       the crates that changed. The edit hook and the scans also cover `crates/wb-cli-next`.
+      reviewed: 39a3afc (the part A review, 2026-12-11; its findings fixed in a9d5907..e7f55e7).
 - [x] **Depth, not lines.** `npm run -s depth` reports each module's public pieces and its borrowed internals (each
       `pub(crate)` item used outside its own module). Both are ratchets that may only go down. The fixed 400-line
       limit is retired.
+      reviewed: 39a3afc (the part A review, 2026-12-11; its findings fixed in a9d5907..e7f55e7).
 - [x] **Tests use the public surface only.** A scan fails when a test imports anything private from its module.
+      reviewed: 39a3afc (the part A review, 2026-12-11; its findings fixed in a9d5907..e7f55e7).
 - [x] **Wired, or it is not done.** A scan fails when a rebuilt module has no caller from the app or `wb`.
+      reviewed: 39a3afc (the part A review, 2026-12-11; its findings fixed in a9d5907..e7f55e7).
 - [x] **Stricter clippy.** 21 lints that catch wasted memory and real bugs (needless copies, slow string building,
       casts that cut a number off), on the two rebuilt crates only; style-only lints left off, and
       `missing_errors_doc` too, since it would force comments (2026-12-11).
-- [ ] ▶ **Memory and speed measured** (shaped with the person, 2026-12-11).
+      reviewed: 39a3afc (the part A review, 2026-12-11; its findings fixed in a9d5907..e7f55e7).
+- [x] **Memory and speed measured** (shaped with the person, 2026-12-11).
+      reviewed: 39a3afc (the part A review, 2026-12-11; its findings fixed in a9d5907..e7f55e7).
       - **Two levels.** The whole app (its own process and its window's WebView2 processes, apart), and the core
         alone (a counter in the tests that records each operation's peak).
       - **A script, and a watch.** A script drives the app through the same steps every time, so two runs can be
@@ -47,6 +55,7 @@ These make the loop check itself, so nothing is reported done before it is.
       `C:\Users\brady\github\wordbench-workspaces` says to work from `Main` or `Design`; a session started there does
       no code work and is told to move. It is a note, not a hook, and the parent folder is not a repository of ours:
       its `.git` is left over from an old tool, so nothing there is committed.
+      reviewed: 39a3afc (the part A review, 2026-12-11; its findings fixed in a9d5907..e7f55e7).
 - [x] **Sort the turnaround's leftovers** (2026-12-11). Step 2's nine guardrail tickets and Step 3's four are on
       `main`; Step 4's limit of one is decided (#60), and its build order is this plan's; Step 5 became this plan.
       What was still open went to:
@@ -57,8 +66,10 @@ These make the loop check itself, so nothing is reported done before it is.
       - here, F: open the parking lot (Step 6);
       - the parking lot, already there: typescript-eslint for TypeScript 7, the nine near-miss verses, the flakes,
         and the bug-fix pause, which still holds.
+      reviewed: 39a3afc (the part A review, 2026-12-11; its findings fixed in a9d5907..e7f55e7).
 - [x] **Count from the real `main`.** `git fetch` before comparing a branch with `main`; a line in
       `docs/agents/commands.md`.
+      reviewed: 39a3afc (the part A review, 2026-12-11; its findings fixed in a9d5907..e7f55e7).
 
 ## B. Wire the annotation rebuild into the app
 
@@ -66,7 +77,7 @@ The 30 commits on `feature/core-rebuild` become the first module through the new
 
 - [x] A hashed backup of the real study folder: `Documents\study-backup-2026-12-11`, 177 files, each checked by
       hash, with `hashes.sha256` inside (2026-12-11).
-- [ ] Shape: where the app's annotation commands call `wb-core-next`, the play card, and the person's questions. The
+- [ ] ▶ Shape: where the app's annotation commands call `wb-core-next`, the play card, and the person's questions. The
       first question: the app can only read the new annotation format after the move has run on the person's real
       study folder, and the installed app (old core) cannot read it after. So the move runs on the real folder in the
       same step the wired app is installed, after a fresh hashed backup, with the person's go-ahead.
