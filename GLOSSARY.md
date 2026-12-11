@@ -318,6 +318,10 @@ The person's own list of what each of their **annotations** means: a name for ea
 the least technical included, to make, change and read. Kept (the person, 2026-11-25). *In code:*
 `settings/legend.json`, `wb legend`. *Decided:* the person, 2026-11-25.
 
+### Legend entry
+One row of the **Legend**: a **style** with the name and meaning the person gave it, such as a yellow highlight named
+Covenant. *In code:* a row of `Legend`, made with `wb legend add`. *Decided:* the person, 2026-12-11.
+
 ### Link
 A reference from a **page** to anything in the app, found by itself as it is written and shown from both ends, so pages
 stay connected and build on each other. Kept; how it works and how easy it is to reach is redesigned (the person,
