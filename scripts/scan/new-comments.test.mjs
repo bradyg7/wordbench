@@ -49,3 +49,28 @@ test('the added lines are read from a diff', () => {
   ].join('\n');
   assert.deepEqual(Object.fromEntries(addedLinesFromDiff(diff)), { 'm.mjs': [4, 5, 11] });
 });
+
+test('--base finds a comment added in a commit since the base, and not an old one', async () => {
+  const { mkdtempSync, writeFileSync, rmSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const { join } = await import('node:path');
+  const { execFileSync } = await import('node:child_process');
+  const { baseProblems } = await import('./new-comments.mjs');
+  const dir = mkdtempSync(join(tmpdir(), 'wb-base-'));
+  const run = (...args) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...args], { cwd: dir, stdio: 'pipe' });
+  try {
+    run('init', '-q', '-b', 'main');
+    writeFileSync(join(dir, 'a.mjs'), '// old\nconst a = 1;\n');
+    run('add', '.');
+    run('commit', '-q', '-m', 'one');
+    run('checkout', '-q', '-b', 'work');
+    assert.deepEqual(baseProblems(dir, 'main'), []);
+    writeFileSync(join(dir, 'a.mjs'), '// old\nconst a = 1;\n// new\nconst b = 2;\n');
+    run('commit', '-q', '-am', 'two');
+    const problems = baseProblems(dir, 'main');
+    assert.equal(problems.length, 1);
+    assert.equal(problems[0].line, 3);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

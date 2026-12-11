@@ -69,6 +69,11 @@ function stagedProblems(root) {
   return [...added].flatMap(([path, lines]) => addedComments(path, git(root, ['show', `:${path}`]), lines));
 }
 
+export function baseProblems(root, base) {
+  const added = addedLinesFromDiff(git(root, ['diff', `${base}...HEAD`, '-U0', '--no-color', '--diff-filter=AMR']));
+  return [...added].flatMap(([path, lines]) => addedComments(path, git(root, ['show', `HEAD:${path}`]), lines));
+}
+
 function fileProblems(root, path) {
   if (!existsSync(resolve(root, path))) return [];
   const text = readFileSync(resolve(root, path), 'utf8');
@@ -82,7 +87,10 @@ function fileProblems(root, path) {
 if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1])) {
   const root = fileURLToPath(new URL('../..', import.meta.url));
   const at = process.argv.indexOf('--file');
-  const problems = at === -1 ? stagedProblems(root) : fileProblems(root, process.argv[at + 1].replace(/\\/g, '/'));
+  const baseAt = process.argv.indexOf('--base');
+  const problems = baseAt !== -1
+    ? baseProblems(root, process.argv[baseAt + 1])
+    : at === -1 ? stagedProblems(root) : fileProblems(root, process.argv[at + 1].replace(/\\/g, '/'));
   for (const p of problems) console.log(`${p.path}:${p.line}: ${p.scan}: ${p.message}`);
   if (problems.length) {
     console.log(`\n${about.rule}`);

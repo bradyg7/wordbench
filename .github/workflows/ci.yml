@@ -53,6 +53,8 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - uses: actions/setup-node@v4
         with:
@@ -83,6 +85,8 @@ jobs:
       - run: npm run test:no-import-listeners
       - run: npm run scan
       - run: npm run test:scan
+      - run: node scripts/scan/new-comments.mjs --base origin/main
+      - run: npm run test:measure
 
       # CODING_STANDARDS.md: no TODO, FIXME or XXX in merged code (open thoughts go to docs/turnaround-parked.md).
       # Upper case whole words, so "todo" in a UI string is not a hit. Docs, design and *.md state the rule in those
