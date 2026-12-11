@@ -26,6 +26,8 @@
     "test:webkit": "playwright test",
     "shots": "node scripts/shots-run.mjs",
     "measure": "node measure/measure.mjs",
+    "measure:memory": "node measure/memory-steps.mjs",
+    "test:measure": "node --test measure/memory-compare.test.mjs measure/memory-sample.test.mjs",
     "site:dev": "vite --config site/vite.config.ts",
     "site:build": "tsc -p site && vite build --config site/vite.config.ts",
     "release:check": "node scripts/release/check.mjs",

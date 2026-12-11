@@ -72,6 +72,28 @@ use that server: they start this clone's own vite on a port picked from the clon
 it by hand) and never reuse a running one. If the port is taken, the run stops with "is already used". A fresh clone
 needs `npm install` and `npm run fixtures` before the tests.
 
+## Memory and speed measured
+
+Two levels (rebuild plan, part A). Run both at each play step of the rebuild, before the person plays, and keep the
+numbers at or under the record.
+
+```
+npx tauri build --no-bundle && cargo build --release -p wb-cli       # the release app and wb the script drives
+npm run measure:memory                                               # the steps; fails when a step is over measure/memory-record.json by more than 10%
+npm run measure:memory -- --write                                    # the run becomes the record (after a clean-up lowered it: the run says "lower the record")
+npm run measure:memory -- --watch [pid]                              # samples every second while the person plays; Ctrl+C writes the peak to measure/out/memory-watch-peak.json
+npm run test:measure                                                 # the compare and sample logic
+cargo test -p wb-core-next --test peak_memory                        # the core's peak bytes against crates/wb-core-next/tests/peak-bytes.json (WB_WRITE_PEAKS=1 rewrites it)
+```
+
+The script copies `%TEMP%\bible-workbench-rs\study-scratch` (`scripts/scratch-study.ps1` makes it), adds 176 highlights, 176
+underlines and 44 margin notes on Psalm 119 to the copy through `wb`, and runs the release app on it: opened (with load
+time), Psalm 119, Strong's tabs at 1, 3, 5, 10, readers at 1 to 5, a concordance search and paging, and the zoom stress
+test. Each step records the app process and its WebView2 processes apart (private MB and working set) and its time. The
+watch with no pid picks only an app running from this clone's `target` folder, never the installed app (name its pid to
+watch that); start the app you watch on the scratch copy. Re-making the scratch copy changes what the baseline measures:
+write the record again then.
+
 ## CodeGraph
 
 (the person, 2026-11-22: in every session.) `.mcp.json` starts the `codegraph` server and `.claude/settings.json` turns

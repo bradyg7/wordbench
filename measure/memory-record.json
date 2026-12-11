@@ -1,0 +1,105 @@
+{
+ "recorded": "2026-12-11T20:42:18.765Z",
+ "exe_mb": 61.9,
+ "annotations": 396,
+ "steps": {
+  "opened": {
+   "app_private_mb": 25.8,
+   "app_ws_mb": 49.3,
+   "window_private_mb": 404.7,
+   "window_ws_mb": 608.9,
+   "ms": 955
+  },
+  "psalm119": {
+   "app_private_mb": 25.9,
+   "app_ws_mb": 49,
+   "window_private_mb": 455.2,
+   "window_ws_mb": 666.1,
+   "ms": 235
+  },
+  "strongs_1": {
+   "app_private_mb": 27.7,
+   "app_ws_mb": 51.1,
+   "window_private_mb": 438.8,
+   "window_ws_mb": 651.3,
+   "ms": 167
+  },
+  "strongs_3": {
+   "app_private_mb": 27.1,
+   "app_ws_mb": 50.8,
+   "window_private_mb": 426,
+   "window_ws_mb": 639.4,
+   "ms": 174
+  },
+  "strongs_5": {
+   "app_private_mb": 29.3,
+   "app_ws_mb": 51.9,
+   "window_private_mb": 401.3,
+   "window_ws_mb": 615,
+   "ms": 128
+  },
+  "strongs_10": {
+   "app_private_mb": 29.2,
+   "app_ws_mb": 51.9,
+   "window_private_mb": 381.2,
+   "window_ws_mb": 605.2,
+   "ms": 189
+  },
+  "readers_1": {
+   "app_private_mb": 29.2,
+   "app_ws_mb": 51.9,
+   "window_private_mb": 279.5,
+   "window_ws_mb": 503.6,
+   "ms": 0
+  },
+  "readers_2": {
+   "app_private_mb": 29.8,
+   "app_ws_mb": 52.3,
+   "window_private_mb": 397.3,
+   "window_ws_mb": 614.9,
+   "ms": 65
+  },
+  "readers_3": {
+   "app_private_mb": 29.9,
+   "app_ws_mb": 52.4,
+   "window_private_mb": 415.5,
+   "window_ws_mb": 640.9,
+   "ms": 71
+  },
+  "readers_4": {
+   "app_private_mb": 29.9,
+   "app_ws_mb": 52.4,
+   "window_private_mb": 401.3,
+   "window_ws_mb": 626.7,
+   "ms": 84
+  },
+  "readers_5": {
+   "app_private_mb": 26.5,
+   "app_ws_mb": 50.7,
+   "window_private_mb": 400.7,
+   "window_ws_mb": 624.8,
+   "ms": 89
+  },
+  "concordance_search": {
+   "app_private_mb": 27.3,
+   "app_ws_mb": 51.7,
+   "window_private_mb": 401.1,
+   "window_ws_mb": 627.3,
+   "ms": 566
+  },
+  "concordance_paging": {
+   "app_private_mb": 27.3,
+   "app_ws_mb": 51.8,
+   "window_private_mb": 357,
+   "window_ws_mb": 584.3,
+   "ms": 270
+  },
+  "zoom_stress": {
+   "app_private_mb": 27.3,
+   "app_ws_mb": 51.8,
+   "window_private_mb": 355.3,
+   "window_ws_mb": 584.7,
+   "ms": 5424
+  }
+ }
+}
