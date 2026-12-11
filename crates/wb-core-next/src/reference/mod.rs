@@ -266,32 +266,19 @@ pub enum Scope {
 impl Scope {
     /// Book ids joined by commas are read too, because the window sends a scope that way.
     pub fn parse(typed: &str) -> Result<Scope> {
-        let key = letters_and_digits(typed);
-        match key.as_str() {
+        match letters_and_digits(typed).as_str() {
             "" | "all" => return Ok(Scope::All),
-            "ot" => return Ok(Scope::Testament(Testament::Old)),
-            "nt" => return Ok(Scope::Testament(Testament::New)),
+            "ot" | "oldtestament" => return Ok(Scope::Testament(Testament::Old)),
+            "nt" | "newtestament" => return Ok(Scope::Testament(Testament::New)),
             _ => {}
         }
-        let ids: Option<Vec<u32>> = typed
-            .split(',')
-            .map(|x| {
-                x.trim()
-                    .parse()
-                    .ok()
-                    .filter(|n| books::BOOKS.iter().any(|b| b.id == *n))
-            })
-            .collect();
-        if let Some(ids) = ids {
-            return Ok(Scope::Books(ids));
+        let mut ids = vec![];
+        for part in typed.split(',').map(str::trim).filter(|p| !p.is_empty()) {
+            ids.extend(book_ids(part)?);
         }
-        if let Some(group) = books::GROUPS
-            .iter()
-            .find(|g| g.name == key || g.also.contains(&key.as_str()))
-        {
-            return Ok(Scope::Books((group.first..=group.last).collect()));
-        }
-        Ok(Scope::Books(vec![book(typed)?.id]))
+        ids.sort_unstable();
+        ids.dedup();
+        Ok(Scope::Books(ids))
     }
 
     pub fn covers(&self, book: &Book) -> bool {
@@ -301,6 +288,29 @@ impl Scope {
             Scope::Books(ids) => ids.contains(&book.id),
         }
     }
+}
+
+fn book_ids(part: &str) -> Result<Vec<u32>> {
+    if let Ok(n) = part.parse::<u32>() {
+        return books::BOOKS
+            .iter()
+            .find(|b| b.id == n)
+            .map(|b| vec![b.id])
+            .ok_or_else(|| Error::new(format!("No book number {n}.")));
+    }
+    let Some((first, last)) = part.split_once(['-', '–']).or_else(|| split_at_to(part)) else {
+        return Ok(vec![book(part)?.id]);
+    };
+    let (first, last) = (book(first)?.id, book(last)?.id);
+    if last < first {
+        return Err(Error::new(format!("“{part}” ends before it starts.")));
+    }
+    Ok((first..=last).collect())
+}
+
+fn split_at_to(part: &str) -> Option<(&str, &str)> {
+    let at = part.to_ascii_lowercase().find(" to ")?;
+    Some((&part[..at], &part[at + 4..]))
 }
 
 /// Written in the form the window and the old lookups read, so both can take a scope from here.

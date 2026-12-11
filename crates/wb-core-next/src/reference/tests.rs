@@ -149,15 +149,48 @@ fn scopes_cover_their_books() {
     let mat = book("mat").unwrap();
     assert!(Scope::All.covers(num));
     assert!(Scope::parse("OT").unwrap().covers(num) && !Scope::parse("OT").unwrap().covers(mat));
-    assert!(Scope::parse("gospels").unwrap().covers(mat));
+    assert!(Scope::parse("new testament").unwrap().covers(mat));
     assert_eq!(Scope::parse("40, 41").unwrap(), Scope::Books(vec![40, 41]));
     assert!(Scope::parse("Hezekiah").is_err());
 }
 
-/// These groups judged authorship or tradition, so a search scope must never mean them again.
+/// Named groups judge authorship or tradition; only the KJV's own two testaments are scopes.
 #[test]
 fn groups_that_judge_are_not_scopes() {
-    for typed in ["general", "catholic", "moses", "twelve"] {
+    for typed in [
+        "general",
+        "catholic",
+        "moses",
+        "twelve",
+        "paul",
+        "pauline",
+        "gospels",
+        "epistles",
+        "pentateuch",
+        "torah",
+        "law",
+        "history",
+        "wisdom",
+        "poetry",
+        "prophets",
+        "major",
+        "minor",
+    ] {
         assert!(Scope::parse(typed).is_err(), "{typed} is still a scope");
     }
+}
+
+#[test]
+fn scopes_join_ranges_and_books_with_commas() {
+    let ids = |typed: &str| match Scope::parse(typed).unwrap() {
+        Scope::Books(ids) => ids,
+        other => panic!("{other:?}"),
+    };
+    let romans_to_philemon: Vec<u32> = (45..=57).collect();
+    assert_eq!(ids("Romans to Philemon"), romans_to_philemon);
+    assert_eq!(ids("ROM-PHM"), romans_to_philemon);
+    assert_eq!(ids("Rom–Phm, Rev"), [romans_to_philemon, vec![66]].concat());
+    assert_eq!(ids("Rev, Gen, Gen"), [1, 66]);
+    assert!(Scope::parse("Phm to Rom").is_err());
+    assert!(Scope::parse("Rom, Hezekiah").is_err());
 }

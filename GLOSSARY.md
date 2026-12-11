@@ -509,11 +509,11 @@ and pass every good one. Scans replace much of what tests did. *Avoid:* lint (a 
 app; a scan reads the code). *In code:* `scripts/scan/<name>.mjs`, `npm run scan`. *Decided:* the person, 2026-12-10.
 
 ### Scope
-The books a search covers: the whole Bible, one testament, a run or list of books, or a named group (the pentateuch, the
-gospels, Paul's letters). A group is a fact the person can check, never a judgment: it follows the KJV's order of books
-or the text itself (Paul's letters are the ones that open by naming him), and it always shows its books. *Avoid:* range.
+The books a search covers: the whole Bible, the Old or New Testament, or books and runs of books joined by commas
+("Romans to Philemon, Revelation", "ROM-PHM, REV"). There are no named groups such as the gospels or Paul's letters:
+naming a group is a judgment of authorship or tradition, and only the two testaments are the KJV's own. *Avoid:* range.
 *In code:* `reference::Scope`. *See:* [#106](https://github.com/bradyg7/wordbench/issues/106), where choosing a scope is
-designed. *Decided:* the person, 2026-12-10.
+designed. *Decided:* the person, 2026-12-10; groups removed the same day.
 
 ### Search
 Finding anything written or saved, the person's or a source's, by a word, a topic or a verse. The goal is one search
