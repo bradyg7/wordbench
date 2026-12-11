@@ -13,7 +13,7 @@ impl Beside {
     pub fn of(bible: &Bible, reference: &Reference) -> Result<Beside> {
         if reference.from.chapter != reference.to.chapter {
             return Err(Error::new(
-                "A margin note sits beside a verse, verses of one chapter, or a chapter (Num 25:11, Num 25:10-13, Num 25).",
+                "A margin note sits beside a verse, verses of one chapter, or a chapter (Gen 1:1, Gen 1:1-3, Gen 1).",
             ));
         }
         let verses = reference
@@ -83,10 +83,6 @@ impl Beside {
 
     pub fn label(&self) -> String {
         self.reference().label()
-    }
-
-    pub fn is_chapter(&self) -> bool {
-        self.verses.is_none()
     }
 
     pub(super) fn overlaps(&self, first: u32, last: u32) -> bool {

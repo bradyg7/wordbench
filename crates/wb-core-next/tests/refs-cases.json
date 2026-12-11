@@ -41,14 +41,14 @@
    "anchor": "JHN.3:16-3:18"
   },
   {
-   "in": "Num 25:10-26:4",
-   "book": "Numbers",
-   "c1": 25,
-   "v1": 10,
-   "c2": 26,
-   "v2": 4,
-   "label": "Numbers 25:10–26:4",
-   "anchor": "NUM.25:10-26:4"
+   "in": "Gen 1:26-2:3",
+   "book": "Genesis",
+   "c1": 1,
+   "v1": 26,
+   "c2": 2,
+   "v2": 3,
+   "label": "Genesis 1:26–2:3",
+   "anchor": "GEN.1:26-2:3"
   },
   {
    "in": "Romans",
@@ -158,15 +158,15 @@
   },
   {
    "in": "John 3:18-16",
-   "error": "A range runs upward, like John 3:16-18 or Num 25:10-26:4."
+   "error": "A range runs upward, like John 3:16-18 or Gen 1:26-2:3."
   },
   {
    "in": "Num 26:4-25:10",
-   "error": "A range runs upward, like John 3:16-18 or Num 25:10-26:4."
+   "error": "A range runs upward, like John 3:16-18 or Gen 1:26-2:3."
   },
   {
    "in": "John 3:16-",
-   "error": "Give a reference like John 3:16, John 3-5, Num 25:10-26:4 or Jude."
+   "error": "Give a reference like John 3:16, John 3-5, Gen 1:26-2:3 or Jude."
   },
   {
    "in": "",

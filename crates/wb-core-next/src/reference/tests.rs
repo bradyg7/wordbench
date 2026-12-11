@@ -103,11 +103,11 @@ fn every_book_once_in_canon_order() {
 #[test]
 fn anchors_read_and_write_the_same_text() {
     for (text, kind) in [
-        ("NUM.25:11", AnchorKind::Verse),
-        ("NUM.25:11.12", AnchorKind::Word),
-        ("NUM.25:11.3-25:12.5", AnchorKind::Phrase),
-        ("NUM.25:7-25:13", AnchorKind::Verses),
-        ("H7065", AnchorKind::Lemma),
+        ("GEN.1:1", AnchorKind::Verse),
+        ("GEN.1:1.4", AnchorKind::Word),
+        ("GEN.1:1.3-1:2.5", AnchorKind::Phrase),
+        ("GEN.1:1-1:5", AnchorKind::Verses),
+        ("H430", AnchorKind::Lemma),
         ("G25", AnchorKind::Lemma),
     ] {
         let a = Anchor::parse(text).unwrap();
@@ -115,22 +115,22 @@ fn anchors_read_and_write_the_same_text() {
         assert_eq!(a.to_string(), text);
     }
     assert_eq!(
-        Anchor::parse(" NUM.25:11-25:11 ").unwrap().to_string(),
-        "NUM.25:11"
+        Anchor::parse(" GEN.1:1-1:1 ").unwrap().to_string(),
+        "GEN.1:1"
     );
     assert_eq!(
-        Anchor::parse("NUM.25:11.4-25:11.4").unwrap().kind(),
+        Anchor::parse("GEN.1:1.4-1:1.4").unwrap().kind(),
         AnchorKind::Word
     );
     assert_eq!(
-        Anchor::parse("NUM.25:11.4-25:12").unwrap_err().message(),
+        Anchor::parse("GEN.1:1.4-1:2").unwrap_err().message(),
         "A phrase needs a word position at both ends."
     );
     assert_eq!(
-        Anchor::parse("NUM.25:11-24:2").unwrap_err().message(),
+        Anchor::parse("GEN.2:1-1:31").unwrap_err().message(),
         "The end of the anchor comes before its start."
     );
-    for bad in ["", "NUM", "XYZ.1:1", "NUM.25", "NUM.a:1", "H", "H123456"] {
+    for bad in ["", "GEN", "XYZ.1:1", "GEN.1", "GEN.a:1", "H", "H123456"] {
         assert!(
             Anchor::parse(bad)
                 .unwrap_err()
@@ -143,10 +143,10 @@ fn anchors_read_and_write_the_same_text() {
 
 #[test]
 fn scopes_cover_their_books() {
-    let num = book("num").unwrap();
+    let gen = book("gen").unwrap();
     let mat = book("mat").unwrap();
-    assert!(Scope::All.covers(num));
-    assert!(Scope::parse("OT").unwrap().covers(num) && !Scope::parse("OT").unwrap().covers(mat));
+    assert!(Scope::All.covers(gen));
+    assert!(Scope::parse("OT").unwrap().covers(gen) && !Scope::parse("OT").unwrap().covers(mat));
     assert!(Scope::parse("new testament").unwrap().covers(mat));
     assert_eq!(Scope::parse("40, 41").unwrap(), Scope::Books(vec![40, 41]));
     assert!(Scope::parse("Hezekiah").is_err());

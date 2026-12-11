@@ -96,7 +96,7 @@ pub struct Reference {
     pub to: Point,
 }
 
-const HOW_TO_TYPE: &str = "Give a reference like John 3:16, John 3-5, Num 25:10-26:4 or Jude.";
+const HOW_TO_TYPE: &str = "Give a reference like John 3:16, John 3-5, Gen 1:26-2:3 or Jude.";
 
 impl Reference {
     pub fn parse(typed: &str) -> Result<Reference> {
@@ -142,7 +142,7 @@ impl Reference {
             || (to.chapter == from.chapter && to.verse.is_some() && to.verse < from.verse);
         if backwards {
             return Err(Error::new(
-                "A range runs upward, like John 3:16-18 or Num 25:10-26:4.",
+                "A range runs upward, like John 3:16-18 or Gen 1:26-2:3.",
             ));
         }
         Ok(Reference { book, from, to })
