@@ -6820,6 +6820,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "wb-cli-next"
+version = "0.3.2"
+dependencies = [
+ "serde",
+ "serde_json",
+ "wb-core-next",
+]
+
+[[package]]
 name = "wb-core"
 version = "0.3.2"
 dependencies = [

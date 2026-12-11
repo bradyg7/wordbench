@@ -125,6 +125,19 @@ fn a_second_run_finds_nothing_to_move_and_makes_no_second_backup() {
 }
 
 #[test]
+fn another_folder_alone_is_merged_in_with_a_backup_of_this_one() {
+    let Some(bible) = bible() else { return };
+    let (scratch, other) = (Scratch::new(), Scratch::new());
+    let (folder, old) = (scratch.folder(), other.folder());
+    other_files(&old);
+    let report = run(&folder, &bible, Some(&old), minute(1)).unwrap();
+    assert_eq!(rough(&report), (0, 2, 0, 1, 0));
+    assert!(report.backup().is_some());
+    let notes = Annotations::new(&folder, &bible);
+    assert_eq!(notes.find(&Filter::default()).unwrap().len(), 2);
+}
+
+#[test]
 fn an_annotation_already_in_annotations_is_counted_and_not_doubled() {
     let Some(bible) = bible() else { return };
     let scratch = Scratch::new();

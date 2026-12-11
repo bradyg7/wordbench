@@ -22,14 +22,14 @@ const KINDS: [Kind; 5] = [
 ];
 
 impl Kind {
-    fn parse(typed: &str) -> Result<Kind> {
+    pub fn parse(typed: &str) -> Result<Kind> {
         let t = typed.trim().to_lowercase();
         KINDS.into_iter().find(|k| k.name() == t).ok_or_else(|| {
             Error::new("An annotation is a highlight, underline, circle, box or arrow.")
         })
     }
 
-    fn name(self) -> &'static str {
+    pub fn name(self) -> &'static str {
         match self {
             Kind::Highlight => "highlight",
             Kind::Underline => "underline",

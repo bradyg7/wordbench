@@ -250,7 +250,7 @@ impl Plan {
     }
 
     fn is_empty(&self) -> bool {
-        self.to_trash.is_empty() && self.old_trash.is_empty()
+        self.to_trash.is_empty() && self.old_trash.is_empty() && self.report.merged == 0
     }
 
     fn write(mut self, folder: &StudyFolder, now: SystemTime) -> Result<Option<String>> {
