@@ -31,6 +31,18 @@ pub fn new_id(prefix: &str) -> String {
     )
 }
 
+pub fn stamp(at: SystemTime) -> String {
+    let secs = secs(at);
+    let (y, m, d) = civil((secs / DAY) as i64);
+    let s = secs % DAY;
+    format!(
+        "{y:04}-{m:02}-{d:02}T{:02}:{:02}:{:02}Z",
+        s / 3600,
+        s / 60 % 60,
+        s % 60
+    )
+}
+
 fn compact(secs: u64) -> String {
     let (y, m, d) = civil((secs / DAY) as i64);
     let s = secs % DAY;

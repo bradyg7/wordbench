@@ -154,6 +154,27 @@ impl StudyFolder {
         Ok(entry.files)
     }
 
+    pub fn held(&self, id: &str) -> Result<Vec<(String, String)>> {
+        let read = |file: std::path::PathBuf, rel: String| {
+            fs::read(&file)
+                .ok()
+                .and_then(|bytes| String::from_utf8(bytes).ok())
+                .map(|text| (rel.clone(), text))
+                .ok_or_else(|| super::unreadable(&rel))
+        };
+        if !is_entry_id(id) {
+            return Ok(vec![read(self.old_file(id)?, id.to_string())?]);
+        }
+        let entry = self.entry(id)?;
+        let dir = path::inside(&self.root, &format!("{ENTRIES}/{id}/files"))?;
+        entry
+            .files
+            .into_iter()
+            .filter(|rel| dir.join(rel).is_file())
+            .map(|rel| read(dir.join(&rel), rel))
+            .collect()
+    }
+
     pub fn put_back_old(&self, name: &str, to_rel: &str) -> Result<()> {
         path::not_trash(to_rel)?;
         let held = self.old_file(name)?;

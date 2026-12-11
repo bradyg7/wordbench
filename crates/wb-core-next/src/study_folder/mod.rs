@@ -5,9 +5,9 @@ mod path;
 mod trash;
 
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;
 
-pub use clock::new_id;
+pub use clock::{new_id, stamp};
 pub use trash::{Trashed, TRASH_DAYS};
 
 use crate::{Error, Result};

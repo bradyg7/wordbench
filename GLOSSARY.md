@@ -42,8 +42,11 @@ textbook: a **highlight**, **underline**, **circle**, **box**, **arrow** or **ma
 All annotations are one family, named in one **Legend**, and stay easy to reach and to search. To *mark up* is the act
 of adding any of them. This is how the person makes their Bible their own and stays organized in it. Whether a margin
 note can sit on a reference-work entry is open (the person, 2026-11-25). Until 2026-11-25: called a mark, and only on
-the Bible. *Avoid:* mark, markup. *In code:* `marks/<BOOK>.json`, `wb mark` (renamed by a designed ticket; the files on
-disk only by a designed, backed-up move). *Decided:* the person, 2026-11-18 (marks MK7-1) and 2026-11-25 (the word).
+the Bible. Each drawn annotation has a **kind** and a **style**; a margin note is an annotation with its own module, not
+a kind. *Avoid:* mark, markup (retired in the code and the study folder too, 2026-12-11). *In code:* `annotation` in
+the rebuilt core, `annotations/<BOOK>.json` after the one backed-up move that also folds in the old `highlights/`;
+until then `marks/<BOOK>.json` and `wb mark`. *Decided:* the person, 2026-11-18 (marks MK7-1), 2026-11-25 (the word)
+and 2026-12-11 (the code and the files).
 
 ### `any`
 A TypeScript type that means "anything". The compiler stops checking a value typed `any`, and the unchecking spreads to
@@ -300,6 +303,10 @@ A line or passage in a **page** set apart, coloured, as one to remember; one of 
 in the Notebook issue), block (every paragraph is a block), star (reads as a favourite), note box. *Decided:* the
 person, 2026-11-20 and 2026-11-25.
 
+### Kind
+Which drawing an **annotation** is: exactly a **highlight**, **underline**, **circle**, **box** or **arrow**. A
+**margin note** is an annotation but not a kind. *Avoid:* type. *In code:* `Kind`. *Decided:* the person, 2026-12-11.
+
 ## L
 
 ### Lead
@@ -551,6 +558,12 @@ plans, feedback and settings, in this app's formats. Back it up and the whole st
 reference works are not in it; they come with the app. The app makes it by itself, and settings can point to another.
 See **Real study folder** for the one that must never be touched by tests. *Avoid:* Library (until 2026-11-25 the study
 folder and the Bible database together, and a page's name; *in code:* `library.rs`). *Decided:* the person, 2026-11-25.
+
+### Style
+An **annotation**'s **kind** and color, and for an **underline** its 1, 2 or 3 lines, such as a yellow highlight or a
+red double underline. The **Legend** gives a style its name and meaning; a style it does not name is shown as Unnamed.
+*In code:* `Style`; written `kind:color[:lines]` in `wb legend`. *Decided:* the person, 2026-11-18 (marks MK7-2) and
+2026-12-11 (the word).
 
 ## T
 

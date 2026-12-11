@@ -1,3 +1,4 @@
+pub mod annotation;
 pub mod bible;
 mod database;
 pub mod reference;

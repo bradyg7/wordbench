@@ -1,26 +1,9 @@
 use super::*;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-struct Scratch(PathBuf);
+pub(crate) mod scratch;
 
-impl Scratch {
-    fn new() -> Scratch {
-        let dir = std::env::temp_dir()
-            .join("wb-core-next-tests")
-            .join(new_id("folder"));
-        fs::create_dir_all(&dir).unwrap();
-        Scratch(dir)
-    }
-    fn folder(&self) -> StudyFolder {
-        StudyFolder::open(&self.0).unwrap()
-    }
-}
-
-impl Drop for Scratch {
-    fn drop(&mut self) {
-        let _ = fs::remove_dir_all(&self.0);
-    }
-}
+use scratch::Scratch;
 
 fn day(n: u64) -> SystemTime {
     UNIX_EPOCH + Duration::from_secs(1_800_000_000 + n * clock::DAY)
