@@ -1,0 +1,115 @@
+mod annotation_cmd;
+mod args;
+mod json;
+mod legend_cmd;
+mod move_cmd;
+mod show;
+
+use serde::Serialize;
+use std::path::PathBuf;
+use std::time::SystemTime;
+use wb_core_next::annotation::Annotations;
+use wb_core_next::bible::Bible;
+use wb_core_next::study_folder::StudyFolder;
+use wb_core_next::{Error, Result};
+
+pub struct Ctx {
+    pub study: Option<PathBuf>,
+    pub bible: Option<PathBuf>,
+    pub now: SystemTime,
+}
+
+impl Ctx {
+    pub fn from_env() -> Ctx {
+        Ctx {
+            study: std::env::var_os("WB_STUDY_DIR").map(PathBuf::from),
+            bible: std::env::var_os("WB_BIBLE_DB").map(PathBuf::from),
+            now: SystemTime::now(),
+        }
+    }
+}
+
+pub(crate) struct Session {
+    pub(crate) folder: StudyFolder,
+    pub(crate) bible: Bible,
+    pub(crate) now: SystemTime,
+}
+
+impl Session {
+    pub(crate) fn open(ctx: &Ctx) -> Result<Session> {
+        let study = ctx.study.as_ref().ok_or_else(|| {
+            Error::new(
+                "There is no study folder to use. Set WB_STUDY_DIR to a scratch copy (scripts/scratch-study.ps1).",
+            )
+        })?;
+        let bible = ctx.bible.as_ref().ok_or_else(|| {
+            Error::new("There is no Bible database to use. Set WB_BIBLE_DB to where the file is.")
+        })?;
+        Ok(Session {
+            folder: StudyFolder::open(study)?,
+            bible: Bible::open(bible)?,
+            now: ctx.now,
+        })
+    }
+
+    pub(crate) fn notes(&self) -> Annotations<'_> {
+        Annotations::new(&self.folder, &self.bible)
+    }
+}
+
+pub(crate) fn output<T: Serialize>(
+    json: bool,
+    value: &T,
+    text: impl FnOnce() -> String,
+) -> Result<String> {
+    if json {
+        json::render(value)
+    } else {
+        Ok(text())
+    }
+}
+
+pub fn run(args: &[String], ctx: &Ctx) -> Result<String> {
+    let json = args.iter().any(|a| a == "--json");
+    let tokens: Vec<String> = args.iter().filter(|a| *a != "--json").cloned().collect();
+    let Some((first, rest)) = tokens.split_first() else {
+        return Ok(usage());
+    };
+    match first.as_str() {
+        "help" | "--help" => Ok(usage()),
+        "annotation" => annotation_cmd::run(rest, json, ctx),
+        "legend" => legend_cmd::run(rest, json, ctx),
+        "move-old-annotations" => move_cmd::run(rest, json, ctx),
+        other => Err(Error::new(format!(
+            "wb-next has no command “{other}”. Run wb-next help to see the commands."
+        ))),
+    }
+}
+
+pub fn usage() -> String {
+    [
+        "wb-next works on a scratch copy of the study folder (WB_STUDY_DIR) and the Bible database (WB_BIBLE_DB).",
+        "Add --json to any command for the same facts as JSON.",
+        "",
+        "annotation add <ref> [--words A-B] --style <style or legend entry> [--to <ref> [--words N]]",
+        "annotation at <ref> [--words A-B]",
+        "annotation in <passage>",
+        "annotation find [--kind K] [--color C] [--style S] [--book B] [--since DAY] [--until DAY]",
+        "annotation show <id>",
+        "annotation restyle <id> --style <style or legend entry>",
+        "annotation delete <id>",
+        "annotation put-back <trash id>",
+        "annotation changed-words",
+        "",
+        "legend",
+        "legend add --style <style> --name <name> [--meaning <text>]",
+        "legend change <entry> [--name N] [--meaning M] [--color C --everything|--entry-only] [--quick on|off] [--key K|none] [--take-key]",
+        "legend move <entry> --to <position>",
+        "legend remove <entry>",
+        "legend uses <entry>",
+        "",
+        "move-old-annotations --rehearse [--merge-from <folder>]",
+        "move-old-annotations --run [--merge-from <folder>]",
+    ]
+    .join("\n")
+}
