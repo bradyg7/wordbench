@@ -67,6 +67,8 @@ The 30 commits on `feature/core-rebuild` become the first module through the new
 - [ ] The open decisions from the review: the five named colors (the idea on
       [#101](https://github.com/bradyg7/wordbench/issues/101): any color from a picker, each with a light, dark and
       e-ink form), and the word "legend entry".
+- [ ] The play card holds **annotations stay on their words while the text zooms in and out**: each mark grows,
+      shrinks and moves with its words, at every zoom step, in a continuous reader (seen 2026-12-11, below).
 - [ ] Build, checks, review, play, retro, record and merge.
 - [ ] Release it through the release gate (`release.yml`'s `gate` and `smoke` jobs), the first release to pass it,
       and install it with the move, as the shape question above says.
@@ -104,7 +106,7 @@ In the order of [#147](https://github.com/bradyg7/wordbench/issues/147), each wi
 
 Each component designed and played first, then the same loop. The list is made with the person when D is done.
 
-- [ ] Make the component list.
+- [ ] Make the component list. The reader's annotation drawing is on it, held to the zoom item in B.
 
 ## F. Open the parking lot
 
@@ -117,6 +119,9 @@ the loop or closed.
 
 What the loop's own checks turned up, kept here so it is not lost. Each line is dated.
 
+- 2026-12-11: the person saw, while the memory script zoomed a reader, that annotations do not follow their words:
+  the text resizes and the marks do not grow, shrink or move the same way. It is on B's play card, and the memory
+  script's zoom step is where it shows.
 - 2026-12-11: the test-surface scan cannot see private fields reached in a test, private methods with a common name
   (`len`, `get`, `new`), `use … as` aliases or macros; the reviewer checks these by eye.
 - 2026-12-11: the borrowed-internals count matches methods by name, so it can count one too many
