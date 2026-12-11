@@ -1,5 +1,5 @@
 // Code uses the glossary's words. These are the retired words the old code still uses for something the glossary now
-// names otherwise; ordinary English words in a glossary *Avoid:* list (note, place, view, field) are left out, since
+// names otherwise; ordinary English words in a glossary *Avoid:* list (note, view, field) are left out, since
 // they mean other things in code too.
 import { lineOf } from './rust.mjs';
 
@@ -27,6 +27,7 @@ export const RETIRED = {
   modal: 'prompt',
   pencil: 'underline',
   finding: 'feedback',
+  place: 'reference (or save, for a set item)',
 };
 
 // "mark" as a verb (mark_seen, mark_as_read) is ordinary English, not the retired word for an annotation.

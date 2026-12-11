@@ -132,14 +132,13 @@ const fn group(name: &'static str, first: u32, last: u32, also: &'static [&'stat
 }
 
 pub(super) const GROUPS: &[Group] = &[
-    group("pentateuch", 1, 5, &["torah", "law", "moses"]),
+    group("pentateuch", 1, 5, &["torah", "law"]),
     group("history", 6, 17, &["historical"]),
     group("wisdom", 18, 22, &["poetry", "poetical"]),
     group("prophets", 23, 39, &["prophet"]),
     group("major", 23, 27, &["majorprophets"]),
-    group("minor", 28, 39, &["minorprophets", "twelve"]),
+    group("minor", 28, 39, &["minorprophets"]),
     group("gospels", 40, 43, &["gospel"]),
     group("paul", 45, 57, &["pauline", "pauls"]),
-    group("general", 58, 65, &["catholic"]),
     group("epistles", 45, 65, &["letters", "epistle"]),
 ];

@@ -12,7 +12,7 @@ fn references_match_the_saved_cases() {
     let cases = cases();
     for c in cases["spans"].as_array().unwrap() {
         let typed = c["in"].as_str().unwrap();
-        match Passage::parse(typed) {
+        match Reference::parse(typed) {
             Ok(p) => {
                 assert!(
                     c.get("error").is_none(),
@@ -152,4 +152,12 @@ fn scopes_cover_their_books() {
     assert!(Scope::parse("gospels").unwrap().covers(mat));
     assert_eq!(Scope::parse("40, 41").unwrap(), Scope::Books(vec![40, 41]));
     assert!(Scope::parse("Hezekiah").is_err());
+}
+
+/// These groups judged authorship or tradition, so a search scope must never mean them again.
+#[test]
+fn groups_that_judge_are_not_scopes() {
+    for typed in ["general", "catholic", "moses", "twelve"] {
+        assert!(Scope::parse(typed).is_err(), "{typed} is still a scope");
+    }
 }

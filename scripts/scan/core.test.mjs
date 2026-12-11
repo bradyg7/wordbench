@@ -11,16 +11,16 @@ const hits = (name, path, text) => problemsIn(path, text, scan(name));
 const CASES = {
   'core-layers': {
     good: [
-      ['bible/mod.rs', 'use crate::place::Book;\nuse crate::{Error, Result};'],
-      ['place/anchor.rs', 'use crate::place::Spot; // crate::bible is mentioned only here'],
-      ['lib.rs', 'pub mod place;\npub mod bible;'],
+      ['bible/mod.rs', 'use crate::reference::Book;\nuse crate::{Error, Result};'],
+      ['reference/anchor.rs', 'use crate::reference::Spot; // crate::bible is mentioned only here'],
+      ['lib.rs', 'pub mod reference;\npub mod bible;'],
       ['bible.rs', 'let s = "crate::page::Page";'],
     ],
     bad: [
-      ['place/mod.rs', 'use crate::bible::Bible;'],
+      ['reference/mod.rs', 'use crate::bible::Bible;'],
       ['bible.rs', 'use crate::study_folder::read;'],
-      ['place/mod.rs', 'use crate::{Error, bible::Bible};'],
-      ['place/mod.rs', 'use wb_core::places::Span;'],
+      ['reference/mod.rs', 'use crate::{Error, bible::Bible};'],
+      ['reference/mod.rs', 'use wb_core::places::Span;'],
       ['nowhere.rs', 'pub fn f() {}'],
     ],
   },
@@ -51,32 +51,32 @@ const CASES = {
   },
   'core-no-crash': {
     good: [
-      ['place/mod.rs', 'let n = text.parse().unwrap_or(u32::MAX);'],
-      ['place/mod.rs', 'let s = "never unwrap() here"; // or panic!'],
-      ['place/mod.rs', "fn f<'a>(x: &'a str) -> &'a str { x }"],
-      ['place/tests.rs', 'let v = parse("Gen 1").unwrap();'],
-      ['place/mod.rs', '#[cfg(test)]\nmod tests { fn t() { f().unwrap(); } }'],
+      ['reference/mod.rs', 'let n = text.parse().unwrap_or(u32::MAX);'],
+      ['reference/mod.rs', 'let s = "never unwrap() here"; // or panic!'],
+      ['reference/mod.rs', "fn f<'a>(x: &'a str) -> &'a str { x }"],
+      ['reference/tests.rs', 'let v = parse("Gen 1").unwrap();'],
+      ['reference/mod.rs', '#[cfg(test)]\nmod tests { fn t() { f().unwrap(); } }'],
     ],
     bad: [
-      ['place/mod.rs', 'let v = parse(text).unwrap();'],
-      ['place/mod.rs', 'let v = parse(text).expect("a book");'],
-      ['place/mod.rs', 'panic!("no book");'],
-      ['place/mod.rs', "fn f<'a>(x: &'a str) { let c = '\"'; g().unwrap(); }"],
-      ['place/mod.rs', 'todo!()'],
+      ['reference/mod.rs', 'let v = parse(text).unwrap();'],
+      ['reference/mod.rs', 'let v = parse(text).expect("a book");'],
+      ['reference/mod.rs', 'panic!("no book");'],
+      ['reference/mod.rs', "fn f<'a>(x: &'a str) { let c = '\"'; g().unwrap(); }"],
+      ['reference/mod.rs', 'todo!()'],
     ],
   },
   'core-size': {
     good: [
       ['page.rs', 'fn f() {}\n'.repeat(LIMIT - 1)],
       ['page.rs', 'fn f() {}\n'.repeat(LIMIT - 10) + '#[cfg(test)]\nmod tests {\n' + 'fn t() {}\n'.repeat(200) + '}'],
-      ['place/tests.rs', 'fn t() {}\n'.repeat(LIMIT * 2)],
+      ['reference/tests.rs', 'fn t() {}\n'.repeat(LIMIT * 2)],
     ],
     bad: [['page.rs', 'fn f() {}\n'.repeat(LIMIT + 1)]],
   },
   'core-typed': {
     good: [
       ['page.rs', '#[derive(Serialize)]\npub struct Page { pub title: String }'],
-      ['place/tests.rs', 'use serde_json::Value;'],
+      ['reference/tests.rs', 'use serde_json::Value;'],
       ['page.rs', 'let s = "json!({})";'],
     ],
     bad: [
@@ -109,6 +109,7 @@ const CASES = {
     bad: [
       ['marks.rs', 'pub fn read() {}'],
       ['page.rs', 'pub fn mark_place() {}'],
+      ['reference/mod.rs', 'pub fn place_of(typed: &str) {}'],
       ['page.rs', 'pub struct ThreadColor;'],
       ['page.rs', 'pub fn library_root() {}'],
       ['page.rs', 'pub enum Where { Shelf, Folder }'],

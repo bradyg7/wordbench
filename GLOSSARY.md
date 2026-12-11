@@ -29,6 +29,13 @@ A design folder the person has marked ready to build, after playing its prototyp
 folder. On 2026-11-24 the person took every folder back to *up for redesign*; the frame has been accepted since
 (2026-12-04). *Decided:* added 2026-11-24; no decision recorded.
 
+### Anchor
+The stored form of a **reference**: the one way the study files write a spot in scripture, so two notes on the same spot
+always find each other. It goes finer than a reference: one word (`NUM.25:11.12`, word 12 counting from 0), a phrase, or
+an original-language word wherever it is used (`H7065`, a Strong's number). Every **annotation** sits on one. The person
+never types an anchor; the app shows its reference. *Avoid:* place, location. *In code:* `reference::Anchor`; the
+anchors in `marks/<BOOK>.json` and in pages. *Decided:* the person, 2026-12-10.
+
 ### Annotation
 Anything the person puts *on* a source text, the Bible first and any **reference works** entry too, as one marks up a
 textbook: a **highlight**, **underline**, **circle**, **box**, **arrow** or **margin note**. It never changes the text.
@@ -455,6 +462,12 @@ A plan of what to read, and a record of what has been read: the person's own wor
 The person's own study files (`github\bible-study-data`, `Documents\wordbench-study-data`, or the folder the installed
 app names). Tests use a scratch copy. *Decided:* added 2026-11-24; no decision recorded.
 
+### Reference
+A spot in the Bible as a person writes it: "John 3:16", "Num 25:10-26:4", "Rom 5-8", "Jude". One reader reads every
+reference in the app, so a reference means the same in the window, in `wb` and in the study files; one that fits several
+books is an error naming them, never a guess. Until 2026-12-10: a place, in code. *Avoid:* place, span. *In code:* the
+`reference` module, `reference::Reference`. *See:* **anchor**, its stored form. *Decided:* the person, 2026-12-10.
+
 ### Reference works
 The books the person curates beside the Bible: Strong's (with its interlinear, part of it, not a book of its own), BDB
 and Webster's 1913 (not yet in the app without a script). Only works that define and do not steer doctrine, public
@@ -489,6 +502,13 @@ standard, so a standard is checked by a program, not trusted to a builder. It ru
 the checks on every pull request. Each scan is proven on purpose-made good and bad examples: it must catch every bad one
 and pass every good one. Scans replace much of what tests did. *Avoid:* lint (a scan may use one), test (a test runs the
 app; a scan reads the code). *In code:* `scripts/scan/<name>.mjs`, `npm run scan`. *Decided:* the person, 2026-12-10.
+
+### Scope
+The books a search covers: the whole Bible, one testament, a run or list of books, or a named group (the pentateuch, the
+gospels, Paul's letters). A group is a fact the person can check, never a judgment: it follows the KJV's order of books
+or the text itself (Paul's letters are the ones that open by naming him), and it always shows its books. *Avoid:* range.
+*In code:* `reference::Scope`. *See:* [#106](https://github.com/bradyg7/wordbench/issues/106), where choosing a scope is
+designed. *Decided:* the person, 2026-12-10.
 
 ### Search
 Finding anything written or saved, the person's or a source's, by a word, a topic or a verse. The goal is one search

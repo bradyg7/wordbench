@@ -88,8 +88,8 @@ fn arabic_numeral(typed: &str) -> String {
     typed.to_string()
 }
 
-/// One end of a passage. A missing verse means the start of the chapter (at the passage's start) or its end (at the
-/// passage's end).
+/// One end of a reference. A missing verse means the start of the chapter (at the reference's start) or its end (at the
+/// reference's end).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Point {
     pub chapter: u32,
@@ -97,7 +97,7 @@ pub struct Point {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Passage {
+pub struct Reference {
     pub book: &'static Book,
     pub from: Point,
     pub to: Point,
@@ -105,12 +105,12 @@ pub struct Passage {
 
 const HOW_TO_TYPE: &str = "Give a reference like John 3:16, John 3-5, Num 25:10-26:4 or Jude.";
 
-impl Passage {
-    pub fn parse(typed: &str) -> Result<Passage> {
+impl Reference {
+    pub fn parse(typed: &str) -> Result<Reference> {
         let t = typed.trim();
         let Some((name, numbers)) = split_name_and_numbers(t) else {
             return match book(t) {
-                Ok(b) => Ok(Passage::whole(b)),
+                Ok(b) => Ok(Reference::whole(b)),
                 Err(_) if t.chars().any(|c| c.is_ascii_digit()) => Err(Error::new(HOW_TO_TYPE)),
                 Err(e) => Err(e),
             };
@@ -152,10 +152,10 @@ impl Passage {
                 "A range runs upward, like John 3:16-18 or Num 25:10-26:4.",
             ));
         }
-        Ok(Passage { book, from, to })
+        Ok(Reference { book, from, to })
     }
 
-    pub fn parse_list(typed: &str) -> Result<Vec<Passage>> {
+    pub fn parse_list(typed: &str) -> Result<Vec<Reference>> {
         let parts: Vec<&str> = typed
             .split(';')
             .map(str::trim)
@@ -164,11 +164,11 @@ impl Passage {
         if parts.is_empty() {
             return Err(Error::new("Give a reference like John 3:16."));
         }
-        parts.into_iter().map(Passage::parse).collect()
+        parts.into_iter().map(Reference::parse).collect()
     }
 
-    pub fn whole(book: &'static Book) -> Passage {
-        Passage {
+    pub fn whole(book: &'static Book) -> Reference {
+        Reference {
             book,
             from: Point {
                 chapter: 1,
@@ -183,7 +183,7 @@ impl Passage {
 
     pub fn label(&self) -> String {
         let b = self.book;
-        if *self == Passage::whole(b) && b.chapters > 1 {
+        if *self == Reference::whole(b) && b.chapters > 1 {
             return b.name.to_string();
         }
         let verse = |v: Option<u32>| v.map(|v| format!(":{v}")).unwrap_or_default();
@@ -217,7 +217,7 @@ impl Passage {
     }
 }
 
-impl fmt::Display for Passage {
+impl fmt::Display for Reference {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(&self.label())
     }
