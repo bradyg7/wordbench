@@ -124,6 +124,19 @@ const CASES = {
       ['page.rs', 'pub enum Where { Shelf, Folder }'],
     ],
   },
+  'core-every-kind': {
+    good: [
+      ['annotation/span.rs', 'fn f(a: &Anchor) { match a { Anchor::Lemma(_) => 1, Anchor::Text { book, .. } => 2 }; }'],
+      ['page.rs', 'fn f(n: u32) { match n { 0 => 1, _ => 2 }; }'],
+      ['page.rs', 'fn f(a: &Anchor) { match a.kind() { AnchorKind::Word | AnchorKind::Phrase => { 1 } AnchorKind::Verse | AnchorKind::Verses | AnchorKind::Lemma => 2 }; }'],
+      ['page.rs', 'fn f(a: &Anchor) { match (a, 1) { (Anchor::Lemma(s), _) => 1, (Anchor::Text { .. }, n) => n }; }'],
+    ],
+    bad: [
+      ['page.rs', 'fn f(a: &Anchor) { match a { Anchor::Lemma(_) => 1, _ => 2 }; }'],
+      ['page.rs', 'fn f(a: &Anchor) { match a { Anchor::Text { book, .. } => { 1 } other => 2 }; }'],
+      ['page.rs', 'fn f(a: &Anchor) { match a.kind() { AnchorKind::Word => 1, _ if true => 2, AnchorKind::Lemma => 3 }; }'],
+    ],
+  },
 };
 
 for (const [name, { good, bad }] of Object.entries(CASES)) {

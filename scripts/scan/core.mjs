@@ -11,8 +11,9 @@ import * as typed from './core-typed.mjs';
 import * as noComments from './core-no-comments.mjs';
 import { commentsInJs } from './js.mjs';
 import * as names from './core-names.mjs';
+import * as everyKind from './core-every-kind.mjs';
 
-export const SCANS = [layers, disk, database, noCrash, size, typed, noComments, names];
+export const SCANS = [layers, disk, database, noCrash, size, typed, noComments, names, everyKind];
 
 export function problemsIn(path, text, scans = SCANS) {
   const file = readRust(text);
