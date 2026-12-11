@@ -1,9 +1,8 @@
-mod day;
 #[cfg(test)]
 pub(crate) mod tests;
 mod words;
 
-pub use day::Day;
+pub use crate::study_folder::Day;
 pub(crate) use words::{in_text, same_words, words_under};
 
 use crate::bible::Bible;

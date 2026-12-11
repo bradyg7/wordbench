@@ -64,8 +64,11 @@ pub fn rehearse(
     bible: &Bible,
     other: Option<&StudyFolder>,
 ) -> Result<Report> {
-    let copy = folder.scratch_copy()?;
-    let other_copy = other.map(StudyFolder::scratch_copy).transpose()?;
+    let copy = folder.scratch_copy().map_err(nothing_moved)?;
+    let other_copy = other
+        .map(StudyFolder::scratch_copy)
+        .transpose()
+        .map_err(nothing_moved)?;
     let plan = Plan::read(
         copy.folder(),
         bible,
@@ -91,7 +94,7 @@ pub fn run(
     if plan.is_empty() {
         return Ok(report);
     }
-    report.backup = Some(folder.backup(now)?);
+    report.backup = Some(folder.backup(now).map_err(nothing_moved)?);
     report.trash = plan.write(folder, now)?;
     Ok(report)
 }
@@ -306,6 +309,10 @@ fn old_trash(folder: &StudyFolder, bible: &Bible) -> Result<Vec<(String, SystemT
         out.push((item.id, UNIX_EPOCH + Duration::from_secs(at), made));
     }
     Ok(out)
+}
+
+fn nothing_moved(e: Error) -> Error {
+    Error::new(format!("{e} Nothing was moved."))
 }
 
 fn is_old_annotation(name: &str) -> bool {

@@ -79,7 +79,9 @@ fn a_run_backs_up_then_moves_and_the_old_files_go_to_the_trash() {
     assert_eq!(rough(&report), (3, 1, 1, 2, 0));
     let backup = report.backup().unwrap();
     assert_eq!(backup.files(), here_before.len());
-    assert_eq!(snapshot(backup.folder()), here_before);
+    let mut kept = snapshot(backup.folder());
+    assert!(kept.remove("hashes.sha256").is_some());
+    assert_eq!(kept, here_before);
     assert_eq!(snapshot(&other.0), there_before);
     let notes = Annotations::new(&folder, &bible);
     let all = notes.find(&Filter::default()).unwrap();
@@ -309,4 +311,25 @@ fn an_unknown_key_at_the_top_of_an_old_file_stops_the_move_and_names_the_file() 
         assert_eq!(snapshot(&scratch.0), before);
         assert_eq!(scratch.beside(), ["study"]);
     }
+}
+
+#[cfg(windows)]
+#[test]
+fn a_copy_that_cannot_be_made_says_nothing_was_moved() {
+    use std::os::windows::fs::OpenOptionsExt;
+    let Some(bible) = bible() else { return };
+    let scratch = Scratch::new();
+    let folder = scratch.folder();
+    old_files(&folder, &bible);
+    let _held = std::fs::OpenOptions::new()
+        .read(true)
+        .share_mode(0)
+        .open(scratch.0.join("marks/GEN.json"))
+        .unwrap();
+    let stopped = rehearse(&folder, &bible, None).unwrap_err();
+    assert!(stopped.message().contains("marks/GEN.json"), "{stopped}");
+    assert!(
+        stopped.message().ends_with("Nothing was moved."),
+        "{stopped}"
+    );
 }

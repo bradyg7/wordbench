@@ -1,6 +1,22 @@
 use super::scratch::{snapshot, Scratch};
 use super::*;
-use crate::study_folder::backup::{copy_whole, hash_of, verify};
+use sha2::{Digest, Sha256};
+
+const HASHES: &str = "hashes.sha256";
+
+fn sha256(bytes: &[u8]) -> String {
+    Sha256::digest(bytes)
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect()
+}
+
+fn without_hashes(
+    mut files: std::collections::BTreeMap<String, Vec<u8>>,
+) -> std::collections::BTreeMap<String, Vec<u8>> {
+    files.remove(HASHES);
+    files
+}
 
 fn filled(s: &Scratch) {
     s.put("notes/ROM/n_1.md", "first");
@@ -15,10 +31,10 @@ fn a_backup_copies_every_file_beside_the_folder_and_changes_nothing() {
     filled(&s);
     let before = snapshot(&s.0);
     let made = s.folder().backup(day(0)).unwrap();
-    let name = format!("study-backup-{}", &stamp(day(0))[..10]);
+    let name = "study-backup-2027-01-15".to_string();
     assert_eq!(made.folder(), s.0.parent().unwrap().join(&name));
     assert_eq!(made.files(), 4);
-    assert_eq!(snapshot(made.folder()), before);
+    assert_eq!(without_hashes(snapshot(made.folder())), before);
     assert_eq!(snapshot(&s.0), before);
     assert_eq!(s.beside(), ["study".to_string(), name]);
 }
@@ -52,22 +68,62 @@ fn a_backup_leaves_out_the_lock_and_half_written_files() {
 }
 
 #[test]
+fn a_backup_keeps_a_sorted_hash_of_every_file_it_copied() {
+    let s = Scratch::new();
+    filled(&s);
+    s.put("notes/ROM/n_1.md-extra", "sorts after the slash");
+    let made = s.folder().backup(day(0)).unwrap();
+    let list = fs::read_to_string(made.folder().join(HASHES)).unwrap();
+    let mut expected: Vec<String> = snapshot(&s.0)
+        .iter()
+        .map(|(rel, bytes)| format!("{}  {rel}", sha256(bytes)))
+        .collect();
+    expected.sort_by_key(|line| line[66..].to_string());
+    assert_eq!(list.lines().collect::<Vec<_>>(), expected);
+    assert_eq!(list.lines().count(), made.files());
+    assert_eq!(made.files(), 5);
+    assert!(list.ends_with('\n'));
+}
+
+fn spoil_only(
+    name: &'static str,
+) -> impl Fn(&std::path::Path, &std::path::Path) -> std::io::Result<u64> {
+    move |from, to| {
+        if to.ends_with(name) {
+            fs::write(to, "firsT")?;
+            return Ok(5);
+        }
+        fs::copy(from, to)
+    }
+}
+
+fn leave_out(
+    name: &'static str,
+) -> impl Fn(&std::path::Path, &std::path::Path) -> std::io::Result<u64> {
+    move |from, to| {
+        if to.ends_with(name) {
+            return Ok(0);
+        }
+        fs::copy(from, to)
+    }
+}
+
+#[test]
 fn a_copy_that_differs_from_the_original_is_an_error_naming_the_file() {
     let s = Scratch::new();
     filled(&s);
-    let to = s.0.parent().unwrap().join("copy");
-    fs::create_dir_all(&to).unwrap();
-    copy_whole(&s.0, &to, &super::super::backup::copy_file).unwrap();
-    let hashes = vec![(
-        "notes/ROM/n_1.md".to_string(),
-        hash_of(&s.0.join("notes/ROM/n_1.md")).unwrap(),
-    )];
-    verify(&to, &hashes).unwrap();
-    fs::write(to.join("notes/ROM/n_1.md"), "firsT").unwrap();
-    let err = verify(&to, &hashes).unwrap_err();
+    let err = s
+        .folder()
+        .backup_with(day(0), &spoil_only("n_1.md"))
+        .unwrap_err();
     assert!(err.message().contains("notes/ROM/n_1.md"), "{err}");
-    fs::remove_file(to.join("notes/ROM/n_1.md")).unwrap();
-    assert!(verify(&to, &hashes).is_err());
+    assert!(err.message().contains("did not match"), "{err}");
+    let err = s
+        .folder()
+        .backup_with(day(0), &leave_out("n_1.md"))
+        .unwrap_err();
+    assert!(err.message().contains("notes/ROM/n_1.md"), "{err}");
+    assert_eq!(s.beside(), ["study"]);
 }
 
 #[test]
@@ -92,11 +148,14 @@ fn spoil(from: &std::path::Path, to: &std::path::Path) -> std::io::Result<u64> {
 }
 
 #[test]
-fn a_backup_that_does_not_match_stops_the_move_and_leaves_no_folder() {
+fn a_backup_that_does_not_match_is_removed_and_says_so_in_backup_words() {
     let s = Scratch::new();
     filled(&s);
     let err = s.folder().backup_with(day(0), &spoil).unwrap_err();
-    assert!(err.message().contains("does not match"), "{err}");
+    assert!(err.message().contains("did not match"), "{err}");
+    assert!(err.message().contains("was removed"), "{err}");
+    assert!(!err.message().contains("Nothing was moved"), "{err}");
+    assert!(!err.message().contains("the move"), "{err}");
     assert_eq!(s.beside(), ["study"]);
 }
 

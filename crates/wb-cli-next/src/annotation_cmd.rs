@@ -194,9 +194,9 @@ impl Job<'_> {
         args.finish()?;
         let a = self.notes.get(&id)?;
         self.one(&a, &self.labels, |a| {
-            let mut drawn = format!("Drawn {}.", day(a.created()));
+            let mut drawn = format!("Drawn {}.", Day::of(a.created()));
             if let Some(changed) = a.changed() {
-                drawn.push_str(&format!(" Changed {}.", day(changed)));
+                drawn.push_str(&format!(" Changed {}.", Day::of(changed)));
             }
             [
                 made_line(a, &self.labels.get(a.style())),
@@ -299,10 +299,6 @@ impl Job<'_> {
 
 fn id_line(a: &Annotation) -> String {
     format!("id {}", a.id())
-}
-
-fn day(stamp: &str) -> &str {
-    stamp.get(..10).unwrap_or(stamp)
 }
 
 fn made_line(a: &Annotation, label: &str) -> String {

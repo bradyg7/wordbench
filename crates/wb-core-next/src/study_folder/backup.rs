@@ -1,10 +1,12 @@
-use super::{clock, lock, StudyFolder, IN_PROGRESS};
+use super::{clock, lock, Day, StudyFolder, IN_PROGRESS};
 use crate::{Error, Result};
 use sha2::{Digest, Sha256};
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
+
+const HASH_LIST: &str = "hashes.sha256";
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Backup {
@@ -46,10 +48,9 @@ impl StudyFolder {
 
     pub(super) fn backup_with(&self, now: SystemTime, copier: &Copier) -> Result<Backup> {
         let parent = self.root.parent().ok_or_else(|| {
-            Error::new("The study folder has no folder beside it to keep a backup in, so nothing was backed up.")
+            Error::new("The study folder has no folder beside it to keep a backup in.")
         })?;
-        let day = clock::stamp(now);
-        let day = &day[..10];
+        let day = Day::of(&clock::stamp(now));
         let mut n = 1;
         loop {
             let name = match n {
@@ -59,7 +60,9 @@ impl StudyFolder {
             let folder = parent.join(name);
             match fs::create_dir(&folder) {
                 Ok(()) => {
-                    return match copy_whole(&self.root, &folder, copier) {
+                    let copied = copy_whole(&self.root, &folder, copier)
+                        .and_then(|hashes| write_hashes(&folder, &hashes));
+                    return match copied {
                         Ok(files) => Ok(Backup { folder, files }),
                         Err(e) => {
                             let _ = fs::remove_dir_all(&folder);
@@ -97,14 +100,12 @@ impl StudyFolder {
 }
 
 fn not_backed_up(e: &io::Error) -> Error {
-    Error::new(format!(
-        "The study folder could not be copied ({e}), so nothing was moved."
-    ))
+    Error::new(format!("The study folder could not be copied ({e})."))
 }
 
 pub(super) type Copier = dyn Fn(&Path, &Path) -> io::Result<u64>;
 
-pub(super) fn copy_whole(from: &Path, to: &Path, copier: &Copier) -> Result<usize> {
+fn copy_whole(from: &Path, to: &Path, copier: &Copier) -> Result<Vec<(String, String)>> {
     let mut rels = vec![];
     list_all(from, "", &mut rels).map_err(|e| not_backed_up(&e))?;
     let mut hashes = vec![];
@@ -122,28 +123,37 @@ pub(super) fn copy_whole(from: &Path, to: &Path, copier: &Copier) -> Result<usiz
         copier(&from.join(rel), &target).map_err(|e| not_backed_up(&e))?;
     }
     verify(to, &hashes)?;
-    Ok(hashes.len())
+    Ok(hashes)
 }
 
-pub(super) fn verify(to: &Path, hashes: &[(String, String)]) -> Result<()> {
+fn verify(to: &Path, hashes: &[(String, String)]) -> Result<()> {
     for (rel, hash) in hashes {
         let same = hash_of(&to.join(rel)).is_ok_and(|copied| &copied == hash);
         if !same {
             return Err(Error::new(format!(
-                "The copy of {rel} does not match the original, so the move did not go on."
+                "The copy of {rel} did not match the original; it was removed."
             )));
         }
     }
     Ok(())
 }
 
-fn unreadable(rel: &str, e: &io::Error) -> Error {
-    Error::new(format!(
-        "{rel} could not be read to copy it ({e}), so nothing was moved."
-    ))
+fn write_hashes(folder: &Path, hashes: &[(String, String)]) -> Result<usize> {
+    let mut sorted: Vec<&(String, String)> = hashes.iter().collect();
+    sorted.sort_by(|a, b| a.0.cmp(&b.0));
+    let list: String = sorted
+        .iter()
+        .map(|(rel, hash)| format!("{hash}  {rel}\n"))
+        .collect();
+    fs::write(folder.join(HASH_LIST), list).map_err(|e| not_backed_up(&e))?;
+    Ok(hashes.len())
 }
 
-pub(super) fn hash_of(file: &Path) -> io::Result<String> {
+fn unreadable(rel: &str, e: &io::Error) -> Error {
+    Error::new(format!("{rel} could not be read to copy it ({e})."))
+}
+
+fn hash_of(file: &Path) -> io::Result<String> {
     let bytes = fs::read(file)?;
     Ok(Sha256::digest(bytes)
         .iter()

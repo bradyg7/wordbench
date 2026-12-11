@@ -1,4 +1,5 @@
 use crate::{Error, Result};
+use std::fmt;
 
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Day(String);
@@ -23,7 +24,13 @@ impl Day {
         }
     }
 
-    pub(super) fn of(stamp: &str) -> Day {
+    pub fn of(stamp: &str) -> Day {
         Day(stamp.get(..10).unwrap_or_default().to_string())
+    }
+}
+
+impl fmt::Display for Day {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(&self.0)
     }
 }

@@ -853,7 +853,7 @@ fn a_run_backs_up_beside_the_folder_then_moves_and_says_so() {
         .filter(|e| e.file_name().to_string_lossy().starts_with("study-backup-"))
         .collect();
     assert_eq!(backups.len(), 1);
-    let files = snapshot(&backups[0].path()).len();
+    let files = snapshot(&backups[0].path()).len() - 1;
     assert_eq!(
         lines[0],
         format!(

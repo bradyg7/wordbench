@@ -1,5 +1,6 @@
 mod backup;
 mod clock;
+mod day;
 mod guard;
 mod lock;
 mod path;
@@ -10,6 +11,7 @@ pub(crate) mod tests;
 
 pub use backup::{Backup, ScratchCopy};
 pub use clock::{new_id, stamp};
+pub use day::Day;
 pub use trash::{Trashed, TRASH_DAYS};
 
 use crate::{Error, Result};
