@@ -144,18 +144,12 @@ fn append(file: &Path, line: &str) -> io::Result<()> {
     f.sync_all()
 }
 
-#[cfg(unix)]
 fn sync_dir(dir: &Path) -> io::Result<()> {
-    fs::File::open(dir)?.sync_all()
-}
-
-#[cfg(not(unix))]
-#[expect(
-    clippy::unnecessary_wraps,
-    reason = "one signature on every platform; only unix has a directory to sync"
-)]
-fn sync_dir(_dir: &Path) -> io::Result<()> {
-    Ok(())
+    if cfg!(unix) {
+        fs::File::open(dir)?.sync_all()
+    } else {
+        Ok(())
+    }
 }
 
 fn walk(dir: &Path, rel: &str, ending: &str, deep: bool, out: &mut Vec<String>) {
