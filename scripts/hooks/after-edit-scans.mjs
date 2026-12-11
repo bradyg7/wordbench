@@ -1,16 +1,15 @@
-// A PostToolUse hook for Edit and Write: after an agent changes a file, runs every code scan that watches that file and,
-// if one fails, hands its findings back to the agent (exit code 2) so the agent fixes them before going on. The same
-// scans run in CI as required checks, so a skipped hook still cannot merge. Add a scan here when you add one to
-// scripts/scan.
+// The agent learns of a broken rule the moment it edits, while the change is still in its mind, instead of at CI.
+// CI runs the same scans, so skipping this hook still cannot merge. A new scan in scripts/scan is added to SCANS here.
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-/** Each scan: the files it watches (repo-relative, forward slashes) and the script that checks them. */
-export const SCANS = [{ watches: (file) => file === 'GLOSSARY.md', script: 'scripts/scan/glossary-format.mjs' }];
+export const SCANS = [
+  { watches: (file) => file === 'GLOSSARY.md', script: 'scripts/scan/glossary-format.mjs' },
+  { watches: (file) => file.startsWith('crates/wb-core-next/src/') && file.endsWith('.rs'), script: 'scripts/scan/core.mjs' },
+];
 
-/** The scans that watch the given repo-relative file. */
 export function scansFor(file) {
   const path = file.replace(/\\/g, '/');
   return SCANS.filter((scan) => scan.watches(path));

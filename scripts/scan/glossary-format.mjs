@@ -1,7 +1,5 @@
-// Checks GLOSSARY.md keeps the format its header sets, so no builder has to remember it. Each entry (a ### heading
-// above the "Named states" section) has its fields in this order, each at most once: *Avoid:*, *In code:*, *From:*,
-// *See:*, *Decided:*. *Decided:* is there, so nothing can follow it. Headings run A to Z under the right letter. A web
-// address is written as a [name](address) link; one to another site goes only inside *From:* or *See:*. Fails naming the entry.
+// GLOSSARY.md's header sets its format; this checks it so no builder has to remember it, and names the entry that
+// breaks it.
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
@@ -10,7 +8,6 @@ const FIELDS = ['Avoid', 'In code', 'From', 'See', 'Decided'];
 const OUTSIDE = /\]\(https?:\/\/(?!github\.com\/bradyg7\/wordbench\b)/;
 const FIELD = /\*(Avoid|In code|From|See|Decided):\*/g;
 
-/** Every format problem in the glossary text, as "Heading: problem". */
 export function glossaryProblems(text) {
   const body = text.split(/^## Named states\s*$/m)[0];
   const problems = [];
@@ -35,7 +32,6 @@ export function glossaryProblems(text) {
     });
     const decided = found.find((m) => m[1] === 'Decided');
     if (!decided) say('has no *Decided:*');
-    // Web addresses: written as links, and only inside From or See.
     const bare = entry.replace(/\]\(https?:\/\/[^)]*\)/g, '](link)');
     if (/https?:\/\//.test(bare)) say('has a web address not written as [name](address)');
     found.forEach((m, i) => {
