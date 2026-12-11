@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { compare, report, medianRuns } from './memory-compare.mjs';
+import { compare, report, medianRuns, mergeRecord } from './memory-compare.mjs';
 
 const record = { opened: { app_private_mb: 100, app_ws_mb: 80, window_private_mb: 300, window_ws_mb: 250, ms: 1000 } };
 const run = (change) => ({ opened: { ...record.opened, ...change } });
@@ -71,4 +71,26 @@ test('three runs become the middle run of each number on its own, not the larges
 test('a step one run skipped is the middle of the runs that have it', () => {
   const median = medianRuns([{ a: { ms: 5 } }, { a: { ms: 9 }, b: { ms: 7 } }, { a: { ms: 1 }, b: { ms: 3 } }]);
   assert.deepEqual([median.a.ms, median.b.ms], [5, 7]);
+});
+
+test('a write lowers numbers and adds steps, and keeps an existing number the run raised', () => {
+  const old = { a: { app_private_mb: 100, ms: 500 }, b: { app_private_mb: 50, ms: 100 } };
+  const now = { a: { app_private_mb: 90, ms: 600 }, b: { app_private_mb: 50, ms: 90 }, c: { app_private_mb: 7, ms: 8 } };
+  const { steps, refused } = mergeRecord(old, now, []);
+  assert.deepEqual(steps, { a: { app_private_mb: 90, ms: 500 }, b: { app_private_mb: 50, ms: 90 }, c: { app_private_mb: 7, ms: 8 } });
+  assert.deepEqual(refused, ['a']);
+});
+
+test('a step named in raise may go up, and only that step', () => {
+  const old = { a: { app_private_mb: 100 }, b: { app_private_mb: 50 } };
+  const now = { a: { app_private_mb: 120 }, b: { app_private_mb: 60 } };
+  const { steps, refused } = mergeRecord(old, now, ['a']);
+  assert.deepEqual(steps, { a: { app_private_mb: 120 }, b: { app_private_mb: 50 } });
+  assert.deepEqual(refused, ['b']);
+});
+
+test('a step the run did not measure keeps its record', () => {
+  const { steps, refused } = mergeRecord({ a: { ms: 5 }, b: { ms: 6 } }, { a: { ms: 4 } }, []);
+  assert.deepEqual(steps, { a: { ms: 4 }, b: { ms: 6 } });
+  assert.deepEqual(refused, []);
 });

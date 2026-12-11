@@ -80,7 +80,7 @@ numbers at or under the record.
 ```
 npx tauri build --no-bundle && cargo build --release -p wb-cli       # the release app and wb the script drives
 npm run measure:memory                                               # the steps, three passes, the middle of each number; fails when a step is over measure/memory-record.json by more than 10%
-npm run measure:memory -- --write                                    # the three-pass middles become the record (after a clean-up lowered it: the run says "lower the record")
+npm run measure:memory -- --write                                    # the three-pass middles become the record: numbers may go down and steps be added; a number that went up is kept at its record and the step named as refused, unless `--raise <step>` (repeatable) names it
 npm run measure:memory -- --watch [pid]                              # samples every second while the person plays; Ctrl+C writes the peak to measure/out/memory-watch-peak.json
 npm run test:measure                                                 # the compare and sample logic
 cargo test -p wb-core-next --test peak_memory                        # the core's peak bytes against crates/wb-core-next/tests/peak-bytes.json (WB_WRITE_PEAKS=1 rewrites it)

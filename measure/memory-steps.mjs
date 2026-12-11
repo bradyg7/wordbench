@@ -6,7 +6,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { acquire, freePort } from './instance.mjs';
 import { sample, peaks } from './memory-sample.mjs';
-import { compare, report, medianRuns } from './memory-compare.mjs';
+import { compare, report, medianRuns, mergeRecord } from './memory-compare.mjs';
 
 const root = new URL('..', import.meta.url);
 const file = u => new URL(u, root).pathname.slice(1);
@@ -20,6 +20,7 @@ if (process.argv.includes('--watch')) {
 }
 
 const write = process.argv.includes('--write');
+const raised = process.argv.flatMap((a, i) => a === '--raise' && process.argv[i + 1] ? [process.argv[i + 1]] : []);
 const PASSES = 3;
 const passAt = process.argv.indexOf('--pass');
 const exe = file('target/release/bible-workbench.exe'), wbExe = file('target/release/wb.exe');
@@ -47,8 +48,13 @@ if (passAt < 0) {
   for (const [name, x] of Object.entries(median)) console.log(`${name.padEnd(22)} app ${String(x.app_private_mb).padStart(7)} MB private ${String(x.app_ws_mb).padStart(7)} MB set | window ${String(x.window_private_mb).padStart(7)} MB private ${String(x.window_ws_mb).padStart(7)} MB set | ${x.ms} ms`);
   writeFileSync(path.join(outDir, 'memory-steps.json'), JSON.stringify({ when, passes: passes.map(p => p.steps), median }, null, 1));
   if (write) {
-    writeFileSync(recordFile, JSON.stringify({ recorded: when, passes: PASSES, exe_mb: passes[0].exe_mb, annotations: passes[0].annotations, steps: median }, null, 1) + '\n');
+    const { steps, refused } = existsSync(recordFile) ? mergeRecord(JSON.parse(readFileSync(recordFile, 'utf8')).steps, median, raised) : { steps: median, refused: [] };
+    writeFileSync(recordFile, JSON.stringify({ recorded: when, passes: PASSES, exe_mb: passes[0].exe_mb, annotations: passes[0].annotations, steps }, null, 1) + '\n');
     console.log(`Wrote ${recordFile}`);
+    if (refused.length) {
+      console.log(`Refused to raise the record of: ${refused.join(', ')}. The record only goes down; name a step with --raise <step> to raise it.`);
+      process.exit(1);
+    }
     process.exit(0);
   }
   if (!existsSync(recordFile)) { console.log('No measure/memory-record.json yet: run with --write.'); process.exit(1); }

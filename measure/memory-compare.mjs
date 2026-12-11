@@ -40,3 +40,21 @@ export function medianRuns(runs) {
   }
   return out;
 }
+
+export function mergeRecord(record, run, raised) {
+  const steps = { ...record };
+  const refused = [];
+  for (const [step, now] of Object.entries(run)) {
+    const was = record[step];
+    if (!was) { steps[step] = now; continue; }
+    const next = { ...was };
+    let held = false;
+    for (const [key, value] of Object.entries(now)) {
+      if (typeof was[key] === 'number' && value > was[key] && !raised.includes(step)) held = true;
+      else next[key] = value;
+    }
+    if (held) refused.push(step);
+    steps[step] = next;
+  }
+  return { steps, refused };
+}
