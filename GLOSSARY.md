@@ -336,6 +336,12 @@ from one verse to a whole book, so it can be found again from the text; a though
 **page**. It can grow into a page. Kept (the person, 2026-11-25). *In code:* `margin/`, `margin.rs`. *Decided:* the
 person, 2026-11-25.
 
+### Module
+One file of related code, or a folder of files that work as one, with a single job, such as `marks.rs` for
+**annotations** on disk. The rebuild reviews and rebuilds the app one module at a time, the core first. A good one is a
+**deep module**. *In code:* a Rust `mod` (a `.rs` file or folder under `crates/`), a TypeScript file under `ui/src/`.
+*Decided:* the person, 2026-12-10.
+
 ### Motion
 One of the **quality** words: what moves on screen (a pane, a tab, a menu) moves smoothly from where it was to where it
 goes, never jumping, flashing or cutting off. Timings come from the **design system**. *Decided:* the person,
@@ -476,6 +482,13 @@ A pointer to a verse, phrase, word, page, search or document; never a copy. A sa
 shown, not hidden. Kept, and revisited when saves are designed (the person, 2026-11-25). *Avoid:* place (as a set item),
 bookmark (it reads as one's place in a book). *In code:* set items, `places.rs`; `wb save`, `wb save rm`, `wb save
 where`. *Decided:* 2026-11-17.
+
+### Scan
+A small script that reads the code (or a file such as this glossary) and lists every place that breaks one written
+standard, so a standard is checked by a program, not trusted to a builder. It runs after every edit Claude makes and in
+the checks on every pull request. Each scan is proven on purpose-made good and bad examples: it must catch every bad one
+and pass every good one. Scans replace much of what tests did. *Avoid:* lint (a scan may use one), test (a test runs the
+app; a scan reads the code). *In code:* `scripts/scan/<name>.mjs`, `npm run scan`. *Decided:* the person, 2026-12-10.
 
 ### Search
 Finding anything written or saved, the person's or a source's, by a word, a topic or a verse. The goal is one search
