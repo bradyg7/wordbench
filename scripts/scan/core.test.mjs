@@ -2,6 +2,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { problemsAcross, problemsIn, problemsInScan, SCANS } from './core.mjs';
 import { LIMIT } from './core-size.mjs';
+import { RETIRED, avoidedFrom, namesIn } from './core-names.mjs';
+import { readFileSync } from 'node:fs';
+import { readRust } from './rust.mjs';
 
 const scan = (name) => [SCANS.find((s) => s.about.name === name)];
 const hits = (name, path, text) => problemsIn(path, text, scan(name));
@@ -194,4 +197,76 @@ test('core-no-comments reads JavaScript too', () => {
   for (const text of good) assert.deepEqual(problemsInScan('x.mjs', text), [], text);
   const bad = ['// a reason', 'const a = 1; // why', '/* block */', 'const re = /x/; // after a regex', 'const h = a / 2; // after a division'];
   for (const text of bad) assert.ok(problemsInScan('x.mjs', text).length > 0, `missed: ${text}`);
+});
+
+const SAMPLE = [
+  '### Reference',
+  'A pointer. *Avoid:* place, span, pencil line, saved list. *In code:* `Spot`. *Decided:* the person, 2026-12-11.',
+  '',
+  '### Page',
+  'A page. *Avoid:* note (a **margin note** is its own thing), highlight (that is an annotation), entry. *Decided:* x.',
+  '',
+  '### Toast',
+  'A toast. *Avoid:* pop-up, snackbar, which here means a bar; float or floating window; a saved arrangement is a word. *Decided:* x.',
+  '',
+].join('\n');
+
+const named = (glossary, path, text) => namesIn(avoidedFrom(glossary), path, readRust(text));
+
+test('core-names reads the Avoid lines of a glossary', () => {
+  const list = avoidedFrom(SAMPLE);
+  const find = (term) => list.find((a) => a.term === term);
+  assert.deepEqual(find('span'), { term: 'span', words: ['span'], glossaryWord: 'Reference', qualifier: null });
+  assert.equal(find('pencil line').words.join(' '), 'pencil line');
+  assert.equal(find('note').qualifier, 'a **margin note** is its own thing');
+  assert.equal(find('highlight').qualifier, 'that is an annotation');
+  assert.ok(find('floating window'));
+  assert.ok(find('float'));
+  assert.equal(find('arrangement'), undefined);
+  assert.equal(find('margin'), undefined);
+  assert.equal(find('annotation'), undefined);
+});
+
+test('core-names ignores the explanation after which and catches plurals', () => {
+  const list = avoidedFrom(SAMPLE);
+  assert.ok(list.some((a) => a.term === 'snackbar'));
+  assert.equal(list.filter((a) => a.glossaryWord === 'Toast').length, 4);
+  assert.equal(named(SAMPLE, 'page.rs', 'pub fn snackbars() {}').length, 1);
+});
+
+test('core-names catches span with the glossary word reference', () => {
+  const found = named(SAMPLE, 'annotation/words.rs', 'pub fn span_of(a: u8) {}');
+  assert.equal(found.length, 1);
+  assert.match(found[0].message, /span/);
+  assert.match(found[0].message, /the glossary word is Reference/);
+});
+
+test('core-names catches a word added to a glossary Avoid line without a scan change', () => {
+  const text = 'pub fn gizmo_count() {}';
+  assert.deepEqual(named(SAMPLE, 'page.rs', text), []);
+  const added = SAMPLE.replace('place, span,', 'place, span, gizmo,');
+  assert.equal(named(added, 'page.rs', text).length, 1);
+});
+
+test('core-names catches a multi-word avoided term in a name', () => {
+  assert.equal(named(SAMPLE, 'page.rs', 'fn pencil_line() {}').length, 1);
+  assert.equal(named(SAMPLE, 'page.rs', 'pub struct SavedList;').length, 1);
+  assert.deepEqual(named(SAMPLE, 'page.rs', 'pub struct SavedFile; fn list_pencil() {}'), []);
+});
+
+test('core-names does not avoid a word that is only inside a qualifier', () => {
+  assert.deepEqual(named(SAMPLE, 'page.rs', 'pub fn margin_color() {}'), []);
+  assert.deepEqual(named(SAMPLE, 'page.rs', 'pub fn annotation_id() {}'), []);
+  assert.deepEqual(named(SAMPLE, 'page.rs', 'pub fn arrangement() {}'), []);
+});
+
+test('core-names keeps the qualifier with the hit and lets verbs through', () => {
+  const found = named(SAMPLE, 'page.rs', 'pub fn highlight_all() {}');
+  assert.equal(found[0].qualifier, 'that is an annotation');
+  assert.deepEqual(named(SAMPLE.replace('place,', 'mark,'), 'page.rs', 'pub fn mark_seen() {}'), []);
+});
+
+test('the real glossary avoids every word the old list retired', () => {
+  const list = avoidedFrom(readFileSync(new URL('../../GLOSSARY.md', import.meta.url), 'utf8'));
+  for (const word of Object.keys(RETIRED)) assert.ok(list.some((a) => a.term === word), word);
 });
