@@ -11,7 +11,6 @@ pub(super) fn secs(at: SystemTime) -> u64 {
         .unwrap_or(0)
 }
 
-/// Random part last: some things are named by an id's last four characters.
 pub fn new_id(prefix: &str) -> String {
     static MADE: AtomicU64 = AtomicU64::new(0);
     let n = MADE.fetch_add(1, Ordering::Relaxed);

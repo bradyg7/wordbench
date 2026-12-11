@@ -1,6 +1,3 @@
-//! One parser reads references for the whole app, so a reference means the same thing in the window, in `wb` and in
-//! the study files.
-
 mod anchor;
 mod books;
 
@@ -17,7 +14,6 @@ pub enum Testament {
 
 #[derive(Debug, PartialEq, Eq)]
 pub struct Book {
-    /// The Bible database numbers books the same way, so an id passes between them unchanged.
     pub id: u32,
     pub code: &'static str,
     pub name: &'static str,
@@ -33,7 +29,6 @@ pub fn book_by_code(code: &str) -> Option<&'static Book> {
     books::BOOKS.iter().find(|b| b.code == code)
 }
 
-/// A start that fits several books is an error naming them, not a guess, because a wrong book shows the wrong text.
 pub fn book(typed: &str) -> Result<&'static Book> {
     let key = letters_and_digits(&arabic_numeral(typed));
     let none = || Error::new(format!("No book called “{}”.", typed.trim()));
@@ -195,7 +190,6 @@ impl Reference {
         }
     }
 
-    /// Whole chapters and books have none: their last verse is in the Bible database, which this layer cannot read.
     pub fn anchor(&self) -> Option<Anchor> {
         let start = Spot {
             chapter: self.from.chapter,
@@ -221,7 +215,6 @@ impl fmt::Display for Reference {
     }
 }
 
-/// The shortest name wins, so the name never swallows the chapter's digits ("1 cor 13" is not "1 cor 1", chapter 3).
 fn split_name_and_numbers(t: &str) -> Option<(&str, [Option<u32>; 4])> {
     t.char_indices()
         .skip(1)
@@ -249,8 +242,6 @@ fn numbers(text: &str) -> Option<[Option<u32>; 4]> {
     rest.is_empty().then_some(out)
 }
 
-/// Too many digits become a chapter no book has, so the person reads "Numbers has 36 chapters." and not an error
-/// about numbers.
 fn number(text: &str) -> Option<(u32, &str)> {
     let n = text.bytes().take_while(u8::is_ascii_digit).count();
     (n > 0).then(|| (text[..n].parse().unwrap_or(u32::MAX), &text[n..]))
@@ -264,7 +255,6 @@ pub enum Scope {
 }
 
 impl Scope {
-    /// Book ids joined by commas are read too, because the window sends a scope that way.
     pub fn parse(typed: &str) -> Result<Scope> {
         match letters_and_digits(typed).as_str() {
             "" | "all" => return Ok(Scope::All),
@@ -313,7 +303,6 @@ fn split_at_to(part: &str) -> Option<(&str, &str)> {
     Some((&part[..at], &part[at + 4..]))
 }
 
-/// Written in the form the window and the old lookups read, so both can take a scope from here.
 impl fmt::Display for Scope {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {

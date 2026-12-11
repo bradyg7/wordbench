@@ -3,7 +3,6 @@ use crate::reference::{book_by_code, Point, Reference};
 use rusqlite::Connection;
 use std::path::PathBuf;
 
-/// CI sets WB_REQUIRE_DB, so a missing database fails there instead of quietly skipping.
 fn database() -> Option<PathBuf> {
     let path = std::env::var_os("WB_BIBLE_DB").map(PathBuf::from)?;
     if path.is_file() {

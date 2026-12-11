@@ -1,4 +1,3 @@
-// No code in the core can stop the app: what goes wrong comes back as a message for the person instead.
 import { isTestFile, lineOf } from './rust.mjs';
 
 export const about = {

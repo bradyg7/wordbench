@@ -1,6 +1,3 @@
-//! The 66 books of the Bible as the app names them. They are facts of the canon, not scripture text, so they live in
-//! code: the reference parser needs no database, and the `bible` module checks that its database agrees.
-
 use super::{Book, Testament::New, Testament::Old};
 
 const fn book(

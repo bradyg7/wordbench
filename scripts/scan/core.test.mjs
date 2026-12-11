@@ -1,8 +1,6 @@
-// The proof for each core scan: code it must let through (including the traps: a word inside a message or a comment,
-// a lifetime that looks like a quote, test code) and code it must catch.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { problemsIn, SCANS } from './core.mjs';
+import { problemsIn, problemsInScan, SCANS } from './core.mjs';
 import { LIMIT } from './core-size.mjs';
 
 const scan = (name) => [SCANS.find((s) => s.about.name === name)];
@@ -94,18 +92,20 @@ const CASES = {
       ['page.rs', 'use serde_json::{Map, Value};'],
     ],
   },
-  'core-no-history': {
+  'core-no-comments': {
     good: [
-      ['page.rs', '// A page keeps its id when renamed, so links to it hold.'],
-      ['page.rs', 'let s = "see #147 on 2026-12-10";'],
-      ['page.rs', '/// Verse 3 of chapter 2 is the first one shown.'],
+      ['page.rs', 'let url = "https://example.com/a//b";'],
+      ['page.rs', 'let s = "/* not a comment */";'],
+      ['page.rs', "let c = '/';"],
+      ['page.rs', '#[expect(clippy::too_many_lines, reason = "one match on every command")]'],
     ],
     bad: [
-      ['page.rs', '// Added for #147.'],
-      ['page.rs', '// Ticket R12 asked for this.'],
-      ['page.rs', '/* changed 2026-12-10 */'],
-      ['page.rs', '// See docs/archive/old-plan.md.'],
-      ['page.rs', '// Per NB-3.2 in the sheet.'],
+      ['page.rs', '// A page keeps its id when renamed.'],
+      ['page.rs', 'let x = 1; // why'],
+      ['page.rs', '/// Opens the page.'],
+      ['page.rs', '//! The pages.'],
+      ['page.rs', '/* changed */'],
+      ['page/tests.rs', '#[test]\nfn t() {} // a test comment'],
     ],
   },
   'core-names': {
@@ -137,4 +137,17 @@ for (const [name, { good, bad }] of Object.entries(CASES)) {
 
 test('every scan has its proof', () => {
   assert.deepEqual(SCANS.map((s) => s.about.name).sort(), Object.keys(CASES).sort());
+});
+
+test('core-no-comments reads JavaScript too', () => {
+  const good = [
+    "const url = 'https://example.com//x';",
+    'const re = /\\/\\/|\\/\\*/g;',
+    'const t = `a // b ${1 / 2} /* c */`;',
+    'const half = total / 2 / 3;',
+    "const s = x.replace(/[/]/g, '');",
+  ];
+  for (const text of good) assert.deepEqual(problemsInScan('x.mjs', text), [], text);
+  const bad = ['// a reason', 'const a = 1; // why', '/* block */', 'const re = /x/; // after a regex', 'const h = a / 2; // after a division'];
+  for (const text of bad) assert.ok(problemsInScan('x.mjs', text).length > 0, `missed: ${text}`);
 });

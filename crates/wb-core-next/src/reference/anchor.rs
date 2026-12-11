@@ -1,13 +1,3 @@
-//! The study files keep anchors in this form, so it cannot change without moving the person's files:
-//!
-//! ```text
-//! NUM.25:11              a verse
-//! NUM.25:11.12           one word (its position in the verse, from 0)
-//! NUM.25:11.3-25:12.5    a phrase: its first word to its last, which may be in a later verse
-//! NUM.25:7-25:13         a run of whole verses
-//! H7065 / G25            an original-language word, wherever it is used (a Strong's number)
-//! ```
-
 use super::{book_by_code, Book};
 use crate::{Error, Result};
 use std::fmt;
@@ -16,7 +6,6 @@ use std::fmt;
 pub struct Spot {
     pub chapter: u32,
     pub verse: u32,
-    /// A word's position in the verse, from 0; none for the whole verse.
     pub word: Option<u32>,
 }
 
@@ -26,7 +15,6 @@ pub enum Anchor {
     Text {
         book: &'static Book,
         start: Spot,
-        /// Only when the anchor runs past its start: a one-word phrase is a word, a one-verse run a verse.
         end: Option<Spot>,
     },
 }
@@ -72,7 +60,6 @@ impl Anchor {
         Anchor::of_text(book, start, end).ok_or_else(not_one)
     }
 
-    /// Collapsing here means one place has one text form, so two notes on the same word find each other.
     pub(super) fn of_text(book: &'static Book, start: Spot, end: Option<Spot>) -> Option<Anchor> {
         let end = end.filter(|e| {
             *e != start && !(start.word.is_none() && e.word.is_none() && same_verse(*e, start))

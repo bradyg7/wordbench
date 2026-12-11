@@ -44,7 +44,6 @@ fn real_folders() -> Vec<PathBuf> {
         home.join("Documents").join("wordbench-study-data"),
     ];
     real.extend(chosen_in_installed_app());
-    // A scratch copy in the temp folder is never real work, even when the installed app points at it.
     let temp = comparable(&std::env::temp_dir());
     real.retain(|r| !comparable(r).starts_with(&temp));
     real
@@ -82,7 +81,6 @@ fn installed_app_dir() -> Option<PathBuf> {
     }
 }
 
-/// Windows names ignore case, and a folder not made yet is resolved through the nearest one that exists.
 fn comparable(p: &Path) -> PathBuf {
     let mut existing = p;
     let mut rest = vec![];

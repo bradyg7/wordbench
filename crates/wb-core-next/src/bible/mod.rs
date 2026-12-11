@@ -16,7 +16,6 @@ pub struct Bible {
 }
 
 impl Bible {
-    /// Refuses a database whose books differ from the book list, because a reference would then show the wrong verse.
     pub fn open(path: &Path) -> Result<Bible> {
         let db = Database::open(path, "Bible database", "WB_BIBLE_DB")?;
         let rows = db.read(book_rows(db.conn()))?;

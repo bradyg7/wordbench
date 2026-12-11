@@ -17,7 +17,6 @@ pub struct Word {
     pub starts: Start,
 }
 
-/// The words one Strong's tag covers share its phrase number, so a click on one can find the rest.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Tag {
     pub strong: String,
@@ -143,7 +142,6 @@ impl Bible {
         })
     }
 
-    /// A reference with no verses runs from the first verse to the last, so a whole chapter needs no count.
     pub fn verses(&self, reference: &Reference) -> Result<Vec<VerseText>> {
         let book = reference.book;
         in_book(book, reference.from.chapter)?;
@@ -226,7 +224,6 @@ fn word(r: &Row) -> rusqlite::Result<(u32, Word)> {
     ))
 }
 
-/// The paragraph stays in `Start::Paragraph`; the ¶ itself is left out because the database's own verse text has none.
 fn without_pilcrow(lead: String) -> String {
     match lead.strip_prefix('¶') {
         Some(rest) => rest.trim_start().to_string(),

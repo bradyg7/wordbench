@@ -1,5 +1,3 @@
-// Records are named types, so the compiler finds a misspelled field. Loose JSON is made only at the edges (wb and the
-// window), never passed around inside the core.
 import { isTestFile, lineOf } from './rust.mjs';
 
 export const about = {

@@ -1,5 +1,3 @@
-// Comments and strings are blanked, not removed, so a word in a message is never taken for code and every finding
-// still points at the right line. Test code is cut away because tests may unwrap and read loose JSON.
 
 export function readRust(text) {
   const out = text.split('');
@@ -41,7 +39,6 @@ export function readRust(text) {
       blank(i + 1, k);
       i = k + 1;
     } else if (c === "'") {
-      // A char literal ('x', '\n', '\u{2013}') or a lifetime ('a, 'static): only a literal has a closing quote.
       const literal = text.slice(i).match(/^'(\\u\{[0-9a-fA-F]+\}|\\.|[^\\'\n])'/u);
       if (literal) { blank(i + 1, i + literal[0].length - 1); i += literal[0].length; } else i++;
     } else i++;
@@ -74,7 +71,6 @@ export function lineOf(text, index) {
   return text.slice(0, index).split('\n').length;
 }
 
-// lib.rs belongs to no module: it only declares them.
 export function moduleOf(path) {
   const p = path.replace(/\\/g, '/');
   if (p === 'lib.rs') return null;

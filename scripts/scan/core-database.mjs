@@ -1,5 +1,3 @@
-// Every reference work opens its file through database, which alone holds the read-only opening, so no module can
-// open one writable or hand its connection to a module that is not a reference work.
 import { lineOf, moduleOf } from './rust.mjs';
 
 export const about = {

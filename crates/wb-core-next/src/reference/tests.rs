@@ -5,8 +5,6 @@ fn cases() -> Value {
     serde_json::from_str(include_str!("../../tests/refs-cases.json")).unwrap()
 }
 
-/// Every reference in tests/refs-cases.json (written for the old core) reads the same here: book, ends, label, anchor
-/// and error message.
 #[test]
 fn references_match_the_saved_cases() {
     let cases = cases();
@@ -154,7 +152,6 @@ fn scopes_cover_their_books() {
     assert!(Scope::parse("Hezekiah").is_err());
 }
 
-/// Named groups judge authorship or tradition; only the KJV's own two testaments are scopes.
 #[test]
 fn groups_that_judge_are_not_scopes() {
     for typed in [

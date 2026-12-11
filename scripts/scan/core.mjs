@@ -1,5 +1,3 @@
-// Each scan is its own file so it can be proven alone (core.test.mjs) and later moved to brady-skills alone; this one
-// reads each file once for all of them.
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -10,10 +8,11 @@ import * as database from './core-database.mjs';
 import * as noCrash from './core-no-crash.mjs';
 import * as size from './core-size.mjs';
 import * as typed from './core-typed.mjs';
-import * as noHistory from './core-no-history.mjs';
+import * as noComments from './core-no-comments.mjs';
+import { commentsInJs } from './js.mjs';
 import * as names from './core-names.mjs';
 
-export const SCANS = [layers, disk, database, noCrash, size, typed, noHistory, names];
+export const SCANS = [layers, disk, database, noCrash, size, typed, noComments, names];
 
 export function problemsIn(path, text, scans = SCANS) {
   const file = readRust(text);
@@ -28,10 +27,24 @@ function rustFiles(dir) {
   });
 }
 
+export function problemsInScan(path, text) {
+  return noComments.check(path, { comments: commentsInJs(text) }).map((f) => ({ scan: noComments.about.name, path, ...f }));
+}
+
+function scanFiles(dir) {
+  return readdirSync(dir).filter((name) => /^(core.*|rust|js)\.mjs$/.test(name));
+}
+
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const src = fileURLToPath(new URL('../../crates/wb-core-next/src', import.meta.url));
-  const problems = rustFiles(src).flatMap((file) => problemsIn(relative(src, file).replace(/\\/g, '/'), readFileSync(file, 'utf8')));
-  for (const p of problems) console.log(`crates/wb-core-next/src/${p.path}:${p.line}  [${p.scan}] ${p.message}`);
+  const here = fileURLToPath(new URL('.', import.meta.url));
+  const problems = [
+    ...rustFiles(src).flatMap((file) =>
+      problemsIn(relative(src, file).replace(/\\/g, '/'), readFileSync(file, 'utf8')).map((p) => ({ ...p, path: `crates/wb-core-next/src/${p.path}` })),
+    ),
+    ...scanFiles(here).flatMap((file) => problemsInScan(`scripts/scan/${file}`, readFileSync(join(here, file), 'utf8'))),
+  ];
+  for (const p of problems) console.log(`${p.path}:${p.line}  [${p.scan}] ${p.message}`);
   if (problems.length) {
     console.log(`\n${problems.length} problem(s). The rules:`);
     for (const scan of SCANS) console.log(`  ${scan.about.name}: ${scan.about.rule}`);

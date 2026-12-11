@@ -1,4 +1,3 @@
-// A file stays small enough to read whole. A module that needs more is a folder of files, each with one part of the job.
 import { isTestFile } from './rust.mjs';
 
 export const LIMIT = 600;

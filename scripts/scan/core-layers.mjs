@@ -1,5 +1,3 @@
-// Each module of the rebuilt core uses only modules in the layers below its own, so the knot of modules that
-// all needed each other cannot grow back, and the rebuilt core never reaches into the old one.
 import { lineOf, moduleOf } from './rust.mjs';
 
 export const about = {
@@ -7,7 +5,6 @@ export const about = {
   rule: 'A module uses only modules in the layers below its own, and never the old wb-core.',
 };
 
-// A new module goes here, in the layer its job puts it, before it is written: an unknown module fails the scan.
 export const LAYERS = [
   ['reference', 'database'],
   ['bible', 'study_folder'],

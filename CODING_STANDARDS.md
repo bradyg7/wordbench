@@ -12,9 +12,11 @@ public surface, no `any`). A rule is added or changed with the person's go-ahead
 
 - **No warnings.** A change leaves clippy and `tsc` with nothing to say. *Check: `cargo clippy -- -D warnings` (ticket 3).*
 - **Formatted by the formatter.** *Check: `cargo fmt --check` (ticket 3, after one commit that only reformats).*
-- **A comment says why, never what.** The code says what it does; a comment gives the reason a reader could not guess.
-  Example: `// a saved choice under the temp folder is a test's scratch copy, so it is not guarded` (good), not
-  `// loop over the folders` (says what).
+- **No comments in the rebuilt core** (`crates/wb-core-next` and its scans, tests included): no `//`, `/* */`, `///` or
+  `//!`. Whether a comment says why or what is a judgment no scan can make, and a comment goes stale when an idea
+  changes. The reasons go into names, tests and error messages, and the rest into the commit. Code not yet rebuilt
+  keeps its comments until it is; a new one there says why, never what. *Check: the `core-no-comments` scan in
+  `npm run scan`.*
 - **No TODO, FIXME or XXX in merged code.** An open thought goes to [the parking lot](docs/turnaround-parked.md).
   *Check: grep in the quick checks.*
 - **A checker is switched off only with a reason, written where it is switched off.** In Rust, `#[expect(lint, reason =

@@ -40,7 +40,6 @@ impl StudyFolder {
         &self.root
     }
 
-    /// Unreadable is an error, never empty, so no caller saves over the person's writing.
     pub fn read(&self, rel: &str) -> Result<Option<String>> {
         let file = path::inside(&self.root, rel)?;
         match fs::read(&file) {
@@ -106,7 +105,6 @@ fn not_saved(rel: &str, e: &io::Error) -> Error {
     ))
 }
 
-/// A unique temporary name, so two saves of one file never collide.
 fn write_whole(file: &Path, text: &str) -> io::Result<()> {
     static SAVES: AtomicU64 = AtomicU64::new(0);
     let dir = file.parent().ok_or(io::ErrorKind::InvalidInput)?;
@@ -143,7 +141,6 @@ fn append(file: &Path, line: &str) -> io::Result<()> {
     f.sync_all()
 }
 
-/// On Unix a rename lasts only once its folder is synced too.
 fn sync_dir(dir: &Path) -> io::Result<()> {
     #[cfg(unix)]
     fs::File::open(dir)?.sync_all()?;

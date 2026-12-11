@@ -9,7 +9,6 @@ pub struct Database {
     signature: Signature,
 }
 
-/// Lets a result worked out from a reference work tell that the work's file has changed since.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Signature {
     len: u64,
@@ -33,7 +32,6 @@ impl Database {
             OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NO_MUTEX,
         )
         .map_err(|e| unreadable(name, &e))?;
-        // The flag guards the file; query_only also refuses temporary tables and attached files.
         conn.pragma_update(None, "query_only", true)
             .map_err(|e| unreadable(name, &e))?;
         let modified_ns = meta

@@ -1,6 +1,3 @@
-// Only study_folder touches the disk, so the rules that keep the person's writing safe (atomic writes, the trash, the
-// refusal of the real study folder in tests) are kept in one module instead of in every module that saves something.
-// database may read its file's size and time, which a signature needs and which cannot change the file.
 import { lineOf, moduleOf } from './rust.mjs';
 
 export const about = {

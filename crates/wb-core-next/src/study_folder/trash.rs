@@ -24,7 +24,6 @@ struct Entry {
 }
 
 impl StudyFolder {
-    /// The entry is saved before files move, so after a crash it still says where each one belongs.
     pub fn trash(&self, rels: &[&str], now: SystemTime) -> Result<String> {
         if rels.is_empty() {
             return Err(Error::new("Nothing was named to delete."));
@@ -224,7 +223,6 @@ fn is_entry_id(id: &str) -> bool {
     id.starts_with("trash_") && id.bytes().all(|c| c.is_ascii_alphanumeric() || c == b'_')
 }
 
-/// The old Trash kept every other kind for good, and that promise stands.
 fn old_kind_erased(name: &str) -> bool {
     let rest = name.get(16..).unwrap_or("");
     let page = rest.strip_suffix(".md");

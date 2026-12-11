@@ -39,7 +39,6 @@ pub(super) fn not_trash(rel: &str) -> Result<()> {
     Ok(())
 }
 
-/// A Windows junction is a link that `is_symlink` does not report.
 fn is_link(meta: &fs::Metadata) -> bool {
     #[cfg(windows)]
     {

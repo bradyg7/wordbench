@@ -5,7 +5,6 @@ use std::time::{Duration, Instant};
 
 pub(super) const WAIT: Duration = Duration::from_secs(3);
 
-/// The old core locks the same file, so the two never write at once.
 const LOCK_FILE: &str = ".trash/.wb-writer.lock";
 
 pub(super) struct Writer {
