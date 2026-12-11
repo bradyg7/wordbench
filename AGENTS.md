@@ -24,6 +24,8 @@ forward. When a change alters expected behavior, document the contract and verif
   ([the list](https://github.com/bradyg7/wordbench/issues/127), [how](docs/agents/issue-tracker.md#features-one-standing-issue-each)).
 - **The turnaround** (2026-11-23): [docs/turnaround.md](docs/turnaround.md) is followed in order; bugs and findings off
   the plan go to [its parking lot](docs/turnaround-parked.md).
+- **The rebuild** (2026-12-11): [docs/rebuild-plan.md](docs/rebuild-plan.md) is followed in order, one item at a time,
+  each played in the app before the next.
 
 ## Rules that never change
 
