@@ -60,6 +60,44 @@ impl Anchor {
         Anchor::of_text(book, start, end).ok_or_else(not_one)
     }
 
+    pub fn ends(&self) -> Result<(&'static Book, Spot, Spot)> {
+        match self {
+            Anchor::Lemma(strong) => Err(Error::new(format!(
+                "{strong} is a Strong's number, not words, a phrase or verses of the text."
+            ))),
+            Anchor::Text { book, start, end } => Ok((book, *start, end.unwrap_or(*start))),
+        }
+    }
+
+    pub fn overlaps(&self, other: &Anchor) -> bool {
+        match (self.bounds(), other.bounds()) {
+            (Some((book, from, to)), Some((other_book, other_from, other_to))) => {
+                book.id == other_book.id && from <= other_to && other_from <= to
+            }
+            _ => false,
+        }
+    }
+
+    pub fn covers(&self, chapter: u32, verse: u32, word: u32) -> bool {
+        self.bounds().is_some_and(|(_, from, to)| {
+            from <= (chapter, verse, word) && (chapter, verse, word) <= to
+        })
+    }
+
+    fn bounds(&self) -> Option<(&'static Book, (u32, u32, u32), (u32, u32, u32))> {
+        match self {
+            Anchor::Lemma(_) => None,
+            Anchor::Text { book, start, end } => {
+                let end = end.unwrap_or(*start);
+                Some((
+                    book,
+                    (start.chapter, start.verse, start.word.unwrap_or(0)),
+                    (end.chapter, end.verse, end.word.unwrap_or(u32::MAX)),
+                ))
+            }
+        }
+    }
+
     pub(super) fn of_text(book: &'static Book, start: Spot, end: Option<Spot>) -> Option<Anchor> {
         let end = end.filter(|e| {
             *e != start && !(start.word.is_none() && e.word.is_none() && same_verse(*e, start))

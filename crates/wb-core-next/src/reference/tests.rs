@@ -142,6 +142,46 @@ fn anchors_read_and_write_the_same_text() {
 }
 
 #[test]
+fn anchors_overlap_when_they_share_a_word() {
+    let a = |text: &str| Anchor::parse(text).unwrap();
+    assert!(a("GEN.1:1").overlaps(&a("GEN.1:1.3")));
+    assert!(a("GEN.1:1.2-1:1.4").overlaps(&a("GEN.1:1.4")));
+    assert!(a("GEN.1:1.4").overlaps(&a("GEN.1:1.2-1:1.4")));
+    assert!(!a("GEN.1:1.2-1:1.4").overlaps(&a("GEN.1:1.5")));
+    assert!(a("GEN.1:1-1:3").overlaps(&a("GEN.1:2")));
+    assert!(!a("GEN.1:1").overlaps(&a("GEN.1:2")));
+    assert!(!a("GEN.1:1").overlaps(&a("GEN.2:1")));
+    assert!(!a("GEN.1:1").overlaps(&a("EXO.1:1")));
+    assert!(!a("H430").overlaps(&a("H430")));
+}
+
+#[test]
+fn an_anchor_covers_the_words_between_its_ends() {
+    let a = |text: &str| Anchor::parse(text).unwrap();
+    let phrase = a("GEN.1:1.2-1:2.1");
+    assert!(phrase.covers(1, 1, 2));
+    assert!(phrase.covers(1, 1, 40));
+    assert!(phrase.covers(1, 2, 0));
+    assert!(phrase.covers(1, 2, 1));
+    assert!(!phrase.covers(1, 1, 1));
+    assert!(!phrase.covers(1, 2, 2));
+    assert!(a("GEN.1:3").covers(1, 3, 7));
+    assert!(!a("GEN.1:3").covers(1, 4, 0));
+    assert!(!a("H430").covers(1, 1, 0));
+}
+
+#[test]
+fn an_anchor_names_its_book_and_both_ends_or_says_it_is_a_number() {
+    let (book, start, end) = Anchor::parse("GEN.1:1.2-1:2.1").unwrap().ends().unwrap();
+    assert_eq!(book.code, "GEN");
+    assert_eq!((start.chapter, start.verse, start.word), (1, 1, Some(2)));
+    assert_eq!((end.chapter, end.verse, end.word), (1, 2, Some(1)));
+    let (_, from, to) = Anchor::parse("GEN.1:3").unwrap().ends().unwrap();
+    assert_eq!(from, to);
+    assert!(Anchor::parse("H430").unwrap().ends().is_err());
+}
+
+#[test]
 fn scopes_cover_their_books() {
     let gen = book("gen").unwrap();
     let mat = book("mat").unwrap();
