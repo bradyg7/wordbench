@@ -125,6 +125,12 @@ impl Annotations<'_> {
             .chain(restored.iter().map(|a| a.id.as_str()))
             .collect();
         let before = self.of_book(book)?;
+        if before
+            .iter()
+            .any(|a| a.style.kind() != Kind::Highlight && gone.contains(a.id.as_str()))
+        {
+            return Err(nothing());
+        }
         let mut all: Vec<Annotation> = before
             .iter()
             .filter(|a| !gone.contains(a.id.as_str()))

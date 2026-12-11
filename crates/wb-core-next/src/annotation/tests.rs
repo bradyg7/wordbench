@@ -714,3 +714,28 @@ fn undoing_keeps_the_annotations_in_the_order_they_were_drawn() {
         before
     );
 }
+
+#[test]
+fn an_undo_record_cannot_drop_anything_but_a_highlight_of_its_own_book() {
+    let Some(bible) = bible() else { return };
+    let scratch = Scratch::new();
+    let folder = scratch.folder();
+    let notes = Annotations::new(&folder, &bible);
+    let under = notes
+        .add(style("underline:blue"), &at("GEN.1:2"), None, minute(1))
+        .unwrap();
+    notes
+        .add(style("highlight:yellow"), &at("GEN.1:3"), None, minute(2))
+        .unwrap();
+    let before = folder.read("annotations/GEN.json").unwrap().unwrap();
+    let forged = format!(r#"{{"book":"GEN","drop":["{}"],"add":[]}}"#, under.id());
+    assert_eq!(
+        notes.undo_highlight(&forged).unwrap_err().to_string(),
+        "Nothing to undo."
+    );
+    assert_eq!(
+        folder.read("annotations/GEN.json").unwrap().unwrap(),
+        before
+    );
+    assert!(notes.get(under.id()).is_ok());
+}
