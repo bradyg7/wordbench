@@ -1,4 +1,4 @@
-import { readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { readRust } from './rust.mjs';
@@ -28,6 +28,12 @@ function rustFiles(dir) {
   });
 }
 
+export function problemsAcross(files, listed, scans = SCANS) {
+  return scans.flatMap((scan) =>
+    scan.checkAll ? scan.checkAll(files.map(({ path, text }) => ({ path, file: readRust(text) })), listed).map((f) => ({ scan: scan.about.name, ...f })) : [],
+  );
+}
+
 export function problemsInScan(path, text) {
   return noComments.check(path, { comments: commentsInJs(text) }).map((f) => ({ scan: noComments.about.name, path, ...f }));
 }
@@ -39,10 +45,20 @@ function scanFiles(dir) {
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const src = fileURLToPath(new URL('../../crates/wb-core-next/src', import.meta.url));
   const here = fileURLToPath(new URL('.', import.meta.url));
+  const files = rustFiles(src).map((file) => ({ path: relative(src, file).replace(/\\/g, '/'), text: readFileSync(file, 'utf8') }));
+  const listPath = fileURLToPath(new URL('../../' + size.LIST, import.meta.url));
+  const listed = existsSync(listPath) ? JSON.parse(readFileSync(listPath, 'utf8')) : {};
+  const inSrc = (p) => (p.path.startsWith('scripts/') ? p : { ...p, path: `crates/wb-core-next/src/${p.path}` });
+  if (process.argv.includes('--depth')) {
+    console.log('module           lines  public  lines per public piece  files');
+    for (const m of size.modules(files.map(({ path, text }) => ({ path, file: readRust(text) })))) {
+      console.log(`${m.name.padEnd(16)} ${String(m.lines).padStart(5)}  ${String(m.pieces).padStart(6)}  ${(m.lines / Math.max(m.pieces, 1)).toFixed(1).padStart(22)}  ${String(m.files).padStart(5)}`);
+    }
+    process.exit(0);
+  }
   const problems = [
-    ...rustFiles(src).flatMap((file) =>
-      problemsIn(relative(src, file).replace(/\\/g, '/'), readFileSync(file, 'utf8')).map((p) => ({ ...p, path: `crates/wb-core-next/src/${p.path}` })),
-    ),
+    ...files.flatMap(({ path, text }) => problemsIn(path, text)).map(inSrc),
+    ...problemsAcross(files, listed).map(inSrc),
     ...scanFiles(here).flatMap((file) => problemsInScan(`scripts/scan/${file}`, readFileSync(join(here, file), 'utf8'))),
   ];
   for (const p of problems) console.log(`${p.path}:${p.line}  [${p.scan}] ${p.message}`);

@@ -16,6 +16,7 @@
     "test:hooks": "node --test scripts/hooks/*.test.mjs",
     "scan": "node scripts/scan/glossary-format.mjs && node scripts/scan/core.mjs",
     "test:scan": "node --test scripts/scan/*.test.mjs",
+    "depth": "node scripts/scan/core.mjs --depth",
     "scripture": "node --no-warnings scripts/scripture-check.mjs",
     "test:scripture": "node --no-warnings --test scripts/scripture-check.test.mjs",
     "test:tokens": "node --test scripts/tokens.test.mjs",

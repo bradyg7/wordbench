@@ -26,6 +26,8 @@ true`) is read from its `SKILL.md` and followed when the person asks for that st
 | 8. Retro | `/retro` | In a [ticket run](../../.claude/skills/run-tickets/SKILL.md), after each ticket, followed as the skill is written (the run counts as the person asking). Otherwise after each feature; the person runs it |
 | Upkeep | `/improve-codebase-architecture` | After each feature merges, on the code that feature changed; a candidate the person picks enters at step 1. Code the redesign may replace waits ([turnaround step 5](../turnaround.md#step-5-deep-modules)) |
 
+The rebuild runs the same flow one module at a time: [rebuilding a module](#rebuilding-a-module).
+
 **Context hygiene:** steps 1, 3 and 4 of one feature build on one unbroken context window where they fit; each ticket
 starts fresh.
 
@@ -53,6 +55,36 @@ Decided by the person, 2026-12-09. Each feature grows in levels, kept on its sta
   verification** goes to Windows Codex.
 - No overseer runs in a loop. Several tasks may run at once (a design in Design while a ticket builds in Main), each
   agent with only the context it needs: one writer per clone, and no two agents on the same files.
+
+## Rebuilding a module
+
+Decided by the person, 2026-12-11, after the first five rebuilt core modules skipped review and retro. Every unit of
+the rebuild ([#147](https://github.com/bradyg7/wordbench/issues/147)) runs this same loop, one at a time: each core
+module, the `wb` commands, the app shell, and each component of the window's redesign. It is the main flow cut to one
+module. A component the person sees is first designed and played (steps 1 and 2 above, and `DESIGN_STANDARDS.md`);
+the loop starts once its design is accepted.
+
+1. **Shape** (`/codebase-design`, `/grilling` in batches). Before any code, the lead posts on #147: the module's job in
+   one sentence, its layer, what old code it replaces, its interface (every public type and function, with a line
+   each), any format change, and the questions only the person can answer, each with a recommendation. Building
+   starts with the person's go-ahead on the interface.
+2. **Build** (`/tdd`, one `builder` in a fresh context). Tests go through the interface; examples start from Genesis
+   1; study files come from the scratch copy. The lead does not build the module itself.
+3. **Scans.** `npm run -s scan` and `npm run -s test:scan` pass. `npm run -s depth` gives the module's code lines and
+   public pieces. A module over 400 lines is listed in `scripts/scan/core-size.json` only by the review below, with
+   its reason and three other shapes, each with why not; a listed size is a **ratchet**.
+4. **Review** (`/code-review` from the module's first commit, Standards and Spec in fresh subagents; then the
+   `reviewer` agent sees each new test fail with the change undone). The Standards review judges depth: which public
+   pieces could be private or gone. Findings are fixed, or answered with a reason, before the module is done.
+5. **Try it.** The module's `wb` commands run on the scratch copy, and the person is told the command to see it
+   work. A module whose commands come later says which module brings them.
+6. **Retro** (`/retro`, a fresh agent, as its `SKILL.md` is written). Its suggestions go to the person ranked; a change
+   to a standard, a scan or this loop needs their yes.
+7. **Record.** One comment on #147: the commits, the interface, size and depth before and after, each finding with
+   what was done, how to try it, and the retro's suggestions. Commits are staged by name; nothing is pushed outside a
+   ticket run without the person's go-ahead.
+
+A module is done when all seven steps are, not when its scans pass.
 
 ## Designing a feature
 

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { problemsIn, problemsInScan, SCANS } from './core.mjs';
+import { problemsAcross, problemsIn, problemsInScan, SCANS } from './core.mjs';
 import { LIMIT } from './core-size.mjs';
 
 const scan = (name) => [SCANS.find((s) => s.about.name === name)];
@@ -72,14 +72,6 @@ const CASES = {
       ['reference/mod.rs', 'todo!()'],
     ],
   },
-  'core-size': {
-    good: [
-      ['page.rs', 'fn f() {}\n'.repeat(LIMIT - 1)],
-      ['page.rs', 'fn f() {}\n'.repeat(LIMIT - 10) + '#[cfg(test)]\nmod tests {\n' + 'fn t() {}\n'.repeat(200) + '}'],
-      ['reference/tests.rs', 'fn t() {}\n'.repeat(LIMIT * 2)],
-    ],
-    bad: [['page.rs', 'fn f() {}\n'.repeat(LIMIT + 1)]],
-  },
   'core-typed': {
     good: [
       ['page.rs', '#[derive(Serialize)]\npub struct Page { pub title: String }'],
@@ -148,8 +140,47 @@ for (const [name, { good, bad }] of Object.entries(CASES)) {
   });
 }
 
+const lines = (n) => 'fn f() {}\n'.repeat(n);
+const listed = (n, more = {}) => ({ page: { lines: n, reason: 'one job, many steps', instead: ['split by step: why not', 'a trait: why not', 'two kinds: why not'], ...more } });
+
+const ACROSS = {
+  'core-size': {
+    good: [
+      [[['page.rs', lines(LIMIT)]], {}],
+      [[['page/mod.rs', lines(LIMIT / 2)], ['page/file.rs', lines(LIMIT / 2)]], {}],
+      [[['page.rs', lines(LIMIT - 10) + '\n\n\n' + '#[cfg(test)]\nmod tests {\n' + lines(300) + '}']], {}],
+      [[['page.rs', lines(LIMIT - 1) + '// a\n// b\n']], {}],
+      [[['page/mod.rs', lines(LIMIT)], ['page/tests.rs', lines(LIMIT * 2)], ['page/tests/scratch.rs', lines(LIMIT)]], {}],
+      [[['page.rs', lines(LIMIT + 50)]], listed(LIMIT + 50)],
+      [[['lib.rs', lines(LIMIT * 2)]], {}],
+    ],
+    bad: [
+      [[['page.rs', lines(LIMIT + 1)]], {}],
+      [[['page/mod.rs', lines(LIMIT / 2 + 1)], ['page/file.rs', lines(LIMIT / 2)]], {}],
+      [[['page.rs', lines(LIMIT + 51)]], listed(LIMIT + 50)],
+      [[['page.rs', lines(LIMIT + 49)]], listed(LIMIT + 50)],
+      [[['page.rs', lines(LIMIT)]], listed(LIMIT + 50)],
+      [[['page.rs', lines(LIMIT + 50)]], listed(LIMIT + 50, { reason: ' ' })],
+      [[['page.rs', lines(LIMIT + 50)]], listed(LIMIT + 50, { instead: ['only one'] })],
+      [[['margin.rs', lines(10)]], listed(LIMIT + 50)],
+    ],
+  },
+};
+
+const across = (name, files, list) =>
+  problemsAcross(files.map(([path, text]) => ({ path, text })), list, scan(name));
+
+for (const [name, { good, bad }] of Object.entries(ACROSS)) {
+  test(`${name} lets through good modules`, () => {
+    for (const [files, list] of good) assert.deepEqual(across(name, files, list), [], files.map(([p]) => p).join(', '));
+  });
+  test(`${name} catches bad modules`, () => {
+    for (const [files, list] of bad) assert.ok(across(name, files, list).length > 0, `missed: ${files.map(([p, t]) => `${p} (${t.split('\n').length})`).join(', ')} ${JSON.stringify(list).slice(0, 80)}`);
+  });
+}
+
 test('every scan has its proof', () => {
-  assert.deepEqual(SCANS.map((s) => s.about.name).sort(), Object.keys(CASES).sort());
+  assert.deepEqual(SCANS.map((s) => s.about.name).sort(), [...Object.keys(CASES), ...Object.keys(ACROSS)].sort());
 });
 
 test('core-no-comments reads JavaScript too', () => {
