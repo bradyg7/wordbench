@@ -9,7 +9,7 @@ export const about = {
 
 // A new module goes here, in the layer its job puts it, before it is written: an unknown module fails the scan.
 export const LAYERS = [
-  ['reference'],
+  ['reference', 'database'],
   ['bible', 'study_folder'],
   ['annotation', 'margin_note', 'page', 'folder', 'trail', 'reading'],
   ['views', 'documents', 'tether'],

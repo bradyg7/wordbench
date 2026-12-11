@@ -1,6 +1,8 @@
 //! A module uses only the modules in the layers below its own, so no two modules need each other and each can be
 //! read, tested and changed alone. `scripts/scan/core-layers.mjs` holds the layers and enforces them.
 
+pub mod bible;
+mod database;
 pub mod reference;
 pub mod study_folder;
 
