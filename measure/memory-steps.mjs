@@ -3,9 +3,10 @@ import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync, sta
 import { chromium } from '@playwright/test';
 import os from 'node:os';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { acquire, freePort } from './instance.mjs';
 import { sample, peaks } from './memory-sample.mjs';
-import { compare, report } from './memory-compare.mjs';
+import { compare, report, medianRuns } from './memory-compare.mjs';
 
 const root = new URL('..', import.meta.url);
 const file = u => new URL(u, root).pathname.slice(1);
@@ -19,6 +20,8 @@ if (process.argv.includes('--watch')) {
 }
 
 const write = process.argv.includes('--write');
+const PASSES = 3;
+const passAt = process.argv.indexOf('--pass');
 const exe = file('target/release/bible-workbench.exe'), wbExe = file('target/release/wb.exe');
 const recordFile = file('measure/memory-record.json');
 const outDir = file('measure/out/');
@@ -26,6 +29,33 @@ const scratch = path.join(os.tmpdir(), 'bible-workbench-rs', 'study-scratch');
 if (!existsSync(exe)) throw new Error('No release app: run  npx tauri build --no-bundle  first.');
 if (!existsSync(wbExe)) throw new Error('No release wb: run  cargo build --release -p wb-cli  first.');
 if (!existsSync(scratch)) throw new Error('No scratch study folder: run  scripts/scratch-study.ps1  first.');
+
+if (passAt < 0) {
+  mkdirSync(outDir, { recursive: true });
+  const started = Date.now();
+  const passes = [];
+  for (let i = 1; i <= PASSES; i++) {
+    const out = path.join(os.tmpdir(), 'bible-workbench-rs', `memory-pass-${process.pid}-${i}.json`);
+    console.log(`--- pass ${i} of ${PASSES}`);
+    execFileSync(process.execPath, [fileURLToPath(import.meta.url), '--pass', out], { stdio: 'inherit' });
+    passes.push(JSON.parse(readFileSync(out, 'utf8')));
+    rmSync(out);
+  }
+  const median = medianRuns(passes.map(p => p.steps));
+  const when = new Date().toISOString();
+  console.log(`--- the middle of ${PASSES} passes (${Math.round((Date.now() - started) / 1000)} s in all)`);
+  for (const [name, x] of Object.entries(median)) console.log(`${name.padEnd(22)} app ${String(x.app_private_mb).padStart(7)} MB private ${String(x.app_ws_mb).padStart(7)} MB set | window ${String(x.window_private_mb).padStart(7)} MB private ${String(x.window_ws_mb).padStart(7)} MB set | ${x.ms} ms`);
+  writeFileSync(path.join(outDir, 'memory-steps.json'), JSON.stringify({ when, passes: passes.map(p => p.steps), median }, null, 1));
+  if (write) {
+    writeFileSync(recordFile, JSON.stringify({ recorded: when, passes: PASSES, exe_mb: passes[0].exe_mb, annotations: passes[0].annotations, steps: median }, null, 1) + '\n');
+    console.log(`Wrote ${recordFile}`);
+    process.exit(0);
+  }
+  if (!existsSync(recordFile)) { console.log('No measure/memory-record.json yet: run with --write.'); process.exit(1); }
+  const verdict = compare(JSON.parse(readFileSync(recordFile, 'utf8')).steps, median);
+  console.log(report(verdict));
+  process.exit(verdict.ok ? 0 : 1);
+}
 
 await acquire('memory');
 const work = process.env.WB_MEASURE_WORK || path.join(os.tmpdir(), 'bible-workbench-rs', 'memory-steps');
@@ -187,17 +217,7 @@ else {
 }
 
 await browser.close().catch(() => {});
-const results = { when: new Date().toISOString(), exe_mb: +(statSync(exe).size / 1048576).toFixed(1), annotations, ...extra, skipped, steps: run };
-writeFileSync(path.join(outDir, 'memory-steps.json'), JSON.stringify(results, null, 1));
+const stripped = Object.fromEntries(Object.entries(run).map(([k, { window_processes, ...v }]) => [k, v]));
+writeFileSync(process.argv[passAt + 1], JSON.stringify({ exe_mb: +(statSync(exe).size / 1048576).toFixed(1), annotations, ...extra, skipped, steps: stripped }));
 kill();
-
-const forRecord = Object.fromEntries(Object.entries(run).map(([k, { window_processes, ...v }]) => [k, v]));
-if (write) {
-  writeFileSync(recordFile, JSON.stringify({ recorded: results.when, exe_mb: results.exe_mb, annotations, steps: forRecord }, null, 1) + '\n');
-  console.log(`Wrote ${recordFile}`);
-  process.exit(0);
-}
-if (!existsSync(recordFile)) { console.log('No measure/memory-record.json yet: run with --write.'); process.exit(1); }
-const verdict = compare(JSON.parse(readFileSync(recordFile, 'utf8')).steps, forRecord);
-console.log(report(verdict));
-process.exit(verdict.ok ? 0 : 1);
+process.exit(0);

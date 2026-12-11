@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { compare, report } from './memory-compare.mjs';
+import { compare, report, medianRuns } from './memory-compare.mjs';
 
 const record = { opened: { app_private_mb: 100, app_ws_mb: 80, window_private_mb: 300, window_ws_mb: 250, ms: 1000 } };
 const run = (change) => ({ opened: { ...record.opened, ...change } });
@@ -60,4 +60,15 @@ test('a recorded step the run skipped is not compared', () => {
   const r = compare(record, {});
   assert.equal(r.ok, true);
   assert.deepEqual([r.over, r.under, r.unrecorded], [[], [], []]);
+});
+
+test('three runs become the middle run of each number on its own, not the largest and not an average', () => {
+  const pass = (app, window, ms) => ({ opened: { app_private_mb: app, app_ws_mb: 1, window_private_mb: window, window_ws_mb: 1, ms } });
+  const median = medianRuns([pass(30, 400, 900), pass(20, 900, 1000), pass(25, 410, 100)]);
+  assert.deepEqual(median.opened, { app_private_mb: 25, app_ws_mb: 1, window_private_mb: 410, window_ws_mb: 1, ms: 900 });
+});
+
+test('a step one run skipped is the middle of the runs that have it', () => {
+  const median = medianRuns([{ a: { ms: 5 } }, { a: { ms: 9 }, b: { ms: 7 } }, { a: { ms: 1 }, b: { ms: 3 } }]);
+  assert.deepEqual([median.a.ms, median.b.ms], [5, 7]);
 });

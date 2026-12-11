@@ -29,3 +29,14 @@ export function report({ over, under, unrecorded }) {
   if (!out.length) out.push('Every step is within 10% of its record.');
   return out.join('\n');
 }
+
+const middle = numbers => [...numbers].sort((a, b) => a - b)[Math.floor(numbers.length / 2)];
+
+export function medianRuns(runs) {
+  const out = {};
+  for (const name of new Set(runs.flatMap(r => Object.keys(r)))) {
+    const have = runs.map(r => r[name]).filter(Boolean);
+    out[name] = Object.fromEntries(NUMBERS.filter(key => have.every(h => typeof h[key] === 'number')).map(key => [key, middle(have.map(h => h[key]))]));
+  }
+  return out;
+}
