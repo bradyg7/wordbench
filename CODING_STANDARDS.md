@@ -115,3 +115,4 @@ Every checker switch in the code, with its reason. A new one adds a row; a remov
 | Where | Switch | Reason |
 |---|---|---|
 | `crates/wb-core/tests/*.rs`, the line before `mod common;` (10 files: `deletion`, `docs_sources`, `doc_plan_baseline`, `layout_shortcuts`, `leftover_words`, `marks_index`, `search_index`, `store_cache`, `study_projection`, `tether`) | `#[expect(dead_code, reason = "...")]` | Shared test helpers in `tests/common/mod.rs`: each test binary uses only some of them. `tests/study.rs` uses all of them, so it has no switch (an `expect` there would fail as unfulfilled). |
+| `crates/wb-core-next/tests/peak_memory.rs`, on `unsafe impl GlobalAlloc for Counting` | `#[expect(clippy::undocumented_unsafe_blocks, reason = "...")]` | The test's allocator counts memory and forwards every call unchanged to `System`; the lint asks for a `// SAFETY:` comment, and the new core has no comments. Kept (the person, 2026-12-11). |

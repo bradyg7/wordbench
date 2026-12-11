@@ -49,6 +49,7 @@
   "crates/wb-core/src/runtime.rs": 1
  },
  "expectAttr": {
+  "crates/wb-core-next/tests/peak_memory.rs": 1,
   "crates/wb-core/tests/deletion.rs": 1,
   "crates/wb-core/tests/doc_plan_baseline.rs": 1,
   "crates/wb-core/tests/docs_sources.rs": 1,
