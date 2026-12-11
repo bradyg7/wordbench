@@ -1,5 +1,7 @@
 {
-  "enabledMcpjsonServers": ["codegraph"],
+  "enabledMcpjsonServers": [
+    "codegraph"
+  ],
   "enabledPlugins": {
     "mattpocock-skills@mattpocock": true
   },
@@ -7,7 +9,23 @@
     "PreToolUse": [
       {
         "matcher": "Bash|PowerShell",
-        "hooks": [{ "type": "command", "command": "node \"$CLAUDE_PROJECT_DIR/scripts/hooks/no-wait.mjs\"" }]
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/scripts/hooks/no-wait.mjs\""
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write|MultiEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/scripts/hooks/after-edit-scans.mjs\""
+          }
+        ]
       }
     ]
   }

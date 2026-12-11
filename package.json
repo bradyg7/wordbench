@@ -14,6 +14,8 @@
     "test:proven-by": "node --test scripts/proven-by.test.mjs",
     "test:no-import-listeners": "node --test scripts/no-import-listeners.test.mjs",
     "test:hooks": "node --test scripts/hooks/*.test.mjs",
+    "scan": "node scripts/scan/glossary-format.mjs",
+    "test:scan": "node --test scripts/scan/*.test.mjs",
     "scripture": "node --no-warnings scripts/scripture-check.mjs",
     "test:scripture": "node --no-warnings --test scripts/scripture-check.test.mjs",
     "test:tokens": "node --test scripts/tokens.test.mjs",

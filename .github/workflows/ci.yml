@@ -81,6 +81,8 @@ jobs:
       - run: npm run test:proven-by
       - run: node scripts/no-import-listeners.mjs
       - run: npm run test:no-import-listeners
+      - run: npm run scan
+      - run: npm run test:scan
 
       # CODING_STANDARDS.md: no TODO, FIXME or XXX in merged code (open thoughts go to docs/turnaround-parked.md).
       # Upper case whole words, so "todo" in a UI string is not a hit. Docs, design and *.md state the rule in those
