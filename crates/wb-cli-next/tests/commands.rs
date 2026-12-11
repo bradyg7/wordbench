@@ -1013,10 +1013,20 @@ fn another_folder_alone_is_moved_in_even_when_this_one_has_no_old_files() {
     let out = say_merging(&s, "--run", &other).unwrap();
     assert_eq!(
         out.lines().nth(1).unwrap(),
-        "Moved 0 + 2 annotations across 1 book. The old files are in the Trash."
+        "Moved 0 + 2 annotations across 1 book."
     );
     assert_eq!(
         squashed(&s.line("annotation in Gen 2"))[0],
         "Genesis 2: 2 annotations"
     );
+}
+
+#[test]
+fn a_run_that_only_merges_does_not_say_the_old_files_went_to_the_trash() {
+    let Some(s) = studio() else { return };
+    let other = old_there(&s);
+    let out = say_merging(&s, "--run", &other).unwrap();
+    let lines: Vec<&str> = out.lines().collect();
+    assert_eq!(lines[1], "Moved 0 + 2 annotations across 1 book.");
+    assert!(!out.contains("Trash"), "{out}");
 }

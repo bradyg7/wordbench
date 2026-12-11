@@ -102,16 +102,17 @@ fn moved(r: &Report, with_other: bool) -> String {
     } else {
         thousands(r.moved())
     };
+    let trashed = match r.trash() {
+        Some(_) => " The old files are in the Trash.",
+        None => "",
+    };
     [
         format!(
             "Backed up to {} ({} files, hashes checked).",
             backup.folder().display(),
             thousands(backup.files())
         ),
-        format!(
-            "Moved {total} annotations across {}. The old files are in the Trash.",
-            books(r)
-        ),
+        format!("Moved {total} annotations across {}.{trashed}", books(r)),
     ]
     .join("\n")
 }
