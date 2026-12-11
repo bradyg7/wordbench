@@ -76,7 +76,8 @@ The 30 commits on `feature/core-rebuild` become the first module through the new
 
 ## C. Wire the modules already rebuilt
 
-One at a time, each played before the next: `reference`, `bible`, `study_folder`, `margin_note`.
+One at a time, each played before the next: `reference`, `bible`, `study_folder`, `margin_note`. Each is wired into
+the same app B released, released through the gate and installed, like B.
 
 - [ ] `reference`
 - [ ] `bible`
@@ -149,6 +150,13 @@ What the loop's own checks turned up, kept here so it is not lost. Each line is 
   change is judged against the record, not against a different afternoon's play; the watch covers real use. Each module
   adds its own steps as it is wired, and the script's run time is kept short: a step that adds minutes and tells
   nothing new is cut. Records only go down, so each module leaves the app better or the same.
+- **One app, growing** (the person, 2026-12-11). Annotations go first: they borrow the most and their window has
+  quick fixes (the underlines on zoom). From B on, every wired module goes into the app the person studies in, through
+  the release gate, with the rest of that release's updates; the next module is wired onto that same app, so the
+  play, the tests and the memory record stay comparable from one module to the next.
+- **The window's engine stays for now.** WebView2 holds most of the memory, but its own share is not ours to shrink;
+  ours (Psalm 119's marks, the zoom) is fixed first. Whether to draw without a browser is weighed only if the
+  measurements show the engine is the limit.
 - **Outside guidance becomes checks, not reading.** Books and guides are not handed to agents to read. What they
   teach is turned into clippy lints and scans (no reading cost), or into a short rule the reviewer checks. The
   `codebase-design` skill already carries the idea of deep modules from *A Philosophy of Software Design*.
