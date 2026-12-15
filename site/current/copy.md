@@ -87,6 +87,18 @@ You’ll see **Bible Workbench {{version}}** on the release page. That’s the n
 
 When someone entrusts years of their Bible study to Wordbench, I have a responsibility to take care of what they’ve written. That responsibility shapes how I build the application, how I test it and how I decide when an update is ready.
 
+### A new home for Wordbench
+
+December 15, 2026 · Website update
+
+If you’ve ever followed a download link and wondered whether you were getting the version you just read about, you’ll understand one of the things I wanted to get right on the new Wordbench website.
+
+When I release a new version of Wordbench, the website now checks the Windows installer and uses the release information to update the version number, download size and link to the release notes. I can review those changes together before they go live. If something goes wrong, I’ve kept the previous site and can check that it still points you to the right download before restoring it.
+
+You can also read why I started Wordbench, find a way to reach me and download the app even if your browser has JavaScript turned off.
+
+I wanted a place to explain some of the decisions behind Wordbench, too. That’s what this journal is for. When I add an entry like this one, the website gets its own checks without having to run every test for the app.
+
 ### Why a failed save can protect your work
 
 December 9, 2026 · Released in Bible Workbench 0.3.2
