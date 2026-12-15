@@ -3,13 +3,24 @@ import assert from 'node:assert/strict'
 import {buildRelease} from './fetch-release.mjs'
 import {STABLE_DOWNLOAD,STABLE_MAC_DOWNLOAD,DOWNLOAD_PREFIX} from '../../distribution/release.mjs'
 
+const api='https://api.github.com/repos/bradyg7/wordbench-releases/releases/latest'
 async function request(url,method='GET'){
-  const response=await fetch(url,{method,signal:AbortSignal.timeout(30000)})
+  // Limit the read-only job token to the single API request. Asset redirects stay anonymous.
+  const options=url===api && process.env.SITE_API_TOKEN
+    ? {redirect:'error', headers:{authorization:'Bearer '+process.env.SITE_API_TOKEN}}
+    : {}
+  let response
+  for(let attempt=0;attempt<3;attempt++){
+    response=await fetch(url,{method,...options,signal:AbortSignal.timeout(30000)})
+    if(response.status!==429 && response.status<500) break
+    await response.body?.cancel()
+    await new Promise(done=>setTimeout(done,2000*(attempt+1)))
+  }
   assert(response.ok, 'Release unavailable: '+response.status)
   return response
 }
 const latest=await (await request(DOWNLOAD_PREFIX+'latest/download/latest.json')).json()
-const record=await (await request('https://api.github.com/repos/bradyg7/wordbench-releases/releases/latest')).json()
+const record=await (await request(api)).json()
 const version=record.tag_name.slice(1)
 assert(/^v\d+\.\d+\.\d+$/.test(record.tag_name) && !record.draft && !record.prerelease)
 assert.equal(record.name,'Bible Workbench '+version)
