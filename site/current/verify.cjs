@@ -2,6 +2,17 @@ const {chromium}=require('playwright'), assert=require('node:assert/strict')
 const root='http://127.0.0.1:43858/wordbench-releases/'
 const versions=require('node:fs').readdirSync('docs/releases').map(f=>f.replace(/\.md$/,''))
 const installer='https://github.com/bradyg7/wordbench-releases/releases/latest/download/Bible-Workbench-setup.exe'
+// Check the text and its containing block. Centered headings alone miss offset prose.
+function centeredText(){
+ const midpoint=document.documentElement.clientWidth/2
+ return [...document.querySelectorAll('main :is(h1,h2,p,blockquote,summary,li,em,strong)')].every(el=>{
+   const r=el.getBoundingClientRect()
+   if(!r.width||getComputedStyle(el).display==='inline')return true
+   return getComputedStyle(el).textAlign==='center' &&
+     getComputedStyle(el,'::first-letter').float==='none' &&
+     Math.abs(r.left+r.width/2-midpoint)<1
+ })
+}
 ;(async()=>{
  const b=await chromium.launch({channel:'chrome'})
  try{
@@ -29,6 +40,7 @@ const installer='https://github.com/bradyg7/wordbench-releases/releases/latest/d
  await p.setViewportSize({width,height:width===390?844:900})
  await p.evaluate(z=>{document.body.style.zoom=z},width===1280?'2':'1')
  await p.evaluate(()=>document.fonts.ready)
+ assert(await p.evaluate(centeredText),'centered text '+(path||'home')+' '+width)
  assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),path+width)
  }
  await p.evaluate(()=>document.body.style.zoom='1')
@@ -101,9 +113,10 @@ const installer='https://github.com/bradyg7/wordbench-releases/releases/latest/d
  await t.emulateMedia({colorScheme})
  for(const path of ['','purpose/','development/','support/','download/','privacy/','releases/']){
  await t.goto(root+path)
- for(const width of [320,390,768,1023,1024,1280,1440]){
+ for(const width of [320,360,390,430,544,545,768,880,881,1023,1024,1280,1440,1920]){
  await t.setViewportSize({width,height:800})
  await t.evaluate(()=>document.fonts.ready)
+ assert(await t.evaluate(centeredText),'centered text '+(path||'home')+' '+width+' '+colorScheme)
  if(!path)assert(await t.evaluate(()=>{
  const center=s=>{let r=document.querySelector(s).getBoundingClientRect();return r.left+r.width/2}
  return Math.abs(center('.actions .button')-center('h1'))<1 && Math.abs(center('.actions .button')-center('.actions a[href$="/download/"]'))<1
