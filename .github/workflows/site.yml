@@ -1,50 +1,119 @@
-# The website (design/features/site, S-1, S-5, row 8). Builds site/ with the newest release's details and pushes the
-# result to the gh-pages branch of the public bradyg7/wordbench-releases, whose GitHub Pages serves it at
-# https://bradyg7.github.io/wordbench-releases/. Runs when the site or the release notes change on main, when
-# release.yml has published, and by hand (gh workflow run site.yml).
 name: site
-
 on:
   push:
-    branches: [main]
-    paths: ['site/**', 'docs/releases/**', 'distribution/release.mjs', 'scripts/site/**', '.github/workflows/site.yml']
+    branches: [main, 'fix/site-*']
+    paths: ['site/**', 'docs/releases/**', 'distribution/release.mjs', 'scripts/site/**', '.github/workflows/site.yml', 'package.json', 'package-lock.json']
   workflow_dispatch:
-
+    inputs:
+      operation:
+        type: choice
+        options: [build, publish, restore]
+        default: build
+        description: Build for review or promote an explicitly reviewed snapshot
+      target:
+        description: Successful build run ID for publish or full Pages commit for restore
+        type: string
+      expected:
+        description: Current full gh-pages commit
+        type: string
+      digest:
+        description: Approved target manifest SHA-256
+        type: string
+permissions:
+  contents: read
+  actions: read
 concurrency:
-  group: site
-  cancel-in-progress: true
-
+  group: site-${{ github.ref }}
+  cancel-in-progress: false
 jobs:
-  deploy:
+  build:
+    if: github.repository == 'bradyg7/wordbench' && (github.event_name == 'push' || (github.ref == 'refs/heads/main' && inputs.operation == 'build'))
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
-
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
-          cache: npm
-
-      - run: npm ci
-
-      - name: The newest release's details
-        run: node scripts/site/fetch-release.mjs --out site/public/release.json && cat site/public/release.json
-
-      - name: Build
-        env:
-          SITE_BASE: /wordbench-releases/
-        run: npx tsc -p site && npx vite build --config site/vite.config.ts
-
-      - name: Push to wordbench-releases gh-pages
-        env:
-          TOKEN: ${{ secrets.RELEASES_TOKEN }}
+          node-version: 24
+      - run: npm ci --ignore-scripts
+      - run: node scripts/site/current.mjs
+      - run: node site/current/regression.mjs
+      - run: node site/current/build.mjs production
+      - run: node site/current/test.mjs
+      - name: Rehearse the actual Git tree transition in a disposable copy
         run: |
-          cd site/dist
-          touch .nojekyll
-          git init -q -b gh-pages
-          git config user.name "wordbench-site"
-          git config user.email "actions@users.noreply.github.com"
-          git add -A
-          git commit -qm "Site from ${GITHUB_SHA::7}"
-          git push -f "https://x-access-token:${TOKEN}@github.com/bradyg7/wordbench-releases.git" gh-pages
+          git clone --bare --single-branch -b gh-pages https://github.com/bradyg7/wordbench-releases.git pages.git
+          node scripts/site/pages.mjs drill
+      - name: Record review inputs
+        run: |
+          echo "Candidate SHA-256 $(sha256sum candidate.sha256 | cut -d' ' -f1)" >> "$GITHUB_STEP_SUMMARY"
+          echo "Run $GITHUB_RUN_ID at $GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: reviewed-site
+          path: site/dist/
+          include-hidden-files: true
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v7
+        with:
+          name: review-evidence
+          path: candidate.sha256
+  promote:
+    if: github.repository == 'bradyg7/wordbench' && github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && (inputs.operation == 'publish' || inputs.operation == 'restore')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      MODE: ${{ inputs.operation }}
+      EXPECTED: ${{ inputs.expected }}
+      TARGET: ${{ inputs.target }}
+      DIGEST: ${{ inputs.digest }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Verify the originating build and download its exact files
+        if: inputs.operation == 'publish'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          [[ "$TARGET" =~ ^[0-9]+$ ]]
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$TARGET" |
+            jq -e --arg sha "$GITHUB_SHA" '.head_sha == $sha and .head_branch == "main" and .conclusion == "success" and .path == ".github/workflows/site.yml" and (.event == "push" or .event == "workflow_dispatch")'
+          gh run download "$TARGET" -R "$GITHUB_REPOSITORY" -n reviewed-site -D site/dist
+      - name: Check the live baseline and stage a new child commit
+        run: |
+          git clone --bare --single-branch -b gh-pages https://github.com/bradyg7/wordbench-releases.git pages.git
+          if [[ "$MODE" == publish ]]; then node scripts/site/pages.mjs live; fi
+          node scripts/site/current.mjs
+          node scripts/site/pages.mjs "$MODE" "$EXPECTED" "$TARGET" "$DIGEST"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: recovery-manifest
+          path: previous.sha256
+          if-no-files-found: error
+      - name: Reject stale source
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: test "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" = "$GITHUB_SHA"
+      - name: Fast-forward only the public website branch
+        env:
+          GH_TOKEN: ${{ secrets.RELEASES_TOKEN }}
+        run: |
+          git --git-dir=pages.git -c credential.helper='!gh auth git-credential' push origin refs/heads/gh-pages:refs/heads/gh-pages
+      - name: Verify the served output and download after Pages refreshes
+        run: |
+          for n in {1..18}; do
+            if node scripts/site/pages.mjs live "$MODE"; then
+              node scripts/site/current.mjs
+              node scripts/site/pages.mjs confirm
+              exit 0
+            fi
+            sleep 20
+          done
+          echo "Live verification failed. Review the saved parent and request restore approval."
+          exit 1

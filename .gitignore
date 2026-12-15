@@ -25,3 +25,10 @@ design/features/*/review.html
 # StrykerJS mutation runs (npm run mutate): its sandbox and reports
 .stryker-tmp/
 reports/mutation/
+
+# Generated website inputs and review outputs
+/release.json
+/site/preview/
+/candidate.sha256
+/previous.sha256
+/pages.git/
