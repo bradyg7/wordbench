@@ -39,6 +39,8 @@ jobs:
           node-version: 24
       - run: npm ci --ignore-scripts
       - run: node scripts/site/current.mjs
+        env:
+          SITE_API_TOKEN: ${{ github.token }}
       - run: node site/current/regression.mjs
       - run: node site/current/build.mjs production
       - run: node site/current/test.mjs
@@ -86,6 +88,8 @@ jobs:
             jq -e --arg sha "$GITHUB_SHA" '.head_sha == $sha and .head_branch == "main" and .conclusion == "success" and .path == ".github/workflows/site.yml" and (.event == "push" or .event == "workflow_dispatch")'
           gh run download "$TARGET" -R "$GITHUB_REPOSITORY" -n reviewed-site -D site/dist
       - name: Check the live baseline and stage a new child commit
+        env:
+          SITE_API_TOKEN: ${{ github.token }}
         run: |
           git clone --bare --single-branch -b gh-pages https://github.com/bradyg7/wordbench-releases.git pages.git
           if [[ "$MODE" == publish ]]; then node scripts/site/pages.mjs live; fi
@@ -106,6 +110,8 @@ jobs:
         run: |
           git --git-dir=pages.git -c credential.helper='!gh auth git-credential' push origin refs/heads/gh-pages:refs/heads/gh-pages
       - name: Verify the served output and download after Pages refreshes
+        env:
+          SITE_API_TOKEN: ${{ github.token }}
         run: |
           for n in {1..18}; do
             if node scripts/site/pages.mjs live "$MODE"; then
