@@ -95,6 +95,7 @@ const installer='https://github.com/bradyg7/wordbench-releases/releases/latest/d
  await t.locator('.actions .button').focus()
  await t.keyboard.press('Tab')
  assert(await secondary.evaluate(e=>e.matches(':focus-visible')&&getComputedStyle(e).textDecorationLine==='underline'&&getComputedStyle(e).outlineStyle==='solid'))
+ const readingStyles=new Map()
  let lowest=100
  for(const colorScheme of ['light','dark']){
  await t.emulateMedia({colorScheme})
@@ -111,6 +112,25 @@ const installer='https://github.com/bradyg7/wordbench-releases/releases/latest/d
  const end=document.querySelector('.purpose .closing+p+.end-download a')
  return end && Math.abs(end.getBoundingClientRect().left+end.offsetWidth/2-document.documentElement.clientWidth/2)<1
  }),'story download alignment '+width)
+ if(path==='purpose/'||path==='development/'){
+ const reading=await t.evaluate(()=>{
+ const main=document.querySelector('main')
+ const style=(el,pseudo)=>getComputedStyle(el,pseudo)
+ const opener=main.querySelector('.date+p')||main.querySelector('h2+p')
+ const divider=main.querySelector('hr')
+ return [main.offsetWidth,style(main).lineHeight,style(main.querySelector('h1')).textAlign,
+ style(main.querySelector('h2'),'::before').width,style(opener,'::first-letter').fontSize,
+ style(opener,'::first-letter').color,style(divider,'::before').content,style(divider).marginTop]
+ })
+ if(path==='purpose/')readingStyles.set(width,reading)
+ else{
+ assert.deepEqual(reading,readingStyles.get(width),'journal typography '+width)
+ assert(await t.evaluate(()=>Array.from(document.querySelectorAll('main h2')).every(h=>{
+ const date=h.nextElementSibling
+ return date.matches('.date')&&getComputedStyle(date).textAlign==='center'&&getComputedStyle(date,'::first-letter').float==='none'
+ })))
+ }
+ }
  const secondaryCount=({'':2,'development/':1,'download/':1})[path]||0
  assert.equal(await t.locator('main .text-link').count(),secondaryCount)
  assert(await t.evaluate(()=>Array.from(document.querySelectorAll('main a:not(.button)')).every(a=>{

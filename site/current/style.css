@@ -36,13 +36,12 @@ main .button:before{content:'↓';margin-right:.65rem;font-size:1.1em}
 .mission h2,.date{font:var(--small);color:var(--rust)}
 .mission h2{text-transform:uppercase;letter-spacing:.16em;font-size:.78rem;margin:0;display:flex;align-items:center;justify-content:center;gap:1rem}
 .mission h2:before,.mission h2:after{content:'';width:3rem;border-top:1px solid #b79577}
-.mission p:first-of-type,.purpose>p:first-of-type,blockquote{font-size:clamp(1.32rem,2.6vw,2rem);line-height:1.5;letter-spacing:-.028em;color:var(--ink);text-wrap:balance}
+.mission p:first-of-type,:is(.purpose,.development)>p:first-of-type,blockquote{font-size:clamp(1.32rem,2.6vw,2rem);line-height:1.5;letter-spacing:-.028em;color:var(--ink);text-wrap:balance}
 .mission p{max-width:52rem}
 .mission p:last-child{margin:2rem auto 0;font:var(--small)}
 main:not(.home){width:min(89%,43rem);margin:clamp(3rem,7vw,6rem) auto}
 blockquote{border-left:3px solid var(--rust);padding-left:1.4rem;margin:2rem 0}
 strong{font-weight:500;color:var(--ink)}
-.development h2{border-top:1px solid var(--rule);padding-top:2.6rem}
 details{border-top:1px solid var(--rule);padding:.8rem 0}
 summary{font:600 1.25rem/2 Inter,sans-serif;color:var(--ink);cursor:pointer}
 details h2{font-size:1.45rem;margin-top:1.7rem}
@@ -147,23 +146,26 @@ main .button:before{content:'↓' / ''}
  #theme{transition:background-color .17s}
  #theme span,.button{transition:background-color .16s,color .16s,box-shadow .16s}
 }
-/* The purpose essay */
+/* Shared reading layout for Our Purpose and the development journal */
 .purpose .end-download{text-align:center;margin-top:2.1rem}
 .purpose .end-download p{margin:0}
 .purpose .end-download .button{padding:.85rem 1.3rem;font-size:.92rem;letter-spacing:normal}
-main.purpose{width:min(88%,39.5rem);line-height:1.88}
-.purpose h1,.purpose h2,.purpose p:first-of-type{text-align:center}
-.purpose h1{font-size:clamp(2.05rem,6vw,4rem);margin-bottom:1.6rem}
-.purpose>p:first-of-type{font-size:clamp(1.25rem,2.3vw,1.72rem);color:var(--rust);line-height:1.55}
-.purpose h2{font-size:clamp(1.55rem,3.1vw,2.1rem);margin:2.8rem 0 1.7rem;scroll-margin-top:2rem}
-.purpose h2:before{content:'';display:block;width:4rem;margin:0 auto 2.6rem;border-top:1px solid var(--rust)}
-.purpose p{margin:1.35em 0;text-wrap:pretty}
-.purpose h2+p:first-letter{float:left;font:4.2em/.87 Georgia,serif;padding:.08em .1em 0 0;color:var(--rust)}
-.purpose hr{border:none;display:flex;align-items:center;justify-content:center;margin:2.8rem auto;height:1rem;overflow:visible}
-.purpose hr:before{content:'·   ·   ·' / '';white-space:pre;color:var(--rust);font:1.75rem Georgia,serif}
+main:is(.purpose,.development){width:min(88%,39.5rem);line-height:1.88}
+:is(.purpose,.development) :is(h1,h2,p:first-of-type){text-align:center}
+:is(.purpose,.development) h1{font-size:clamp(2.05rem,6vw,4rem);margin-bottom:1.6rem}
+:is(.purpose,.development)>p:first-of-type{font-size:clamp(1.25rem,2.3vw,1.72rem);color:var(--rust);line-height:1.55}
+:is(.purpose,.development) h2{font-size:clamp(1.55rem,3.1vw,2.1rem);margin:2.8rem 0 1.7rem;scroll-margin-top:2rem}
+:is(.purpose,.development) h2:before{content:'';display:block;width:4rem;margin:0 auto 2.6rem;border-top:1px solid var(--rust)}
+:is(.purpose,.development) p{margin:1.35em 0;text-wrap:pretty}
+.purpose h2+p:first-letter,.development .date+p:first-letter{float:left;font:4.2em/.87 Georgia,serif;padding:.08em .1em 0 0;color:var(--rust)}
+:is(.purpose,.development) hr{border:none;display:flex;align-items:center;justify-content:center;margin:2.8rem auto;height:1rem;overflow:visible}
+:is(.purpose,.development) hr:before{content:'·   ·   ·' / '';white-space:pre;color:var(--rust);font:1.75rem Georgia,serif}
+.development h2{margin-bottom:.65rem}
+.development .date{margin:0 0 1.7rem;text-align:center;text-wrap:balance}
+.development>p:last-child{text-align:center;margin-top:2.1rem}
 .purpose .turn{color:var(--rust);font:italic 1.46em/1.45 Georgia,serif;text-align:center}
 .purpose blockquote{border:none;background:var(--band);border-radius:1.35rem;margin:2.5rem auto;padding:clamp(1.5rem,4vw,2.7rem);font:italic clamp(1.45rem,2.6vw,1.93rem)/1.45 Georgia,serif;text-align:center}
 .purpose strong{display:block;font-size:1.19em;letter-spacing:-.02em;line-height:1.6;color:var(--rust)}
 .purpose .closing,.purpose .closing+p{text-align:center;text-wrap:balance}
 .purpose .closing{border-top:1px solid var(--rule);padding-top:2rem;margin-top:2.8rem;font-size:1.22em;line-height:1.55;color:var(--ink)}
-@media(max-width:34rem){main.purpose{line-height:1.78}.purpose hr{margin-block:2.2rem}}
+@media(max-width:34rem){main:is(.purpose,.development){line-height:1.78}:is(.purpose,.development) hr{margin-block:2.2rem}}

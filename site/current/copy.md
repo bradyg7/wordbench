@@ -95,6 +95,8 @@ If you’ve ever followed a download link and wondered whether you were getting 
 
 When I release a new version of Wordbench, the website now checks the Windows installer and uses the release information to update the version number, download size and link to the release notes. I can review those changes together before they go live. If something goes wrong, I’ve kept the previous site and can check that it still points you to the right download before restoring it.
 
+---
+
 You can also read why I started Wordbench, find a way to reach me and download the app even if your browser has JavaScript turned off.
 
 I wanted a place to explain some of the decisions behind Wordbench, too. That’s what this journal is for. When I add an entry like this one, the website gets its own checks without having to run every test for the app.
@@ -106,6 +108,8 @@ December 9, 2026 · Released in Bible Workbench 0.3.2
 Suppose you open your Bible and find that none of your highlights are showing. Does that mean you’ve never highlighted a verse, or did Wordbench have trouble reading the file?
 
 That distinction matters the moment you highlight another verse. If Wordbench treats a file it couldn’t read as an empty one, saving your new highlight could overwrite years of work.
+
+---
 
 The [release notes for 0.3.2](https://github.com/bradyg7/wordbench-releases/releases/tag/v0.3.2) describe what changed. When Wordbench can’t read that file, it stops the save and tells you. I’d much rather explain why a new highlight couldn’t be saved than have you lose the ones you already made.
 

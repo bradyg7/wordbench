@@ -36,6 +36,7 @@ function render(md){
  }).replace(/<p>&gt; (.*?)<\/p>/,'<blockquote>$1</blockquote>')
  .replace(/<p><a href="([^"]+)">([^<]+)<\/a><\/p>/g,'<p><a class="text-link" href="$1">$2</a></p>')
  .replace('<h2>Why I started','<h2 id="why-i-started-wordbench">Why I started')
+ .replaceAll('<p>---</p>','<hr>')
  .replace(/<p>([A-Z][a-z]+ \d{1,2}, \d{4} · )/g,'<p class="date">$1')
 }
 const [intro,missionBlock]=copy[0].split('### Our purpose')
