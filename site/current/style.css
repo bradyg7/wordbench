@@ -142,6 +142,7 @@ main .button:before{content:'↓' / ''}
  #theme span,.button{transition:background-color .16s,color .16s,box-shadow .16s}
 }
 /* Shared reading layout for Our Purpose and the development journal */
+.purpose>p:last-of-type{font:italic 1.25em/1.5 Georgia,serif;color:var(--rust);text-wrap:balance}
 .purpose .end-download{text-align:center;margin-top:2.1rem}
 .purpose .end-download p{margin:0}
 .purpose .end-download .button{padding:.85rem 1.3rem;font-size:.92rem;letter-spacing:normal}

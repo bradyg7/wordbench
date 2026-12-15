@@ -67,6 +67,8 @@ More than anything, I want them to know Jesus for themselves, to love His Word a
 
 My hope is that as we do, we’ll always be ready to give a reason for the hope that’s in us.
 
+Brady Gilder, Founder
+
 ## Download
 
 # Download Wordbench for Windows

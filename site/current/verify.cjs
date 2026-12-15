@@ -122,7 +122,9 @@ function centeredText(){
  return Math.abs(center('.actions .button')-center('h1'))<1 && Math.abs(center('.actions .button')-center('.actions a[href$="/download/"]'))<1
  }),'center '+width)
  if(path==='purpose/') assert(await t.evaluate(()=>{
- const end=document.querySelector('.purpose .closing+p+.end-download a')
+ const signature=document.querySelector('.purpose .closing+p+p:last-of-type')
+ if(signature?.textContent!=='Brady Gilder, Founder')return false
+ const end=document.querySelector('.purpose>p:last-of-type+.end-download a')
  return end && Math.abs(end.getBoundingClientRect().left+end.offsetWidth/2-document.documentElement.clientWidth/2)<1
  }),'story download alignment '+width)
  if(path==='purpose/'||path==='development/'){
