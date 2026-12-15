@@ -3,8 +3,7 @@
 # Builders never run the full suite on their own PC: this is where it runs (while Actions minutes are out,
 # scripts/ci-local.ps1 runs these same steps on the person's PC; keep the two in step).
 #
-# Minutes (the repository is private: 2,000 a month on the free plan, Windows counts x2, Mac x10): the light checks
-# run on Linux (x1), only clippy needs Windows (it must see the cfg(windows) code), a newer run on the same branch
+# Light checks run on Linux (x1), only clippy needs Windows (it must see the cfg(windows) code), a newer run on the same branch
 # cancels the older one (not on main), wb-cli is compiled once in `full`, and a change that touches only docs, design,
 # Markdown or the site runs nothing on a push, and only the `changes` job on a pull request.
 #
@@ -24,7 +23,8 @@ on:
     branches: ['**']
     # paths-ignore cannot undo one folder, and crates/wb-core/build.rs reads docs/releases/<version>.md when it
     # compiles, so the filter is an allow-list: GitHub reads the patterns in order and a later one wins.
-    paths: ['**', '!docs/**', '!design/**', '!**/*.md', '!site/**', 'docs/releases/**']
+    # Keep website-only exclusions in sync with the PR filter below.
+    paths: ['**', '!docs/**', '!design/**', '!**/*.md', '!site/**', '!scripts/site/**', '!.github/workflows/site.yml', 'docs/releases/**']
   # No paths filter here: `full` is a required check on main and design/map, and a required check that never starts
   # blocks the merge forever. A docs-only pull request runs `changes` alone and `full` is skipped, which passes.
   pull_request:
@@ -192,6 +192,8 @@ jobs:
               - '!design/**'
               - '!**/*.md'
               - '!site/**'
+              - '!scripts/site/**'
+              - '!.github/workflows/site.yml'
 
       - name: Pick the suites
         id: pick

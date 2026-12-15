@@ -15,7 +15,9 @@ Keep the Download placeholders. The generator reads verified public metadata and
 
 ## Publication and recovery
 
-A qualifying main change, an app release or manual build generates reviewed-site and review-evidence. A fix/site-* branch can test the build without publication. Check the digest, source revision, previous Pages revision and reviewed files. Only a successful main build at the current source revision can publish.
+Pull requests to main run the website checks on any branch that changes site inputs. Changes confined to site/, scripts/site/ and .github/workflows/site.yml skip app tests. This includes the Development journal. Keep app edits separate when possible. Shared dependencies, app workflows and docs/releases still trigger app checks because the app embeds release notes.
+
+A qualifying main change, an app release or manual build generates reviewed-site and review-evidence. Check the digest, source revision, previous Pages revision and reviewed files. Only a successful main build at the current source revision can publish.
 
 After owner approval, dispatch site on main with operation publish, target set to the build run ID, expected set to the current full gh-pages commit and digest set to the approved SHA-256 of candidate.sha256. Only site/dist goes to the root of bradyg7/wordbench-releases on gh-pages. Check the served pages, installer, updater, support link and search directives. If verification times out, inspect the branch before retrying.
 

@@ -1,7 +1,11 @@
 name: site
 on:
   push:
-    branches: [main, 'fix/site-*']
+    branches: [main]
+    paths: ['site/**', 'docs/releases/**', 'distribution/release.mjs', 'scripts/site/**', '.github/workflows/site.yml', 'package.json', 'package-lock.json']
+  # Exercise the proposed merge on any branch. Only a main build is eligible for promotion.
+  pull_request:
+    branches: [main]
     paths: ['site/**', 'docs/releases/**', 'distribution/release.mjs', 'scripts/site/**', '.github/workflows/site.yml', 'package.json', 'package-lock.json']
   workflow_dispatch:
     inputs:
@@ -27,7 +31,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   build:
-    if: github.repository == 'bradyg7/wordbench' && (github.event_name == 'push' || (github.ref == 'refs/heads/main' && inputs.operation == 'build'))
+    if: github.repository == 'bradyg7/wordbench' && (github.event_name == 'push' || github.event_name == 'pull_request' || (github.ref == 'refs/heads/main' && inputs.operation == 'build'))
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
