@@ -1,19 +1,39 @@
 
 # Study the Bible for yourself
 
-Have you ever read about something Jesus did and wondered how another Gospel describes it? Lay the two accounts side by side. What details do you notice in one that you might have missed in the other?
-
-A question like that can take you deep into Scripture. I’m building Wordbench because I want it to be as simple to begin that study as it is to open your Bible and read.
+As simple to begin as opening your Bible.
 
 [Download for Windows](https://github.com/bradyg7/wordbench-releases/releases/latest/download/Bible-Workbench-setup.exe)
 
-[System requirements](#download-wordbench-for-windows)
+- **Bible** Read it.
+- **Strong’s Concordance** Find every place a word is used.
+- **Dictionary** See what a word means.
+- **Interlinear** The Hebrew and Greek, word by word.
+- **Notebook** Keep what you find.
 
-### Our purpose
+### The whole table, in one place
+
+Your Bible, concordance, dictionary, interlinear and notebook.
+
+{{verse}}
+
+{{verse: when thou sittest in thine house}}
+
+{{verse: when thou walkest by the way}}
+
+{{verse: when thou liest down}}
+
+{{verse: when thou risest up}}
 
 {{mission}}
 
-[Read why I started Wordbench](#why-i-started-wordbench)
+[Read our purpose](#our-purpose)
+
+### Remember something from last week? Search for it.
+
+### Scripture central. No conclusions.
+
+[Download for Windows](https://github.com/bradyg7/wordbench-releases/releases/latest/download/Bible-Workbench-setup.exe)
 
 ## Our Purpose
 
