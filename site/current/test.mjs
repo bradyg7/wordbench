@@ -4,8 +4,9 @@ const preview=process.argv[2]==='preview'
 const port=preview?4175:43858
 const base='/wordbench-releases/'
 const pages=['','purpose/','download/','development/','support/','releases/','privacy/']
-const assets=['sitemap.xml','theme.js','release.json','style.css','inter400.woff2','inter600.woff2','literata400.woff2','literata500.woff2']
-const types={xml:'application/xml',js:'text/javascript',css:'text/css',html:'text/html',json:'application/json',woff2:'font/woff2'}
+import {pictureFiles,fontFiles} from './pictures.mjs'
+const assets=['sitemap.xml','release.json','style.css',...pictureFiles,...fontFiles]
+const types={xml:'application/xml',css:'text/css',html:'text/html',json:'application/json',webp:'image/webp',woff2:'font/woff2',txt:'text/plain'}
 const server=http.createServer((req,res)=>{
  const url=req.url.split('?')[0]
  const part=url.slice(base.length)
@@ -13,7 +14,7 @@ const server=http.createServer((req,res)=>{
  if(req.headers.host!=='127.0.0.1:'+port||!['GET','HEAD'].includes(req.method)||!url.startsWith(base)||!f)return res.writeHead(404).end()
  fs.readFile(new URL((preview?'../preview/':'../dist/')+f,import.meta.url),(err,data)=>{
  if(err)return res.writeHead(404).end()
- res.writeHead(200,{'Content-Type':types[f.split('.').pop()],'Cache-Control':'no-store','Content-Security-Policy':"default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"})
+ res.writeHead(200,{'Content-Type':types[f.split('.').pop()],'Cache-Control':'no-store','Content-Security-Policy':"default-src 'none'; style-src 'self'; img-src 'self'; font-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"})
  res.end(data)
  })
 })

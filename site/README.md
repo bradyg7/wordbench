@@ -9,7 +9,11 @@ The static generator in site/current is authoritative. The former Vite pages are
 
 ## Editorial changes
 
-Edit site/current/copy.md for public copy. Under Development, put a new dated entry above the previous entry, after the introduction. Use a level-three heading and a date line like “December 9, 2026 · Released in Bible Workbench 0.3.2”. Explain the reader impact and link to the applicable published release in a sentence. Preserve older dates and links. Use dated corrections for changed plans. Routine fixes belong in docs/releases, one version per file. Review Support, Privacy and whether a tested Guide is available each time. Edit mission.txt once for both appearances.
+Edit site/current/copy.md for public copy. Under Development, put a new dated entry above the previous entry, after the introduction. Use a level-three heading and a date line like “December 9, 2026 · Released in Bible Workbench 0.3.2”. Explain the reader impact and link to the applicable published release in a sentence. Preserve older dates and links. Use dated corrections for changed plans. Routine fixes belong in docs/releases, one version per file. Review Support, Privacy and whether a tested Guide is available each time. Edit mission.txt once for both appearances. The Home scripture is generated: make-verse.mjs writes verse.json from the Bible database, and copy.md only names the phrase to show.
+
+The photographs are listed in site/current/pictures.mjs with their descriptions. make-pictures.mjs writes the web sizes into site/current/pictures. App screens shown in them hold sample notes, never a real study folder.
+
+The lettering is Old Standard, regular and bold, served from site/current/fonts with its license, oldstandard-OFL.txt. The list of font files is in site/current/pictures.mjs.
 
 Keep the Download placeholders. The generator reads verified public metadata and includes release notes through the current release. The release workflow requests a new build after the assets go live. Missing current notes, a changed asset contract or invalid metadata stop the build. Check the Windows minimum in scripts/site/fetch-release.mjs against platform support before each release.
 

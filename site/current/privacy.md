@@ -8,7 +8,7 @@ By default, Wordbench checks when you open it, at most once a day. In Updates, c
 
 GitHub Pages hosts this site and logs visitors’ IP addresses for security. When you visit the site or check for updates, GitHub receives your IP address and standard request details, such as the software making the request.
 
-This site uses no analytics or cookies. If you choose Light or Dark, the site remembers that choice in this browser tab. Choosing System clears the saved choice.
+This site uses no analytics or cookies.
 
 ### Emailing support
 

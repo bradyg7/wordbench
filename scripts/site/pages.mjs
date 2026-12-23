@@ -3,6 +3,7 @@ import {createHash} from 'node:crypto'
 import assert from 'node:assert/strict'
 import {execFileSync} from 'node:child_process'
 import {parseRelease} from '../../distribution/release.mjs'
+import {pictureFiles,fontFiles} from '../../site/current/pictures.mjs'
 
 const dir='site/dist'
 const root='https://bradyg7.github.io/wordbench-releases/'
@@ -32,7 +33,7 @@ function compatible(rev){
 }
 function check(){
   const routes=['','purpose/','download/','development/','support/','privacy/','releases/']
-  const expected=routes.map(p=>p+'index.html').concat(['.nojekyll','sitemap.xml','release.json','style.css','theme.js','inter400.woff2','inter600.woff2','literata400.woff2','literata500.woff2'])
+  const expected=routes.map(p=>p+'index.html').concat(['.nojekyll','sitemap.xml','release.json','style.css',...pictureFiles,...fontFiles])
   assert.deepEqual(files(),expected.sort())
   const map=bytes(null,'sitemap.xml').toString()
   assert.equal(map.split('<loc>').length-1,7)
