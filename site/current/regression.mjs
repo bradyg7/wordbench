@@ -36,7 +36,13 @@ try{
     save({...next,...change})
     assert.notEqual(run().status,0)
   }
-  console.log('Preview isolation, release refresh, history and invalid records passed')
+  save(next)
+  const styleLink=()=>read('site/dist/index.html').match(/style\.css\?v=[a-f0-9]{12}/)[0]
+  const before=styleLink()
+  fs.appendFileSync(join(scratch,'site/current/style.css'),'\n/* changed */\n')
+  assert.equal(run().status,0)
+  assert.notEqual(styleLink(),before,'Changed styles must get a new address')
+  console.log('Preview isolation, style refresh, release refresh, history and invalid records passed')
 }finally{
   fs.rmSync(scratch,{recursive:true,force:true})
 }

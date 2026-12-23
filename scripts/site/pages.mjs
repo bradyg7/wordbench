@@ -37,9 +37,11 @@ function check(){
   assert.deepEqual(files(),expected.sort())
   const map=bytes(null,'sitemap.xml').toString()
   assert.equal(map.split('<loc>').length-1,7)
+  const style='<link rel="stylesheet" href="/wordbench-releases/style.css?v='+sha(bytes(null,'style.css')).slice(0,12)+'">'
   for(const p of routes){
     const html=bytes(null,p+'index.html').toString()
     assert(html.includes('<link rel="canonical" href="'+root+p+'">') && html.includes('content="index,follow"'))
+    assert(html.includes(style),'Returning visitors could keep old styles on '+(p||'Home'))
     assert(!/noindex|nofollow|<form|private review|localhost|127\.0\.0\.1/i.test(html))
     assert(map.includes('<loc>'+root+p+'</loc>'))
   }

@@ -1,4 +1,5 @@
 import fs from 'node:fs'
+import {createHash} from 'node:crypto'
 import assert from 'node:assert/strict'
 import {fileURLToPath} from 'node:url'
 import {markdownToHtml, compareVersions} from '../src/markdown.ts'
@@ -109,6 +110,9 @@ const bodies=[page(home,copy[0]),page(purpose,copy[1]),page(download,copy[2]),pa
  plain('above','<h1>Release history</h1>','<p>These entries describe each release, newest first. The current Download page lists Windows only.</p>'+history),
  plain('doorway','<h1>Privacy</h1>',render(read('site/current/privacy.md')))]
 const files=new Map()
+const style=read('site/current/style.css')
+// Browsers keep style.css for a while. A new address for new contents stops them pairing an old copy with a new page.
+const styleUrl=base+'style.css?v='+createHash('sha256').update(style).digest('hex').slice(0,12)
 for(const [i,body] of bodies.entries()){
  const title=body.match(/<h1>(.*?)<\/h1>/)[1]
  const desc=i?body.match(/<p>(.*?)<\/p>/)[1].replace(/<[^>]+>/g,''):mission
@@ -116,7 +120,7 @@ for(const [i,body] of bodies.entries()){
  const html=`<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="${production?'index,follow':'noindex,nofollow'}">${production?'<link rel="canonical" href="'+origin+path(i)+'">':''}<title>${title} · Wordbench</title>
-<meta name="description" content="${desc.replaceAll('"','&quot;')}"><meta name="theme-color" content="#14100d"><link rel="preload" href="${base}oldstandard400.woff2" as="font" type="font/woff2" crossorigin><link rel="stylesheet" href="${base}style.css"></head>
+<meta name="description" content="${desc.replaceAll('"','&quot;')}"><meta name="theme-color" content="#14100d"><link rel="preload" href="${base}oldstandard400.woff2" as="font" type="font/woff2" crossorigin><link rel="stylesheet" href="${styleUrl}"></head>
 <body class="${pages[i]||'home'}"><a class="skip" href="#main">Skip to content</a>
 <header><nav aria-label="Main">${link(0,'Wordbench','brand')}<div>${link(1)}${link(3)}${link(2)}</div></nav></header>
 <main id="main" tabindex="-1">${body}</main>
@@ -128,7 +132,7 @@ for(const [i,body] of bodies.entries()){
  if(i<2) assert.equal(body.split(mission).length,2)
  files.set(path(i).slice(base.length)+'index.html',html)
 }
-files.set('style.css',read('site/current/style.css'))
+files.set('style.css',style)
 files.set('release.json',JSON.stringify(meta,null,2)+'\n')
 for(const name of pictureFiles)files.set(name,fs.readFileSync('site/current/'+name))
 for(const name of fontFiles)files.set(name,fs.readFileSync('site/current/fonts/'+name))

@@ -25,4 +25,6 @@ A qualifying main change, an app release or manual build generates reviewed-site
 
 After owner approval, dispatch site on main with operation publish, target set to the build run ID, expected set to the current full gh-pages commit and digest set to the approved SHA-256 of candidate.sha256. Only site/dist goes to the root of bradyg7/wordbench-releases on gh-pages. Check the served pages, installer, updater, support link and search directives. If verification times out, inspect the branch before retrying.
 
+Browsers keep style.css for about ten minutes. The build adds a code from its contents to its address on every page, so returning visitors get the matching styles, and publishing stops if a page lacks the right code.
+
 Each publication preserves the prior tree as a parent commit and saves its manifest. To restore with owner approval, use operation restore, the previous full Pages commit as target, the current Pages commit as expected and the previous manifest digest. Recovery adds a commit. No app assets change. A different live installer blocks restoration of stale claims. Reconcile and review a compatible recovery build in that case. The rehearsal can simulate a historical release inside a disposable clone only.
